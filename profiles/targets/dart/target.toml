@@ -1,0 +1,176 @@
+# Dart (3.x, the VM): target-language facts, the same for every source language. Fields: tak/profiles/pairs.py
+# What the language is, the same in both roles (lexical, idiom, coverage, error_kind, the [semantics] card, the
+# parser): profiles/langs/dart/lang.toml.
+# (Target). The SDK alone: `dart pub get --offline` (a std_only run allows no package; package:test is one) and the
+# analyzer. One package at the target root: pubspec.yaml, the library under lib/ (lib/src/ private), programs under
+# bin/; tests under test/ (*_test.dart): top-level functions `void testX()` that throw on a failure (`assert` is on),
+# run by the kit's runner (runner/tak_dart.py: dart:mirrors, one process per test, JUnit XML out). Commands run from
+# the target root.
+
+[target]
+lang = "dart"
+exts = [".dart"]
+manifest = "pubspec.yaml"
+manifest_metadata = true
+module_dir = false
+# every error and warning the analyzer finds in the code and the tests (it type-checks: a wrong name is an error)
+check = "dart pub get --offline > /dev/null 2>&1; dart analyze --format=machine --no-fatal-warnings ."
+diagnostics = "regex"
+# `ERROR|COMPILE_TIME_ERROR|UNDEFINED_IDENTIFIER|/abs/lib/calc.dart|4|20|14|Undefined name 'undefinedThing'.`
+diag_regex = '^(?P<level>ERROR|WARNING|INFO)\|[^|\n]*\|[^|\n]*\|(?P<file>[^|\n]+\.dart)\|(?P<line>\d+)\|\d+\|\d+\|(?P<text>.*)$'
+diag_levels = { error = ["ERROR"], warning = ["WARNING"] }
+build = "dart pub get --offline && for f in bin/*.dart; do [ -f \"$f\" ] || continue; mkdir -p build && dart compile exe \"$f\" -o \"build/$(basename \"$f\" .dart)\" || exit 1; done"
+# the kit's runner: each test file compiled to a kernel file, each test in its own process (a hang fails alone after
+# 10 minutes), JUnit XML on stdout
+test = "dart pub get --offline > /dev/null 2>&1; python3 {target_dir}/runner/tak_dart.py --tests test --timeout 600 {filter}"
+test_parser = "junit"
+test_path = []
+test_filter = { one = "{path}#{name}", join = ",", arg = "--only {qexpr}" }
+test_env = {}
+stub_markers = ["throw UnimplementedError()"]   # the scaffold's stub body: `throw UnimplementedError(); // tak: todo`
+forbidden = []
+forbidden_raw = ['//[ \t]*ignore(?:_for_file)?:']   # comments that switch an analyzer check off
+red_flags = { dynamic = '\bdynamic\b', bang = '!\.', late = '\blate\b' }
+loc_exclude = ["**/*.g.dart"]
+test_globs = ["test/**/*_test.dart", "test/**/*.dart"]
+test_list = { targets = "", cmd = "dart pub get --offline > /dev/null 2>&1; python3 {target_dir}/runner/tak_dart.py --list {scope} --tests test", parser = "junit_list" }
+gitignore = [".dart_tool/", "/build", "/.tak-test", "/.tak-build"]
+binaries = ""
+out_dir = "build"
+skip_dirs = [".dart_tool", "build", ".tak-test", ".tak-build"]
+tools = ["dart", "python3"]
+fmt_fix = "dart format {files}"
+# acceptance snippets: one .dart file each with a main, run by the VM in the case's folder (cwd {tmp}); it imports
+# the library as `package:<name>/...` (the target's package config is found from the file's folder)
+snippet_run = "dart run {file}"
+snippet_file = "tool/acc_{id}.dart"
+example_files = {}
+example_file = "main.dart"
+example_run = "cd {dir} && dart run main.dart"
+# third-party dependencies: pubspec.yaml's dependencies and dev_dependencies, printed in the recipe's common form
+pkg_word = "pub package"
+symbols = {}
+gen_out_ext = "dart"
+generator = { hook = "gets a tool script (tool/) run before the tests that runs the generator ({gen_pkg}, a {unit} of this repo) on these inputs and writes each `{out}` into lib/", hook_file = "" }
+grammar_tools = []
+lockfile = "pubspec.lock"
+std_only_rule = "Only the Dart SDK's libraries (dart:core, dart:io, dart:convert, dart:collection, dart:math...): pubspec.yaml has no dependencies and no dev_dependencies. The tests are top-level `testX()` functions that throw on a failure, run by the kit's runner (not package:test)."
+
+[target.packages]
+reader = "json"
+files = ["pubspec.yaml", "pubspec.lock"]
+cmd = '''python3 -c 'import json, pathlib, re
+out = []
+f = pathlib.Path("pubspec.yaml")
+if f.is_file():
+    t = f.read_text()
+    for key in ("dependencies", "dev_dependencies"):
+        m = re.search(r"(?m)^" + key + r":[ \t]*\n((?:[ \t]+.*\n|[ \t]*\n)*)", t)
+        for d in re.finditer(r"(?m)^[ \t]{2}([A-Za-z_]\w*):[ \t]*(.*)$", m.group(1) if m else ""):
+            out.append({"name": d.group(1), "version": d.group(2).strip(), "file": str(f)})
+print(json.dumps({"packages": out}))' '''
+
+# [sample]: a small program of this target. The recipe this profile drafts carries its files, bad file, tests,
+# program and package (tak/run/recipe.py draft_of: the recipe-writer starts from it); `tak verify target`
+# (tak/cli/targetcheck.py) tries the profile on it. Read by that check only: stub, defs, code, build_dirs,
+# example, hang, bad.sibling, bad.message, a test's path, program.writes.
+[sample]
+example = '''void main() {
+  print('ok');
+}
+'''
+code = ["lib/calc.dart", "lib/src/util.dart", "bin/calc.dart", "tool/acc_probe_cwd.dart"]
+build_dirs = ["build/x.dart", ".tak-test/dart/e.dart", ".dart_tool/x.dart"]
+bad = { file = "lib/calc.dart", sibling = "lib/src/util.dart", message = "undefinedThing", text = '''library;
+
+export 'src/util.dart';
+
+int add(int a, int b) => a + b + undefinedThing;
+
+void empty() {}
+''' }
+tests = [
+  { path = "test/calc_test.dart", name = "testAdd", status = "pass" },
+  { path = "test/calc_test.dart", name = "testBad", status = "fail" },
+  { path = "test/calc_test.dart", name = "testOther", status = "pass" },
+]
+stub = { fn_file = "lib/src/stubs.dart", string_file = "lib/src/stub_str.dart", fn = '''int stubbed() {
+  {marker}; // tak: todo
+}
+''', string = '''// {marker}
+const stubText = '{marker}' + "{marker}";
+''' }
+package = { file = "pubspec.yaml", name = "path", text = '''name: calc
+environment:
+  sdk: ^3.5.0
+dependencies:
+  path: ^1.9.0
+''' }
+# the sample program, run as an acceptance snippet in its case's folder: it reads the case's `in.txt`
+# and prints `prints`; (kit) it writes `writes` there, and leaves the target repo as it was
+program = { file = "tool/acc_probe_cwd.dart", prints = "ok", files = { "in.txt" = "ok\n" }, writes = ["out.txt"] }
+defs = { "lib/calc.dart" = ["add", "empty", "Counter", "total", "limit"] }
+[sample.hang]
+files = { "test/zhang_test.dart" = '''void testHang() {
+  while (true) {}
+}
+''' }
+test = { path = "test/zhang_test.dart", name = "testHang" }
+timeout = { from = "--tests test --timeout 600", to = "--tests test --timeout 3" }
+
+[sample.files]
+"pubspec.yaml" = '''name: calc
+environment:
+  sdk: ^3.5.0
+'''
+"lib/calc.dart" = '''library;
+
+export 'src/util.dart';
+
+const limit = 3;
+
+int add(int a, int b) => a + b;
+
+void empty() {}
+
+class Counter {
+  int _n = 0;
+
+  int total() => _n;
+}
+'''
+"lib/src/util.dart" = '''int one() => 1;
+'''
+"bin/calc.dart" = '''import 'package:calc/calc.dart';
+
+void main() {
+  print(add(1, 2));
+}
+'''
+"test/calc_test.dart" = '''import 'package:calc/calc.dart';
+
+void testAdd() {
+  if (add(1, 2) != 3) throw StateError('1+2');
+}
+
+void testBad() {
+  assert(add(1, 1) == 3, 'want 3');
+}
+
+void testOther() {
+  assert(one() == 1);
+}
+'''
+"tool/acc_probe_cwd.dart" = '''import 'dart:io';
+
+import 'package:calc/calc.dart';
+
+void main() {
+  File('out.txt').writeAsStringSync(File('in.txt').readAsStringSync());
+  print(add(1, 1) == 2 ? 'ok' : 'bad');
+}
+'''
+
+
+# no out face: Dart cannot export C functions (dart:ffi calls out only), so code of another language reaches a Dart
+# program through a program of it (the boundary-designer's program way: one JSON request a line on stdin)

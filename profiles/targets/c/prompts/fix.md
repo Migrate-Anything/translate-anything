@@ -1,0 +1,3 @@
+- One test, by hand (from the target root): `python3 <kit>/profiles/targets/c/runner/tak_ctest.py --cc cc --std c11
+  --exts .c --tests tests --only '<test file>#test_name'`.
+- No stubs left, no library beyond libc/libm (std_only) or `.tak/deps/DEPS.md` and ROOT `extra_packages`.

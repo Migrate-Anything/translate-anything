@@ -1,0 +1,221 @@
+# PHP (8.x): target-language facts, the same for every source language. Fields: tak/profiles/pairs.py (Target). The
+# What the language is, the same in both roles (lexical, idiom, coverage, error_kind, the [semantics] card, the
+# parser): profiles/langs/php/lang.toml.
+# interpreter alone: no `composer install` in the kit's commands (a std_only run allows no package; composer.json is
+# the delivery's). Code under src/ (PSR-4: one class per file, named after it), tests under tests/ (*Test.php): classes
+# `*Test` with `public function testX(): void`, checked with `assert` (on in the runner) or a helper of the tests that
+# throws AssertionError, run by the kit's runner (runner/tak_test.php: JUnit XML out). Commands run from the target
+# root.
+
+[target]
+lang = "php"
+exts = [".php"]
+manifest = "composer.json"
+manifest_metadata = true
+module_dir = false
+# every syntax error of the code and the tests (`php -l` on each file; PHP has no compile step: a class or function
+# that does not exist is found when the line runs, by the tests)
+check = '''s=0; for f in $(find . \( -path ./.git -o -path ./.tak-build -o -path ./.tak-test -o -path ./vendor \) -prune -o -name '*.php' -print | sed 's|^\./||' | LC_ALL=C sort); do o=$(php -d display_errors=stdout -d error_reporting=-1 -l "$f" 2>&1) || s=1; printf '%s\n' "$o" | grep -v '^No syntax errors detected' || true; done; exit $s'''
+diagnostics = "regex"
+# `Parse error: syntax error, unexpected token ";" in src/Calc.php on line 5` (PHP 8; `PHP Parse error:` on stderr)
+diag_regex = '^(?:PHP )?(?P<level>Parse error|Fatal error|Warning|Deprecated):\s+(?P<text>.*?) in (?P<file>[^\s]+\.php) on line (?P<line>\d+)$'
+diag_levels = { error = ["Parse error", "Fatal error"], warning = ["Warning", "Deprecated"] }
+build = ""
+# the kit's runner: each test file in a child process, JUnit XML on stdout, a line per failure on stderr. A test that
+# hangs fails alone after 10 minutes.
+test = "php {target_dir}/runner/tak_test.php --tests tests --timeout 600 {filter}"
+test_parser = "junit"
+test_path = []
+test_filter = { one = "{path}#{name}", join = ",", arg = "--only {qexpr}" }
+test_env = {}
+stub_markers = ["throw new \\LogicException()"]   # the scaffold's stub body: `throw new \LogicException(); // tak: todo`
+forbidden = []
+forbidden_raw = []
+red_flags = { eval = '\beval[ \t]*\(', silence = '@\$|@[a-z_]+\(', extract = '\bextract[ \t]*\(', global = '\bglobal[ \t]+\$' }
+loc_exclude = []
+test_globs = ["tests/**/*Test.php", "tests/**/*.php"]
+test_list = { targets = "", cmd = "php {target_dir}/runner/tak_test.php --list {scope} --tests tests", parser = "junit_list" }
+gitignore = ["/vendor", "/.tak-build", "/.tak-test", "/.phpunit.cache"]
+binaries = ""
+out_dir = ".tak-build"
+skip_dirs = ["vendor", ".tak-build", ".tak-test"]
+tools = ["php"]
+fmt_fix = ""                     # php-cs-fixer is a package
+# acceptance snippets: one .php file each, run in the case's folder with the repo's autoloader when it has one (its
+# own `require` of the program otherwise)
+snippet_run = "if [ -f {target}/vendor/autoload.php ]; then php -d auto_prepend_file={target}/vendor/autoload.php {file}; else php {file}; fi"
+snippet_file = "examples/acc_{id}.php"
+example_files = {}
+example_file = "main.php"
+example_run = "cd {dir} && php main.php"
+# third-party dependencies: composer.json's require and require-dev (`vendor/name` keys: php and ext-* are the
+# platform), printed in the recipe's common form
+pkg_word = "Composer package"
+symbols = {}
+gen_out_ext = "php"
+generator = { hook = "gets a Composer script (`pre-autoload-dump`) that runs the generator ({gen_pkg}, a {unit} of this repo) on these inputs and writes each `{out}` into src/", hook_file = "composer.json" }
+grammar_tools = []
+lockfile = "composer.lock"
+std_only_rule = "Only PHP and its bundled extensions: composer.json requires nothing but php and ext-* (no vendor/name package, no require-dev), there is no vendor/ folder. The tests are classes `*Test` with test methods checked with assert, run by the kit's runner (not PHPUnit)."
+
+[target.packages]
+reader = "json"
+files = ["composer.json", "composer.lock"]
+cmd = '''python3 -c 'import json, pathlib
+out = []
+f = pathlib.Path("composer.json")
+if f.is_file():
+    d = json.loads(f.read_text() or "{}")
+    for key in ("require", "require-dev"):
+        for name, ver in (d.get(key) or {}).items():
+            if "/" in name:
+                out.append({"name": name, "version": str(ver), "file": str(f)})
+print(json.dumps({"packages": out}))' '''
+
+# [sample]: a small program of this target. The recipe this profile drafts carries its files, bad file, tests,
+# program and package (tak/run/recipe.py draft_of: the recipe-writer starts from it); `tak verify target`
+# (tak/cli/targetcheck.py) tries the profile on it. Read by that check only: stub, defs, code, build_dirs,
+# example, hang, bad.sibling, bad.message, a test's path, program.writes.
+[sample]
+example = '''<?php
+echo "ok\n";
+'''
+code = ["src/Calc.php", "src/Util.php", "examples/acc_probe_cwd.php"]
+build_dirs = ["vendor/x/X.php", ".tak-test/T.php", ".tak-build/B.php"]
+bad = { file = "src/Calc.php", sibling = "src/Util.php", message = "syntax error", text = '''<?php
+
+declare(strict_types=1);
+
+namespace Calc;
+
+final class Calc
+{
+    public static function add(int $a, int $b): int
+    {
+        return $a + $b +;
+    }
+}
+''' }
+tests = [
+  { path = "tests/CalcTest.php", name = "CalcTest > testAdd", status = "pass" },
+  { path = "tests/CalcTest.php", name = "CalcTest > testBad", status = "fail" },
+  { path = "tests/CalcTest.php", name = "CalcTest > testOther", status = "pass" },
+]
+stub = { fn_file = "src/Stubs.php", string_file = "src/StubStr.php", fn = '''<?php
+
+namespace Calc;
+
+final class Stubs
+{
+    public static function stubbed(): int
+    {
+        {marker}; // tak: todo
+    }
+}
+''', string = '''<?php
+
+namespace Calc;
+
+// {marker}
+final class StubStr
+{
+    public const TEXT = "{marker}" . '{marker}';
+}
+''' }
+package = { file = "composer.json", name = "psr/log", text = '''{"name": "calc/calc", "require": {"php": ">=8.1", "psr/log": "^3.0"}}
+''' }
+# the sample program, run as an acceptance snippet in its case's folder: it reads the case's `in.txt`
+# and prints `prints`; (kit) it writes `writes` there, and leaves the target repo as it was
+program = { file = "examples/acc_probe_cwd.php", prints = "ok", files = { "in.txt" = "ok\n" }, writes = ["out.txt"] }
+defs = { "src/Calc.php" = ["Calc", "add", "empty", "LIMIT", "total"] }
+[sample.hang]
+files = { "tests/ZHangTest.php" = '''<?php
+
+final class ZHangTest
+{
+    public function testHang(): void
+    {
+        while (true) {
+            usleep(1000);
+        }
+    }
+}
+''' }
+test = { path = "tests/ZHangTest.php", name = "ZHangTest > testHang" }
+timeout = { from = "--timeout 600", to = "--timeout 3" }
+
+[sample.files]
+"composer.json" = '''{"name": "calc/calc", "require": {"php": ">=8.1"}, "autoload": {"psr-4": {"Calc\\": "src/"}}}
+'''
+"src/Calc.php" = '''<?php
+
+declare(strict_types=1);
+
+namespace Calc;
+
+final class Calc
+{
+    public const LIMIT = 3;
+
+    private int $n = 0;
+
+    public static function add(int $a, int $b): int
+    {
+        return $a + $b;
+    }
+
+    public static function empty(): void {}
+
+    public function total(): int
+    {
+        return $this->n;
+    }
+}
+'''
+"src/Util.php" = '''<?php
+
+declare(strict_types=1);
+
+namespace Calc;
+
+final class Util
+{
+    public static function one(): int
+    {
+        return 1;
+    }
+}
+'''
+"tests/CalcTest.php" = '''<?php
+
+declare(strict_types=1);
+
+use Calc\Calc;
+use Calc\Util;
+
+final class CalcTest
+{
+    public function testAdd(): void
+    {
+        assert(Calc::add(1, 2) === 3);
+    }
+
+    public function testBad(): void
+    {
+        assert(Calc::add(1, 1) === 3, 'want 3');
+    }
+
+    public function testOther(): void
+    {
+        assert(Util::one() === 1);
+    }
+}
+'''
+"examples/acc_probe_cwd.php" = '''<?php
+file_put_contents("out.txt", file_get_contents("in.txt"));
+echo "ok\n";
+'''
+
+
+# no out face: code of another language reaches a PHP program through a program of it (the boundary-designer's
+# program way: one JSON request a line on stdin)

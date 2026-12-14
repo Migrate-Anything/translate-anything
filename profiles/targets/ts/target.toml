@@ -1,0 +1,200 @@
+# TypeScript: target-language facts, the same for every source language. Fields: tak/profiles/pairs.py (Target).
+# What the language is, the same in both roles (lexical, idiom, coverage, error_kind, the [semantics] card, the
+# parser): profiles/langs/ts/lang.toml.
+# One npm package at the target root (package.json, tsconfig.json); tsc type-checks under `strict` and emits
+# JavaScript into dist/. Tests are node:test files compiled by tsc into .tak-test/ and run by Node (Node can strip
+# only "erasable" types, so it cannot run `export =`, enums or namespaces from .ts itself). Commands run from the
+# target root.
+
+[target]
+lang = "ts"
+exts = [".ts", ".mts", ".cts"]
+manifest = "package.json"
+module_dir = false
+# every type error of the program and of the tests (tsconfig.test.json: the tests and what they import); a scratch
+# project (a dependency spike) may have no test config
+check = "tsc -p tsconfig.json --noEmit --pretty false; s=$?; if [ -f tsconfig.test.json ]; then tsc -p tsconfig.test.json --noEmit --pretty false || s=1; fi; exit $s"
+diagnostics = "regex"
+# `src/a.ts(4,41): error TS2304: Cannot find name 'foo'.`; the lines of a chained message are indented after it.
+# An error of no file (`error TS5058: The specified path does not exist`) is read by the text reader: unplaced, the
+# agent that owns the whole build gets it (tak/testing/target/buildplace.py). A `message` line is a note (diag_levels: error, warning).
+diag_regex = '^(?P<file>[^\s(][^(\n]*\.[cm]?tsx?)\((?P<line>\d+),\d+\): (?P<level>error|warning|message) (?P<text>.*)$'
+build = "tsc -p tsconfig.json"
+test_build = "tsc -p tsconfig.test.json --noEmit --pretty false"
+# compile the tests (type errors to stderr: the check reports them; emit anyway so the other tests still run), then
+# run them: JUnit XML on stdout (read), the spec report on stderr (why a file did not load: JUnit drops it). A
+# test that hangs fails alone after 10 minutes.
+test = "rm -rf .tak-test && { tsc -p tsconfig.test.json --rootDir . --outDir .tak-test --noEmit false --noEmitOnError false --declaration false --declarationMap false --sourceMap false --incremental false --composite false --pretty false 1>&2; true; } && node --test --test-reporter=junit --test-reporter-destination=stdout --test-reporter=spec --test-reporter-destination=stderr --test-timeout=600000 {filter} '.tak-test/**/*.test.js'"
+test_parser = "junit"
+test_path = ['^\.tak-test/(.+)\.js$', '\1.ts']      # the compiled file -> the test file the agents edit
+# some tests only: Node runs a test whose own name matches (with the suites around it)
+test_filter = { one = "^{leaf_re}$", join = "|", arg = "--test-name-pattern={qexpr}" }
+test_env = {}
+stub_markers = ["throw null"]    # the scaffold's stub body: `throw null; // tak: todo` (string text is not read)
+forbidden = []
+forbidden_raw = ['@ts-nocheck\b', '@ts-ignore\b']   # comments that switch the type checker off
+red_flags = { any = '(?::|\bas)[ \t]*any\b|<any>', eval = '\beval[ \t]*\(|\bnew[ \t]+Function[ \t]*\(' }
+loc_exclude = ["**/*.d.ts"]
+test_globs = ["**/*.test.ts", "test/**/*.ts"]
+# the tests the runner sees, without running them: the tests compiled as the `test` command compiles them (`targets`
+# prints the files it runs), then each file run alone by the kit's lister (runner/list.mjs: node:test with every test
+# body empty, describe blocks run), its JUnit read like a round's; a name in a comment or a string is no test
+test_list = { targets = "rm -rf .tak-test && { tsc -p tsconfig.test.json --rootDir . --outDir .tak-test --noEmit false --noEmitOnError false --declaration false --declarationMap false --sourceMap false --incremental false --composite false --pretty false 1>&2; true; } && find .tak-test -name '*.test.js' -not -path '*/node_modules/*' | LC_ALL=C sort", cmd = "node {target_dir}/runner/list.mjs {scope}", parser = "node_list_junit" }
+gitignore = ["/dist", "/node_modules", "/.tak-test", "*.tsbuildinfo"]
+binaries = ""
+out_dir = "dist"
+skip_dirs = ["node_modules", ".tak-test"]
+tools = ["node", "tsc"]
+# the code formatted before each test round (tak/testing/target/fmt.py), when prettier is installed (else a note)
+fmt_fix = "prettier --write --log-level warn {files}"
+# acceptance snippets: one .ts file each, compiled in the target (a subshell; types are the check's job) and run with
+# Node in the case's folder (cwd {tmp}), where the case's files are
+snippet_run = '( cd {target} && tsc --noCheck --skipLibCheck --target ES2022 --module commonjs --esModuleInterop --rootDir . --outDir {tmp}/out {file} 1>&2 ) && node {tmp}/out/$(realpath --relative-to={target} {file} | sed "s/\.ts$/.js/")'
+snippet_file = "examples/acc_{id}.ts"
+# one program of the target, for the runnable examples of a bridge (tak/phases/analyze/examples.py)
+example_files = {}
+example_file = "main.ts"
+example_run = "cd {dir} && tsc --noCheck --skipLibCheck --target ES2022 --module commonjs --esModuleInterop --outDir out main.ts 1>&2 && node out/main.js"
+# third-party dependencies (deps phase)
+pkg_word = "npm package"
+spike_template = '''
+{{
+  "name": "tak-spike-{name}",
+  "private": true,
+  "dependencies": {{
+{deps}
+  }}
+}}
+'''
+spike_install = '''test -f tsconfig.json || printf '%s\n' '{"compilerOptions": {"strict": true, "target": "ES2022", "module": "commonjs", "esModuleInterop": true, "skipLibCheck": true, "noEmit": true}, "include": ["src"]}' > tsconfig.json; npm install --no-audit --no-fund --ignore-scripts'''
+# no crate_use_regex: a package is named by an import path, a string the checks do not read (std_only is checked on
+# package.json, the lockfiles and node_modules/)
+# the items the code defines, as the TypeScript compiler's own parser reads them (tak/testing/target/symbols.py; the kit's
+# symbols/symbols.mjs, with the `tsc` on PATH): each method and property with its class or interface, enum members,
+# a `const f = () => {}` as a function; test files and .d.ts too; syntax only, no type check, bodies not read
+symbols = { cmd = "node {target_dir}/symbols/symbols.mjs -skip dist .", parser = "tak_json" }
+gen_out_ext = "ts"               # a code generator rewritten in ts: `--emit ts` writes <out>/<input>.ts
+# how a module's build uses it: an npm script that runs before the compile
+generator = { hook = "gets an npm script (`prebuild`) that runs the generator ({gen_pkg}, an {unit} of this repo) on these inputs and writes each `{out}` into its sources", hook_file = "package.json" }
+# the parser and lexer generators the build can run (cards: profiles/grammars/<tool>/tool.toml); a grammar file
+# of the source is rewritten for one of the same kind, the first one the default (tak/units/grammar.py)
+grammar_tools = []
+lockfile = "package-lock.json"
+# a run with config std_only (no package from outside the repo)
+std_only_rule = "No npm package at all: package.json has empty (or no) dependencies, devDependencies, peerDependencies and optionalDependencies, there is no lockfile that pins one (package-lock.json, npm-shrinkwrap.json, yarn.lock, pnpm-lock.yaml) and no node_modules/ folder. That includes @types/node: tsconfig.json says `\"types\": []`, and the few Node APIs the code really uses (process, require, fs, Buffer, node:test and node:assert in the tests) are declared by hand in one `.d.ts` file of the repo (the tests' in one under test/), only the members that are used, with their real signatures. tsc itself is a tool on the machine, not a dependency."
+
+# the packages the code uses from outside: the kit's reader of npm's files (packages/npm.py, beside
+# this profile) prints them in the common form (tak/run/targetpkgs.py common_packages)
+[target.packages]
+reader = "json"
+files = ["package.json", "package-lock.json"]
+cmd = "python3 {target_dir}/packages/npm.py --skip dist node_modules .tak-test"
+
+# `tak verify target ts` (tak/cli/targetcheck.py): a small package the kit's readers are tried on. A test's path
+# is its source file (test_path maps the compiled one back), its name the suites around it and its own.
+# [sample]: a small program of this target. The recipe this profile drafts carries its files, bad file, tests,
+# program and package (tak/run/recipe.py draft_of: the recipe-writer starts from it); `tak verify target`
+# (tak/cli/targetcheck.py) tries the profile on it. Read by that check only: stub, defs, code, build_dirs,
+# example, hang, bad.sibling, bad.message, a test's path, program.writes.
+[sample]
+example = '''console.log("ok");
+'''     # a program that prints ok: example_run builds and runs it (tak verify target)
+code = ["src/calc.ts", "src/util.ts", "examples/acc_probe_cwd.ts"]                   # the files read as production code (tests, dist/, packages are not)
+build_dirs = ["node_modules/x/index.d.ts", "dist/a.d.ts", ".tak-test/test/t.test.ts"]
+bad = { file = "src/calc.ts", sibling = "src/util.ts", message = "undefinedThing", text = '''export function add(a: number, b: number): number {
+  return a + b + undefinedThing;
+}
+
+export function sub(a: number, b: number): number {
+  const s: string = 1;
+  return a - b;
+}
+''' }
+tests = [
+  { path = "test/calc.test.ts", name = "f is one", status = "pass" },
+  { path = "test/calc.test.ts", name = "bad", status = "fail" },
+  { path = "test/calc.test.ts", name = "grp > inner", status = "pass" },
+]
+stub = { fn_file = "src/stubs.ts", string_file = "src/stub_str.ts", fn = '''export function f(): number {
+  {marker}; // tak: todo
+}
+''', string = '''// {marker}
+export const s = "{marker}" + '{marker}' + `{marker}`;
+''' }
+package = { file = "package.json", name = "left-pad", text = '''{"name": "calc", "version": "1.0.0", "private": true, "dependencies": {"left-pad": "1.3.0"}}
+''' }
+# the sample program, run as an acceptance snippet in its case's folder: it reads the case's `in.txt`
+# and prints `prints`; (kit) it writes `writes` there, and leaves the target repo as it was
+program = { file = "examples/acc_probe_cwd.ts", prints = "ok", files = { "in.txt" = "ok\n" }, writes = ["out.txt"] }
+defs = { "src/calc.ts" = ["add", "Counter", "total", "empty"] }
+
+# a test that never ends fails alone (the command's own time limit is cut to 3 s for the probe)
+[sample.hang]
+files = { "test/zhang.test.ts" = '''import { test } from "node:test";
+
+test("hangs", () => new Promise(() => {}));
+''' }
+test = { path = "test/zhang.test.ts", name = "hangs" }
+timeout = { from = "--test-timeout=600000", to = "--test-timeout=3000" }
+
+[sample.files]
+"package.json" = '''{"name": "calc", "version": "1.0.0", "private": true, "main": "dist/calc.js"}
+'''
+"tsconfig.json" = '''{"compilerOptions": {"strict": true, "noEmitOnError": true, "declaration": true, "target": "ES2022", "module": "commonjs", "rootDir": "src", "outDir": "dist", "types": []}, "include": ["src"]}
+'''
+"tsconfig.test.json" = '''{"extends": "./tsconfig.json", "compilerOptions": {"rootDir": ".", "noEmit": true, "declaration": false}, "include": ["src", "test/**/*.ts", "**/*.test.ts"]}
+'''
+"src/calc.ts" = '''export function add(a: number, b: number): number {
+  return a + b;
+}
+
+export class Counter {
+  private n = 0;
+  total(): number {
+    return this.n;
+  }
+}
+
+export function empty(): void {}
+'''
+"src/util.ts" = '''export function f(): number {
+  return 1;
+}
+'''
+"test/node-test.d.ts" = '''declare module "node:test" {
+  export function test(name: string, a: unknown, b?: unknown): void;
+  export function describe(name: string, fn: () => void): void;
+  export function it(name: string, fn: () => unknown): void;
+}
+declare module "node:assert/strict" {
+  const assert: { equal(a: unknown, b: unknown, msg?: string): void };
+  export = assert;
+}
+'''
+"test/calc.test.ts" = '''import { test, describe, it } from "node:test";
+import assert = require("node:assert/strict");
+import { f } from "../src/util";
+
+test("f is one", () => { assert.equal(f(), 1); });
+test("bad", () => { assert.equal(f(), 2, "want 2"); });
+describe("grp", () => {
+  it("inner", () => {});
+});
+'''
+"examples/acc_probe_cwd.ts" = '''import * as fs from "fs";
+
+fs.writeFileSync("out.txt", fs.readFileSync("in.txt", "utf8"));
+console.log("ok");
+'''
+
+
+# Out faces: how code of another language calls code of this target. Keys: FACE_KEYS in
+# tak/profiles/profilecheck.py. A face whose `way` names a card (profiles/boundaries/<way>) is that card's target half; the
+# boundary-designer reads them as hints and writes its own build words in its answer. A source language's in faces
+# (lang.toml [[source.in_faces]]) with the same `way` match one of these.
+
+# node-module: callers in JavaScript require or import the module
+[[target.out_faces]]
+way = "node-module"
+summary = "the JavaScript and .d.ts files tsc writes to dist/, which node callers `require` or `import` in place of the old module (the same entry file names and exports; CommonJS or ESM as the callers load it)"
+build_cmd = "tsc -p tsconfig.json"

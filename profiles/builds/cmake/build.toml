@@ -1,0 +1,16 @@
+# Build system cmake: CMakeLists.txt, configured into a build folder (CMakeCache.txt), built by a generator
+# (Unix Makefiles by default, Ninja, ...). Read by tak/profiles/cards.py (load_build_system) and used by the
+# delivery's check (tak/testing/deliver/install.py): each check runs on every build folder of the source's build and of the
+# delivered one; the delivered one may have no finding the source's does not. RULES.md goes to the deliverer's brief.
+
+[build]
+summary = "CMake: CMakeLists.txt configured into a build folder, built by a generator (Makefiles, Ninja, ...)"
+detect = ["CMakeCache.txt"]
+in_repo = ["CMakeLists.txt"]
+mixed = "mixed.md"
+
+[[build.check]]
+name = "parallel"
+command = "python3 -I {dir}/parallel.py {folder}"
+what = "a file two targets each have a rule for while nothing orders the two targets, so a parallel build (`make -j`, `cmake --build --parallel`) may run the command that makes it twice at once, into the same files"
+fix = "the file belongs to the one target whose add_custom_command makes it; every other target that needs it gets add_dependencies(<that target> <owner>) (the file may stay in its DEPENDS, so it is rebuilt when the file changes)"

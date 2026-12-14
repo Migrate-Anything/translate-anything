@@ -1,0 +1,238 @@
+types.o:	file format elf64-x86-64
+
+.debug_info contents:
+0x00000000: Compile Unit: length = 0x0000017d, format = DWARF32, version = 0x0005, unit_type = DW_UT_compile, abbr_offset = 0x0000, addr_size = 0x08 (next unit at 0x00000181)
+
+0x0000000c: DW_TAG_compile_unit
+              DW_AT_producer	("GNU C23 15.2.0 -mtune=generic -march=x86-64 -g -fasynchronous-unwind-tables -fstack-protector-strong -fstack-clash-protection -fcf-protection -fzero-init-padding-bits=all")
+              DW_AT_language	(DW_LANG_C11)
+              DW_AT_unknown_90	(0x03)
+              DW_AT_unknown_91	(0x00031647)
+              DW_AT_name	("src/types.c")
+              DW_AT_comp_dir	("/build")
+              DW_AT_low_pc	(0x0000000000000000)
+              DW_AT_high_pc	(0x0000000000000025)
+              DW_AT_stmt_list	(0x00000000)
+
+0x00000033:   DW_TAG_union_type
+                DW_AT_byte_size	(0x08)
+                DW_AT_decl_file	("/build/src/types.h")
+                DW_AT_decl_line	(1)
+                DW_AT_decl_column	(66)
+                DW_AT_sibling	(0x0000004d)
+
+0x0000003c:     DW_TAG_member
+                  DW_AT_name	("i")
+                  DW_AT_decl_file	("/build/src/types.h")
+                  DW_AT_decl_line	(1)
+                  DW_AT_decl_column	(79)
+                  DW_AT_type	(0x0000004d "long int")
+
+0x00000044:     DW_TAG_member
+                  DW_AT_name	("c")
+                  DW_AT_decl_file	("/build/src/types.h")
+                  DW_AT_decl_line	(1)
+                  DW_AT_decl_column	(87)
+                  DW_AT_type	(0x00000054 "char")
+
+0x0000004c:     NULL
+
+0x0000004d:   DW_TAG_base_type
+                DW_AT_byte_size	(0x08)
+                DW_AT_encoding	(DW_ATE_signed)
+                DW_AT_name	("long int")
+
+0x00000054:   DW_TAG_base_type
+                DW_AT_byte_size	(0x01)
+                DW_AT_encoding	(DW_ATE_signed_char)
+                DW_AT_name	("char")
+
+0x0000005b:   DW_TAG_structure_type
+                DW_AT_name	("node")
+                DW_AT_byte_size	(0x20)
+                DW_AT_decl_file	("/build/src/types.h")
+                DW_AT_decl_line	(1)
+                DW_AT_decl_column	(16)
+                DW_AT_sibling	(0x000000a3)
+
+0x00000067:     DW_TAG_member
+                  DW_AT_name	("kind")
+                  DW_AT_decl_file	("/build/src/types.h")
+                  DW_AT_decl_line	(1)
+                  DW_AT_decl_column	(27)
+                  DW_AT_type	(0x000000a3 "int")
+                  DW_AT_data_member_location	(0x00)
+
+0x00000073:     DW_TAG_member
+                  DW_AT_name	("value")
+                  DW_AT_decl_file	("/build/src/types.h")
+                  DW_AT_decl_line	(1)
+                  DW_AT_decl_column	(40)
+                  DW_AT_type	(0x000000aa "double")
+                  DW_AT_data_member_location	(0x08)
+
+0x0000007f:     DW_TAG_member
+                  DW_AT_name	("next")
+                  DW_AT_decl_file	("/build/src/types.h")
+                  DW_AT_decl_line	(1)
+                  DW_AT_decl_column	(60)
+                  DW_AT_type	(0x000000b1 "node *")
+                  DW_AT_data_member_location	(0x10)
+
+0x0000008b:     DW_TAG_member
+                  DW_AT_name	("u")
+                  DW_AT_decl_file	("/build/src/types.h")
+                  DW_AT_decl_line	(1)
+                  DW_AT_decl_column	(92)
+                  DW_AT_type	(0x00000033 "union ")
+                  DW_AT_data_member_location	(0x18)
+
+0x00000096:     DW_TAG_member
+                  DW_AT_name	("tail")
+                  DW_AT_decl_file	("/build/src/types.h")
+                  DW_AT_decl_line	(1)
+                  DW_AT_decl_column	(100)
+                  DW_AT_type	(0x000000b6 "char[]")
+                  DW_AT_data_member_location	(0x20)
+
+0x000000a2:     NULL
+
+0x000000a3:   DW_TAG_base_type
+                DW_AT_byte_size	(0x04)
+                DW_AT_encoding	(DW_ATE_signed)
+                DW_AT_name	("int")
+
+0x000000aa:   DW_TAG_base_type
+                DW_AT_byte_size	(0x08)
+                DW_AT_encoding	(DW_ATE_float)
+                DW_AT_name	("double")
+
+0x000000b1:   DW_TAG_pointer_type
+                DW_AT_byte_size	(8)
+                DW_AT_type	(0x0000005b "node")
+
+0x000000b6:   DW_TAG_array_type
+                DW_AT_type	(0x00000054 "char")
+                DW_AT_sibling	(0x000000c5)
+
+0x000000bf:     DW_TAG_subrange_type
+                  DW_AT_type	(0x000000c5 "long unsigned int")
+
+0x000000c4:     NULL
+
+0x000000c5:   DW_TAG_base_type
+                DW_AT_byte_size	(0x08)
+                DW_AT_encoding	(DW_ATE_unsigned)
+                DW_AT_name	("long unsigned int")
+
+0x000000cc:   DW_TAG_typedef
+                DW_AT_name	("node")
+                DW_AT_decl_file	("/build/src/types.h")
+                DW_AT_decl_line	(1)
+                DW_AT_decl_column	(110)
+                DW_AT_type	(0x0000005b "node")
+
+0x000000d7:   DW_TAG_enumeration_type
+                DW_AT_name	("color")
+                DW_AT_encoding	(DW_ATE_unsigned)
+                DW_AT_byte_size	(0x04)
+                DW_AT_type	(0x000000f6 "unsigned int")
+                DW_AT_decl_file	("/build/src/types.h")
+                DW_AT_decl_line	(2)
+                DW_AT_decl_column	(14)
+                DW_AT_sibling	(0x000000f6)
+
+0x000000e9:     DW_TAG_enumerator
+                  DW_AT_name	("RED")
+                  DW_AT_const_value	(0x01)
+
+0x000000ef:     DW_TAG_enumerator
+                  DW_AT_name	("BLUE")
+                  DW_AT_const_value	(0x04)
+
+0x000000f5:     NULL
+
+0x000000f6:   DW_TAG_base_type
+                DW_AT_byte_size	(0x04)
+                DW_AT_encoding	(DW_ATE_unsigned)
+                DW_AT_name	("unsigned int")
+
+0x000000fd:   DW_TAG_typedef
+                DW_AT_name	("color")
+                DW_AT_decl_file	("/build/src/types.h")
+                DW_AT_decl_line	(2)
+                DW_AT_decl_column	(42)
+                DW_AT_type	(0x000000d7 "color")
+
+0x00000108:   DW_TAG_structure_type
+                DW_AT_name	("flags")
+                DW_AT_byte_size	(0x08)
+                DW_AT_decl_file	("/build/src/types.h")
+                DW_AT_decl_line	(3)
+                DW_AT_decl_column	(8)
+                DW_AT_sibling	(0x0000012d)
+
+0x00000114:     DW_TAG_member
+                  DW_AT_name	("a")
+                  DW_AT_decl_file	("/build/src/types.h")
+                  DW_AT_decl_line	(3)
+                  DW_AT_decl_column	(25)
+                  DW_AT_type	(0x000000f6 "unsigned int")
+                  DW_AT_bit_size	(0x03)
+                  DW_AT_data_bit_offset	(0x00)
+
+0x00000120:     DW_TAG_member
+                  DW_AT_name	("type")
+                  DW_AT_decl_file	("/build/src/types.h")
+                  DW_AT_decl_line	(3)
+                  DW_AT_decl_column	(36)
+                  DW_AT_type	(0x000000a3 "int")
+                  DW_AT_data_member_location	(0x04)
+
+0x0000012c:     NULL
+
+0x0000012d:   DW_TAG_variable
+                DW_AT_name	("root_node")
+                DW_AT_decl_file	("/build/src/types.h")
+                DW_AT_decl_line	(4)
+                DW_AT_decl_column	(13)
+                DW_AT_type	(0x000000cc "node")
+                DW_AT_external	(true)
+                DW_AT_declaration	(true)
+
+0x00000139:   DW_TAG_variable
+                DW_AT_specification	(0x0000012d "root_node")
+                DW_AT_decl_file	("/build/src/types.c")
+                DW_AT_decl_line	(2)
+                DW_AT_decl_column	(6)
+                DW_AT_location	(DW_OP_addr 0x0)
+
+0x0000014b:   DW_TAG_subprogram
+                DW_AT_external	(true)
+                DW_AT_name	("pick")
+                DW_AT_decl_file	("/build/src/types.c")
+                DW_AT_decl_line	(3)
+                DW_AT_decl_column	(7)
+                DW_AT_prototyped	(true)
+                DW_AT_type	(0x000000fd "color")
+                DW_AT_low_pc	(0x0000000000000000)
+                DW_AT_high_pc	(0x0000000000000025)
+                DW_AT_frame_base	(DW_OP_call_frame_cfa)
+                DW_AT_call_all_calls	(true)
+                DW_AT_sibling	(0x0000017b)
+
+0x0000016d:     DW_TAG_formal_parameter
+                  DW_AT_name	("f")
+                  DW_AT_decl_file	("/build/src/types.c")
+                  DW_AT_decl_line	(3)
+                  DW_AT_decl_column	(26)
+                  DW_AT_type	(0x0000017b "flags *")
+                  DW_AT_location	(DW_OP_fbreg -24)
+
+0x0000017a:     NULL
+
+0x0000017b:   DW_TAG_pointer_type
+                DW_AT_byte_size	(8)
+                DW_AT_type	(0x00000108 "flags")
+
+0x00000180:   NULL

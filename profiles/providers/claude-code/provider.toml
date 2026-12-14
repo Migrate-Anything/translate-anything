@@ -1,0 +1,17 @@
+# Claude Code's own words for how an agent or a driver run ended (the driver log's `error`, a result's text).
+# Cards of every folder of profiles/providers/ are read together (tak/profiles/cards.py provider_rules): an error is
+# sorted by its words, whoever printed it. Words are compared in lower case, as parts of the error text.
+[provider]
+# how Claude Code says a call to the model's API failed, and its HTTP status (the first group, when it gives one):
+# "API Error: 530 litellm.APIError: ...", "API Error: Request rejected (429) · ...", "API Error: Connection error."
+# A regular expression, compared as written (tak/driver/programs/ends.py api_status)
+api_error = ['API Error:\s*(?:Request rejected \()?(\d{3})?']
+# the agent's own doing: the agent returned (a try is counted), a new agent is sent
+own_fault = ["output token maximum", "structuredoutput retry cap"]
+# a limit that resets with time: a driver run that ends on it cuts its units with no interruption, the runner waits
+# ("You've hit your 5-hour limit · resets 1:30am": two agents of the acc-runs; "You've hit your weekly limit · resets
+# Nov 24, 5pm (Asia/Bangkok)": the agents of two runs of mini-wiki, where no word here matched and only the 429 of
+# the result told it was a limit)
+limit = ["session limit", "usage limit", "hit your limit", "limit reached", "hour limit", "weekly limit"]
+# the model's API refuses the key, the model or the address: waiting does not help
+refused_status = [401, 403, 404]

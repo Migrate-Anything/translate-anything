@@ -1,0 +1,22 @@
+{
+  "name": "translate-anything",
+  "version": "0.1.0",
+  "description": "Translate a whole repository into another programming language with coding agents, using the repository's own docs as the map and its tests as the measure.",
+  "author": {
+    "name": "nguyen.h.anh"
+  },
+  "license": "Apache-2.0",
+  "keywords": [
+    "migration",
+    "translation",
+    "code-translation",
+    "agents",
+    "codewiki"
+  ],
+  "skills": "./profiles/harnesses/codex/skills/",
+  "interface": {
+    "displayName": "TranslateAnything",
+    "shortDescription": "Migrate a repository to another language",
+    "category": "Coding"
+  }
+}

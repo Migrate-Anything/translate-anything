@@ -1,0 +1,49 @@
+{
+ "Expression_Frontend": {
+  "path": "src",
+  "components": [
+   "src/lexer.h::Token",
+   "src/lexer.c::lexer_init",
+   "src/lexer.c::lexer_next",
+   "src/parser.h::Node",
+   "src/parser.c::parse_expr",
+   "src/parser.c::expr",
+   "src/parser.c::term",
+   "src/parser.c::node_free"
+  ],
+  "children": {
+   "Lexer": {
+    "components": [
+     "src/lexer.h::Token",
+     "src/lexer.c::lexer_init",
+     "src/lexer.c::lexer_next"
+    ],
+    "children": {}
+   },
+   "Parser": {
+    "components": [
+     "src/parser.h::Node",
+     "src/parser.c::parse_expr",
+     "src/parser.c::expr",
+     "src/parser.c::term",
+     "src/parser.c::node_free"
+    ],
+    "children": {}
+   }
+  }
+ },
+ "Evaluator": {
+  "path": "src",
+  "components": [
+   "src/eval.c::eval_node"
+  ],
+  "children": {}
+ },
+ "CLI": {
+  "path": "src",
+  "components": [
+   "src/main.c::main"
+  ],
+  "children": {}
+ }
+}

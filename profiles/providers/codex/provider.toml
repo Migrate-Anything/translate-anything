@@ -1,0 +1,13 @@
+# Codex's own words for how a call to the model's API failed: the message of the `turn.failed` line its log of events
+# ends with (`codex exec --json`), which tak/driver/programs/codex.py gives as the agent's error. Each was seen on Codex 0.170.0
+# (tests/driver/logs/codex-*.jsonl); an end no card places shows as `unknown` in the dispatch records: add its words
+# here. Not seen yet, so not here: a usage limit of the account (Claude Code's card has "usage limit", "hit your
+# limit", which may match it).
+[provider]
+# "unexpected status 401 Unauthorized: Missing bearer ..." (no login): the status is the first group.
+# "workspace routing discovery failed": the network down (a proxy that refuses, after 5 tries on WebSockets and 5 on
+# HTTPS); a failed call with no status, so the runner waits on it.
+api_error = ['unexpected status (\d{3})', 'workspace routing discovery failed']
+# "The 'no-such-model' model is not supported when using Codex with a ChatGPT account.": a model the account lacks,
+# said with no status; waiting does not help
+refused = ["model is not supported"]

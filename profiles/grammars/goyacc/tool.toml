@@ -1,0 +1,4 @@
+# goyacc (golang.org/x/tools/cmd/goyacc): Yacc for Go, the actions in Go.
+[tool]
+kind = "lr"
+summary = "goyacc, Yacc for Go"

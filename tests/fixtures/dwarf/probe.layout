@@ -1,0 +1,1039 @@
+probe.o:	file format elf64-x86-64
+
+.debug_info contents:
+0x00000000: Compile Unit: length = 0x00000624, format = DWARF32, version = 0x0005, unit_type = DW_UT_compile, abbr_offset = 0x0000, addr_size = 0x08 (next unit at 0x00000628)
+
+0x0000000c: DW_TAG_compile_unit
+              DW_AT_producer	("GNU C23 15.2.0 -mtune=generic -march=x86-64 -g -fasynchronous-unwind-tables -fstack-protector-strong -fstack-clash-protection -fcf-protection -fzero-init-padding-bits=all")
+              DW_AT_language	(DW_LANG_C11)
+              DW_AT_unknown_90	(0x03)
+              DW_AT_unknown_91	(0x00031647)
+              DW_AT_name	("/src/kit/profiles/boundaries/c-abi/probe.c")
+              DW_AT_comp_dir	("/build")
+              DW_AT_stmt_list	(0x00000000)
+
+0x00000023:   DW_TAG_structure_type
+                DW_AT_name	("tak_align_char")
+                DW_AT_byte_size	(0x02)
+                DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                DW_AT_decl_line	(14)
+                DW_AT_decl_column	(8)
+                DW_AT_sibling	(0x00000043)
+
+0x0000002e:     DW_TAG_member
+                  DW_AT_name	("c")
+                  DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                  DW_AT_decl_line	(14)
+                  DW_AT_decl_column	(30)
+                  DW_AT_type	(0x00000043 "char")
+                  DW_AT_data_member_location	(0x00)
+
+0x00000038:     DW_TAG_member
+                  DW_AT_name	("x")
+                  DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                  DW_AT_decl_line	(14)
+                  DW_AT_decl_column	(38)
+                  DW_AT_type	(0x00000043 "char")
+                  DW_AT_data_member_location	(0x01)
+
+0x00000042:     NULL
+
+0x00000043:   DW_TAG_base_type
+                DW_AT_byte_size	(0x01)
+                DW_AT_encoding	(DW_ATE_signed_char)
+                DW_AT_name	("char")
+
+0x0000004a:   DW_TAG_variable
+                DW_AT_name	("tak_v_char")
+                DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                DW_AT_decl_line	(14)
+                DW_AT_decl_column	(43)
+                DW_AT_type	(0x00000023 "tak_align_char")
+                DW_AT_external	(true)
+                DW_AT_location	(DW_OP_addr 0x0)
+
+0x0000005f:   DW_TAG_structure_type
+                DW_AT_name	("tak_align_schar")
+                DW_AT_byte_size	(0x02)
+                DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                DW_AT_decl_line	(15)
+                DW_AT_decl_column	(8)
+                DW_AT_sibling	(0x0000007f)
+
+0x0000006a:     DW_TAG_member
+                  DW_AT_name	("c")
+                  DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                  DW_AT_decl_line	(15)
+                  DW_AT_decl_column	(31)
+                  DW_AT_type	(0x00000043 "char")
+                  DW_AT_data_member_location	(0x00)
+
+0x00000074:     DW_TAG_member
+                  DW_AT_name	("x")
+                  DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                  DW_AT_decl_line	(15)
+                  DW_AT_decl_column	(46)
+                  DW_AT_type	(0x0000007f "signed char")
+                  DW_AT_data_member_location	(0x01)
+
+0x0000007e:     NULL
+
+0x0000007f:   DW_TAG_base_type
+                DW_AT_byte_size	(0x01)
+                DW_AT_encoding	(DW_ATE_signed_char)
+                DW_AT_name	("signed char")
+
+0x00000086:   DW_TAG_variable
+                DW_AT_name	("tak_v_schar")
+                DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                DW_AT_decl_line	(15)
+                DW_AT_decl_column	(51)
+                DW_AT_type	(0x0000005f "tak_align_schar")
+                DW_AT_external	(true)
+                DW_AT_location	(DW_OP_addr 0x0)
+
+0x0000009b:   DW_TAG_structure_type
+                DW_AT_name	("tak_align_uchar")
+                DW_AT_byte_size	(0x02)
+                DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                DW_AT_decl_line	(16)
+                DW_AT_decl_column	(8)
+                DW_AT_sibling	(0x000000bb)
+
+0x000000a6:     DW_TAG_member
+                  DW_AT_name	("c")
+                  DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                  DW_AT_decl_line	(16)
+                  DW_AT_decl_column	(31)
+                  DW_AT_type	(0x00000043 "char")
+                  DW_AT_data_member_location	(0x00)
+
+0x000000b0:     DW_TAG_member
+                  DW_AT_name	("x")
+                  DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                  DW_AT_decl_line	(16)
+                  DW_AT_decl_column	(48)
+                  DW_AT_type	(0x000000bb "unsigned char")
+                  DW_AT_data_member_location	(0x01)
+
+0x000000ba:     NULL
+
+0x000000bb:   DW_TAG_base_type
+                DW_AT_byte_size	(0x01)
+                DW_AT_encoding	(DW_ATE_unsigned_char)
+                DW_AT_name	("unsigned char")
+
+0x000000c2:   DW_TAG_variable
+                DW_AT_name	("tak_v_uchar")
+                DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                DW_AT_decl_line	(16)
+                DW_AT_decl_column	(53)
+                DW_AT_type	(0x0000009b "tak_align_uchar")
+                DW_AT_external	(true)
+                DW_AT_location	(DW_OP_addr 0x0)
+
+0x000000d7:   DW_TAG_structure_type
+                DW_AT_name	("tak_align_short")
+                DW_AT_byte_size	(0x04)
+                DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                DW_AT_decl_line	(17)
+                DW_AT_decl_column	(8)
+                DW_AT_sibling	(0x000000f7)
+
+0x000000e2:     DW_TAG_member
+                  DW_AT_name	("c")
+                  DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                  DW_AT_decl_line	(17)
+                  DW_AT_decl_column	(31)
+                  DW_AT_type	(0x00000043 "char")
+                  DW_AT_data_member_location	(0x00)
+
+0x000000ec:     DW_TAG_member
+                  DW_AT_name	("x")
+                  DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                  DW_AT_decl_line	(17)
+                  DW_AT_decl_column	(40)
+                  DW_AT_type	(0x000000f7 "short int")
+                  DW_AT_data_member_location	(0x02)
+
+0x000000f6:     NULL
+
+0x000000f7:   DW_TAG_base_type
+                DW_AT_byte_size	(0x02)
+                DW_AT_encoding	(DW_ATE_signed)
+                DW_AT_name	("short int")
+
+0x000000fe:   DW_TAG_variable
+                DW_AT_name	("tak_v_short")
+                DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                DW_AT_decl_line	(17)
+                DW_AT_decl_column	(45)
+                DW_AT_type	(0x000000d7 "tak_align_short")
+                DW_AT_external	(true)
+                DW_AT_location	(DW_OP_addr 0x0)
+
+0x00000113:   DW_TAG_structure_type
+                DW_AT_name	("tak_align_ushort")
+                DW_AT_byte_size	(0x04)
+                DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                DW_AT_decl_line	(18)
+                DW_AT_decl_column	(8)
+                DW_AT_sibling	(0x00000133)
+
+0x0000011e:     DW_TAG_member
+                  DW_AT_name	("c")
+                  DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                  DW_AT_decl_line	(18)
+                  DW_AT_decl_column	(32)
+                  DW_AT_type	(0x00000043 "char")
+                  DW_AT_data_member_location	(0x00)
+
+0x00000128:     DW_TAG_member
+                  DW_AT_name	("x")
+                  DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                  DW_AT_decl_line	(18)
+                  DW_AT_decl_column	(50)
+                  DW_AT_type	(0x00000133 "short unsigned int")
+                  DW_AT_data_member_location	(0x02)
+
+0x00000132:     NULL
+
+0x00000133:   DW_TAG_base_type
+                DW_AT_byte_size	(0x02)
+                DW_AT_encoding	(DW_ATE_unsigned)
+                DW_AT_name	("short unsigned int")
+
+0x0000013a:   DW_TAG_variable
+                DW_AT_name	("tak_v_ushort")
+                DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                DW_AT_decl_line	(18)
+                DW_AT_decl_column	(55)
+                DW_AT_type	(0x00000113 "tak_align_ushort")
+                DW_AT_external	(true)
+                DW_AT_location	(DW_OP_addr 0x0)
+
+0x0000014f:   DW_TAG_structure_type
+                DW_AT_name	("tak_align_int")
+                DW_AT_byte_size	(0x08)
+                DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                DW_AT_decl_line	(19)
+                DW_AT_decl_column	(8)
+                DW_AT_sibling	(0x0000016f)
+
+0x0000015a:     DW_TAG_member
+                  DW_AT_name	("c")
+                  DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                  DW_AT_decl_line	(19)
+                  DW_AT_decl_column	(29)
+                  DW_AT_type	(0x00000043 "char")
+                  DW_AT_data_member_location	(0x00)
+
+0x00000164:     DW_TAG_member
+                  DW_AT_name	("x")
+                  DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                  DW_AT_decl_line	(19)
+                  DW_AT_decl_column	(36)
+                  DW_AT_type	(0x0000016f "int")
+                  DW_AT_data_member_location	(0x04)
+
+0x0000016e:     NULL
+
+0x0000016f:   DW_TAG_base_type
+                DW_AT_byte_size	(0x04)
+                DW_AT_encoding	(DW_ATE_signed)
+                DW_AT_name	("int")
+
+0x00000176:   DW_TAG_variable
+                DW_AT_name	("tak_v_int")
+                DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                DW_AT_decl_line	(19)
+                DW_AT_decl_column	(41)
+                DW_AT_type	(0x0000014f "tak_align_int")
+                DW_AT_external	(true)
+                DW_AT_location	(DW_OP_addr 0x0)
+
+0x0000018b:   DW_TAG_structure_type
+                DW_AT_name	("tak_align_uint")
+                DW_AT_byte_size	(0x08)
+                DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                DW_AT_decl_line	(20)
+                DW_AT_decl_column	(8)
+                DW_AT_sibling	(0x000001ab)
+
+0x00000196:     DW_TAG_member
+                  DW_AT_name	("c")
+                  DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                  DW_AT_decl_line	(20)
+                  DW_AT_decl_column	(30)
+                  DW_AT_type	(0x00000043 "char")
+                  DW_AT_data_member_location	(0x00)
+
+0x000001a0:     DW_TAG_member
+                  DW_AT_name	("x")
+                  DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                  DW_AT_decl_line	(20)
+                  DW_AT_decl_column	(46)
+                  DW_AT_type	(0x000001ab "unsigned int")
+                  DW_AT_data_member_location	(0x04)
+
+0x000001aa:     NULL
+
+0x000001ab:   DW_TAG_base_type
+                DW_AT_byte_size	(0x04)
+                DW_AT_encoding	(DW_ATE_unsigned)
+                DW_AT_name	("unsigned int")
+
+0x000001b2:   DW_TAG_variable
+                DW_AT_name	("tak_v_uint")
+                DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                DW_AT_decl_line	(20)
+                DW_AT_decl_column	(51)
+                DW_AT_type	(0x0000018b "tak_align_uint")
+                DW_AT_external	(true)
+                DW_AT_location	(DW_OP_addr 0x0)
+
+0x000001c7:   DW_TAG_structure_type
+                DW_AT_name	("tak_align_long")
+                DW_AT_byte_size	(0x10)
+                DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                DW_AT_decl_line	(21)
+                DW_AT_decl_column	(8)
+                DW_AT_sibling	(0x000001e7)
+
+0x000001d2:     DW_TAG_member
+                  DW_AT_name	("c")
+                  DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                  DW_AT_decl_line	(21)
+                  DW_AT_decl_column	(30)
+                  DW_AT_type	(0x00000043 "char")
+                  DW_AT_data_member_location	(0x00)
+
+0x000001dc:     DW_TAG_member
+                  DW_AT_name	("x")
+                  DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                  DW_AT_decl_line	(21)
+                  DW_AT_decl_column	(38)
+                  DW_AT_type	(0x000001e7 "long int")
+                  DW_AT_data_member_location	(0x08)
+
+0x000001e6:     NULL
+
+0x000001e7:   DW_TAG_base_type
+                DW_AT_byte_size	(0x08)
+                DW_AT_encoding	(DW_ATE_signed)
+                DW_AT_name	("long int")
+
+0x000001ee:   DW_TAG_variable
+                DW_AT_name	("tak_v_long")
+                DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                DW_AT_decl_line	(21)
+                DW_AT_decl_column	(43)
+                DW_AT_type	(0x000001c7 "tak_align_long")
+                DW_AT_external	(true)
+                DW_AT_location	(DW_OP_addr 0x0)
+
+0x00000203:   DW_TAG_structure_type
+                DW_AT_name	("tak_align_ulong")
+                DW_AT_byte_size	(0x10)
+                DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                DW_AT_decl_line	(22)
+                DW_AT_decl_column	(8)
+                DW_AT_sibling	(0x00000223)
+
+0x0000020e:     DW_TAG_member
+                  DW_AT_name	("c")
+                  DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                  DW_AT_decl_line	(22)
+                  DW_AT_decl_column	(31)
+                  DW_AT_type	(0x00000043 "char")
+                  DW_AT_data_member_location	(0x00)
+
+0x00000218:     DW_TAG_member
+                  DW_AT_name	("x")
+                  DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                  DW_AT_decl_line	(22)
+                  DW_AT_decl_column	(48)
+                  DW_AT_type	(0x00000223 "long unsigned int")
+                  DW_AT_data_member_location	(0x08)
+
+0x00000222:     NULL
+
+0x00000223:   DW_TAG_base_type
+                DW_AT_byte_size	(0x08)
+                DW_AT_encoding	(DW_ATE_unsigned)
+                DW_AT_name	("long unsigned int")
+
+0x0000022a:   DW_TAG_variable
+                DW_AT_name	("tak_v_ulong")
+                DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                DW_AT_decl_line	(22)
+                DW_AT_decl_column	(53)
+                DW_AT_type	(0x00000203 "tak_align_ulong")
+                DW_AT_external	(true)
+                DW_AT_location	(DW_OP_addr 0x0)
+
+0x0000023f:   DW_TAG_structure_type
+                DW_AT_name	("tak_align_llong")
+                DW_AT_byte_size	(0x10)
+                DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                DW_AT_decl_line	(23)
+                DW_AT_decl_column	(8)
+                DW_AT_sibling	(0x0000025f)
+
+0x0000024a:     DW_TAG_member
+                  DW_AT_name	("c")
+                  DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                  DW_AT_decl_line	(23)
+                  DW_AT_decl_column	(31)
+                  DW_AT_type	(0x00000043 "char")
+                  DW_AT_data_member_location	(0x00)
+
+0x00000254:     DW_TAG_member
+                  DW_AT_name	("x")
+                  DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                  DW_AT_decl_line	(23)
+                  DW_AT_decl_column	(44)
+                  DW_AT_type	(0x0000025f "long long int")
+                  DW_AT_data_member_location	(0x08)
+
+0x0000025e:     NULL
+
+0x0000025f:   DW_TAG_base_type
+                DW_AT_byte_size	(0x08)
+                DW_AT_encoding	(DW_ATE_signed)
+                DW_AT_name	("long long int")
+
+0x00000266:   DW_TAG_variable
+                DW_AT_name	("tak_v_llong")
+                DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                DW_AT_decl_line	(23)
+                DW_AT_decl_column	(49)
+                DW_AT_type	(0x0000023f "tak_align_llong")
+                DW_AT_external	(true)
+                DW_AT_location	(DW_OP_addr 0x0)
+
+0x0000027b:   DW_TAG_structure_type
+                DW_AT_name	("tak_align_ullong")
+                DW_AT_byte_size	(0x10)
+                DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                DW_AT_decl_line	(24)
+                DW_AT_decl_column	(8)
+                DW_AT_sibling	(0x0000029b)
+
+0x00000286:     DW_TAG_member
+                  DW_AT_name	("c")
+                  DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                  DW_AT_decl_line	(24)
+                  DW_AT_decl_column	(32)
+                  DW_AT_type	(0x00000043 "char")
+                  DW_AT_data_member_location	(0x00)
+
+0x00000290:     DW_TAG_member
+                  DW_AT_name	("x")
+                  DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                  DW_AT_decl_line	(24)
+                  DW_AT_decl_column	(54)
+                  DW_AT_type	(0x0000029b "long long unsigned int")
+                  DW_AT_data_member_location	(0x08)
+
+0x0000029a:     NULL
+
+0x0000029b:   DW_TAG_base_type
+                DW_AT_byte_size	(0x08)
+                DW_AT_encoding	(DW_ATE_unsigned)
+                DW_AT_name	("long long unsigned int")
+
+0x000002a2:   DW_TAG_variable
+                DW_AT_name	("tak_v_ullong")
+                DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                DW_AT_decl_line	(24)
+                DW_AT_decl_column	(59)
+                DW_AT_type	(0x0000027b "tak_align_ullong")
+                DW_AT_external	(true)
+                DW_AT_location	(DW_OP_addr 0x0)
+
+0x000002b7:   DW_TAG_structure_type
+                DW_AT_name	("tak_align_bool")
+                DW_AT_byte_size	(0x02)
+                DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                DW_AT_decl_line	(25)
+                DW_AT_decl_column	(8)
+                DW_AT_sibling	(0x000002d7)
+
+0x000002c2:     DW_TAG_member
+                  DW_AT_name	("c")
+                  DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                  DW_AT_decl_line	(25)
+                  DW_AT_decl_column	(30)
+                  DW_AT_type	(0x00000043 "char")
+                  DW_AT_data_member_location	(0x00)
+
+0x000002cc:     DW_TAG_member
+                  DW_AT_name	("x")
+                  DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                  DW_AT_decl_line	(25)
+                  DW_AT_decl_column	(39)
+                  DW_AT_type	(0x000002d7 "_Bool")
+                  DW_AT_data_member_location	(0x01)
+
+0x000002d6:     NULL
+
+0x000002d7:   DW_TAG_base_type
+                DW_AT_byte_size	(0x01)
+                DW_AT_encoding	(DW_ATE_boolean)
+                DW_AT_name	("_Bool")
+
+0x000002de:   DW_TAG_variable
+                DW_AT_name	("tak_v_bool")
+                DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                DW_AT_decl_line	(25)
+                DW_AT_decl_column	(44)
+                DW_AT_type	(0x000002b7 "tak_align_bool")
+                DW_AT_external	(true)
+                DW_AT_location	(DW_OP_addr 0x0)
+
+0x000002f3:   DW_TAG_structure_type
+                DW_AT_name	("tak_align_float")
+                DW_AT_byte_size	(0x08)
+                DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                DW_AT_decl_line	(26)
+                DW_AT_decl_column	(8)
+                DW_AT_sibling	(0x00000313)
+
+0x000002fe:     DW_TAG_member
+                  DW_AT_name	("c")
+                  DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                  DW_AT_decl_line	(26)
+                  DW_AT_decl_column	(31)
+                  DW_AT_type	(0x00000043 "char")
+                  DW_AT_data_member_location	(0x00)
+
+0x00000308:     DW_TAG_member
+                  DW_AT_name	("x")
+                  DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                  DW_AT_decl_line	(26)
+                  DW_AT_decl_column	(40)
+                  DW_AT_type	(0x00000313 "float")
+                  DW_AT_data_member_location	(0x04)
+
+0x00000312:     NULL
+
+0x00000313:   DW_TAG_base_type
+                DW_AT_byte_size	(0x04)
+                DW_AT_encoding	(DW_ATE_float)
+                DW_AT_name	("float")
+
+0x0000031a:   DW_TAG_variable
+                DW_AT_name	("tak_v_float")
+                DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                DW_AT_decl_line	(26)
+                DW_AT_decl_column	(45)
+                DW_AT_type	(0x000002f3 "tak_align_float")
+                DW_AT_external	(true)
+                DW_AT_location	(DW_OP_addr 0x0)
+
+0x0000032f:   DW_TAG_structure_type
+                DW_AT_name	("tak_align_double")
+                DW_AT_byte_size	(0x10)
+                DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                DW_AT_decl_line	(27)
+                DW_AT_decl_column	(8)
+                DW_AT_sibling	(0x0000034f)
+
+0x0000033a:     DW_TAG_member
+                  DW_AT_name	("c")
+                  DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                  DW_AT_decl_line	(27)
+                  DW_AT_decl_column	(32)
+                  DW_AT_type	(0x00000043 "char")
+                  DW_AT_data_member_location	(0x00)
+
+0x00000344:     DW_TAG_member
+                  DW_AT_name	("x")
+                  DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                  DW_AT_decl_line	(27)
+                  DW_AT_decl_column	(42)
+                  DW_AT_type	(0x0000034f "double")
+                  DW_AT_data_member_location	(0x08)
+
+0x0000034e:     NULL
+
+0x0000034f:   DW_TAG_base_type
+                DW_AT_byte_size	(0x08)
+                DW_AT_encoding	(DW_ATE_float)
+                DW_AT_name	("double")
+
+0x00000356:   DW_TAG_variable
+                DW_AT_name	("tak_v_double")
+                DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                DW_AT_decl_line	(27)
+                DW_AT_decl_column	(47)
+                DW_AT_type	(0x0000032f "tak_align_double")
+                DW_AT_external	(true)
+                DW_AT_location	(DW_OP_addr 0x0)
+
+0x0000036b:   DW_TAG_structure_type
+                DW_AT_name	("tak_align_ldouble")
+                DW_AT_byte_size	(0x20)
+                DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                DW_AT_decl_line	(28)
+                DW_AT_decl_column	(8)
+                DW_AT_sibling	(0x0000038b)
+
+0x00000376:     DW_TAG_member
+                  DW_AT_name	("c")
+                  DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                  DW_AT_decl_line	(28)
+                  DW_AT_decl_column	(33)
+                  DW_AT_type	(0x00000043 "char")
+                  DW_AT_data_member_location	(0x00)
+
+0x00000380:     DW_TAG_member
+                  DW_AT_name	("x")
+                  DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                  DW_AT_decl_line	(28)
+                  DW_AT_decl_column	(48)
+                  DW_AT_type	(0x0000038b "long double")
+                  DW_AT_data_member_location	(0x10)
+
+0x0000038a:     NULL
+
+0x0000038b:   DW_TAG_base_type
+                DW_AT_byte_size	(0x10)
+                DW_AT_encoding	(DW_ATE_float)
+                DW_AT_name	("long double")
+
+0x00000392:   DW_TAG_variable
+                DW_AT_name	("tak_v_ldouble")
+                DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                DW_AT_decl_line	(28)
+                DW_AT_decl_column	(53)
+                DW_AT_type	(0x0000036b "tak_align_ldouble")
+                DW_AT_external	(true)
+                DW_AT_location	(DW_OP_addr 0x0)
+
+0x000003a7:   DW_TAG_structure_type
+                DW_AT_name	("tak_align_cfloat")
+                DW_AT_byte_size	(0x0c)
+                DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                DW_AT_decl_line	(29)
+                DW_AT_decl_column	(8)
+                DW_AT_sibling	(0x000003c7)
+
+0x000003b2:     DW_TAG_member
+                  DW_AT_name	("c")
+                  DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                  DW_AT_decl_line	(29)
+                  DW_AT_decl_column	(32)
+                  DW_AT_type	(0x00000043 "char")
+                  DW_AT_data_member_location	(0x00)
+
+0x000003bc:     DW_TAG_member
+                  DW_AT_name	("x")
+                  DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                  DW_AT_decl_line	(29)
+                  DW_AT_decl_column	(50)
+                  DW_AT_type	(0x000003c7 "complex float")
+                  DW_AT_data_member_location	(0x04)
+
+0x000003c6:     NULL
+
+0x000003c7:   DW_TAG_base_type
+                DW_AT_byte_size	(0x08)
+                DW_AT_encoding	(DW_ATE_complex_float)
+                DW_AT_name	("complex float")
+
+0x000003ce:   DW_TAG_variable
+                DW_AT_name	("tak_v_cfloat")
+                DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                DW_AT_decl_line	(29)
+                DW_AT_decl_column	(55)
+                DW_AT_type	(0x000003a7 "tak_align_cfloat")
+                DW_AT_external	(true)
+                DW_AT_location	(DW_OP_addr 0x0)
+
+0x000003e3:   DW_TAG_structure_type
+                DW_AT_name	("tak_align_cdouble")
+                DW_AT_byte_size	(0x18)
+                DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                DW_AT_decl_line	(30)
+                DW_AT_decl_column	(8)
+                DW_AT_sibling	(0x00000403)
+
+0x000003ee:     DW_TAG_member
+                  DW_AT_name	("c")
+                  DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                  DW_AT_decl_line	(30)
+                  DW_AT_decl_column	(33)
+                  DW_AT_type	(0x00000043 "char")
+                  DW_AT_data_member_location	(0x00)
+
+0x000003f8:     DW_TAG_member
+                  DW_AT_name	("x")
+                  DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                  DW_AT_decl_line	(30)
+                  DW_AT_decl_column	(52)
+                  DW_AT_type	(0x00000403 "complex double")
+                  DW_AT_data_member_location	(0x08)
+
+0x00000402:     NULL
+
+0x00000403:   DW_TAG_base_type
+                DW_AT_byte_size	(0x10)
+                DW_AT_encoding	(DW_ATE_complex_float)
+                DW_AT_name	("complex double")
+
+0x0000040a:   DW_TAG_variable
+                DW_AT_name	("tak_v_cdouble")
+                DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                DW_AT_decl_line	(30)
+                DW_AT_decl_column	(57)
+                DW_AT_type	(0x000003e3 "tak_align_cdouble")
+                DW_AT_external	(true)
+                DW_AT_location	(DW_OP_addr 0x0)
+
+0x0000041f:   DW_TAG_structure_type
+                DW_AT_name	("tak_align_cldouble")
+                DW_AT_byte_size	(0x30)
+                DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                DW_AT_decl_line	(31)
+                DW_AT_decl_column	(8)
+                DW_AT_sibling	(0x0000043f)
+
+0x0000042a:     DW_TAG_member
+                  DW_AT_name	("c")
+                  DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                  DW_AT_decl_line	(31)
+                  DW_AT_decl_column	(34)
+                  DW_AT_type	(0x00000043 "char")
+                  DW_AT_data_member_location	(0x00)
+
+0x00000434:     DW_TAG_member
+                  DW_AT_name	("x")
+                  DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                  DW_AT_decl_line	(31)
+                  DW_AT_decl_column	(58)
+                  DW_AT_type	(0x0000043f "complex long double")
+                  DW_AT_data_member_location	(0x10)
+
+0x0000043e:     NULL
+
+0x0000043f:   DW_TAG_base_type
+                DW_AT_byte_size	(0x20)
+                DW_AT_encoding	(DW_ATE_complex_float)
+                DW_AT_name	("complex long double")
+
+0x00000446:   DW_TAG_variable
+                DW_AT_name	("tak_v_cldouble")
+                DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                DW_AT_decl_line	(31)
+                DW_AT_decl_column	(63)
+                DW_AT_type	(0x0000041f "tak_align_cldouble")
+                DW_AT_external	(true)
+                DW_AT_location	(DW_OP_addr 0x0)
+
+0x0000045b:   DW_TAG_structure_type
+                DW_AT_name	("tak_align_pointer")
+                DW_AT_byte_size	(0x10)
+                DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                DW_AT_decl_line	(32)
+                DW_AT_decl_column	(8)
+                DW_AT_sibling	(0x0000047b)
+
+0x00000466:     DW_TAG_member
+                  DW_AT_name	("c")
+                  DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                  DW_AT_decl_line	(32)
+                  DW_AT_decl_column	(33)
+                  DW_AT_type	(0x00000043 "char")
+                  DW_AT_data_member_location	(0x00)
+
+0x00000470:     DW_TAG_member
+                  DW_AT_name	("x")
+                  DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                  DW_AT_decl_line	(32)
+                  DW_AT_decl_column	(42)
+                  DW_AT_type	(0x0000047b "void *")
+                  DW_AT_data_member_location	(0x08)
+
+0x0000047a:     NULL
+
+0x0000047b:   DW_TAG_pointer_type
+                DW_AT_byte_size	(0x08)
+
+0x0000047d:   DW_TAG_variable
+                DW_AT_name	("tak_v_pointer")
+                DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                DW_AT_decl_line	(32)
+                DW_AT_decl_column	(47)
+                DW_AT_type	(0x0000045b "tak_align_pointer")
+                DW_AT_external	(true)
+                DW_AT_location	(DW_OP_addr 0x0)
+
+0x00000492:   DW_TAG_structure_type
+                DW_AT_name	("tak_align_fpointer")
+                DW_AT_byte_size	(0x10)
+                DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                DW_AT_decl_line	(33)
+                DW_AT_decl_column	(8)
+                DW_AT_sibling	(0x000004b2)
+
+0x0000049d:     DW_TAG_member
+                  DW_AT_name	("c")
+                  DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                  DW_AT_decl_line	(33)
+                  DW_AT_decl_column	(34)
+                  DW_AT_type	(0x00000043 "char")
+                  DW_AT_data_member_location	(0x00)
+
+0x000004a7:     DW_TAG_member
+                  DW_AT_name	("x")
+                  DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                  DW_AT_decl_line	(33)
+                  DW_AT_decl_column	(44)
+                  DW_AT_type	(0x000004b3 "void (*)()")
+                  DW_AT_data_member_location	(0x08)
+
+0x000004b1:     NULL
+
+0x000004b2:   DW_TAG_subroutine_type
+                DW_AT_prototyped	(true)
+
+0x000004b3:   DW_TAG_pointer_type
+                DW_AT_byte_size	(0x08)
+                DW_AT_type	(0x000004b2 "void ()")
+
+0x000004b9:   DW_TAG_variable
+                DW_AT_name	("tak_v_fpointer")
+                DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                DW_AT_decl_line	(33)
+                DW_AT_decl_column	(56)
+                DW_AT_type	(0x00000492 "tak_align_fpointer")
+                DW_AT_external	(true)
+                DW_AT_location	(DW_OP_addr 0x0)
+
+0x000004ce:   DW_TAG_enumeration_type
+                DW_AT_name	("tak_probe_enum")
+                DW_AT_encoding	(DW_ATE_unsigned)
+                DW_AT_byte_size	(0x04)
+                DW_AT_type	(0x000001ab "unsigned int")
+                DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                DW_AT_decl_line	(34)
+                DW_AT_decl_column	(6)
+                DW_AT_sibling	(0x000004ed)
+
+0x000004e0:     DW_TAG_enumerator
+                  DW_AT_name	("TAK_PROBE_A")
+                  DW_AT_const_value	(0x00)
+
+0x000004e6:     DW_TAG_enumerator
+                  DW_AT_name	("TAK_PROBE_B")
+                  DW_AT_const_value	(0x01)
+
+0x000004ec:     NULL
+
+0x000004ed:   DW_TAG_structure_type
+                DW_AT_name	("tak_align_enum")
+                DW_AT_byte_size	(0x08)
+                DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                DW_AT_decl_line	(35)
+                DW_AT_decl_column	(8)
+                DW_AT_sibling	(0x0000050d)
+
+0x000004f8:     DW_TAG_member
+                  DW_AT_name	("c")
+                  DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                  DW_AT_decl_line	(35)
+                  DW_AT_decl_column	(30)
+                  DW_AT_type	(0x00000043 "char")
+                  DW_AT_data_member_location	(0x00)
+
+0x00000502:     DW_TAG_member
+                  DW_AT_name	("x")
+                  DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                  DW_AT_decl_line	(35)
+                  DW_AT_decl_column	(53)
+                  DW_AT_type	(0x000004ce "tak_probe_enum")
+                  DW_AT_data_member_location	(0x04)
+
+0x0000050c:     NULL
+
+0x0000050d:   DW_TAG_variable
+                DW_AT_name	("tak_v_enum")
+                DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                DW_AT_decl_line	(35)
+                DW_AT_decl_column	(58)
+                DW_AT_type	(0x000004ed "tak_align_enum")
+                DW_AT_external	(true)
+                DW_AT_location	(DW_OP_addr 0x0)
+
+0x00000522:   DW_TAG_structure_type
+                DW_AT_name	("tak_align_int128")
+                DW_AT_byte_size	(0x20)
+                DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                DW_AT_decl_line	(37)
+                DW_AT_decl_column	(8)
+                DW_AT_sibling	(0x00000542)
+
+0x0000052d:     DW_TAG_member
+                  DW_AT_name	("c")
+                  DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                  DW_AT_decl_line	(37)
+                  DW_AT_decl_column	(32)
+                  DW_AT_type	(0x00000043 "char")
+                  DW_AT_data_member_location	(0x00)
+
+0x00000537:     DW_TAG_member
+                  DW_AT_name	("x")
+                  DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                  DW_AT_decl_line	(37)
+                  DW_AT_decl_column	(44)
+                  DW_AT_type	(0x00000542 "__int128")
+                  DW_AT_data_member_location	(0x10)
+
+0x00000541:     NULL
+
+0x00000542:   DW_TAG_base_type
+                DW_AT_byte_size	(0x10)
+                DW_AT_encoding	(DW_ATE_signed)
+                DW_AT_name	("__int128")
+
+0x00000549:   DW_TAG_variable
+                DW_AT_name	("tak_v_int128")
+                DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                DW_AT_decl_line	(37)
+                DW_AT_decl_column	(49)
+                DW_AT_type	(0x00000522 "tak_align_int128")
+                DW_AT_external	(true)
+                DW_AT_location	(DW_OP_addr 0x0)
+
+0x0000055e:   DW_TAG_structure_type
+                DW_AT_name	("tak_align_uint128")
+                DW_AT_byte_size	(0x20)
+                DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                DW_AT_decl_line	(38)
+                DW_AT_decl_column	(8)
+                DW_AT_sibling	(0x0000057e)
+
+0x00000569:     DW_TAG_member
+                  DW_AT_name	("c")
+                  DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                  DW_AT_decl_line	(38)
+                  DW_AT_decl_column	(33)
+                  DW_AT_type	(0x00000043 "char")
+                  DW_AT_data_member_location	(0x00)
+
+0x00000573:     DW_TAG_member
+                  DW_AT_name	("x")
+                  DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                  DW_AT_decl_line	(38)
+                  DW_AT_decl_column	(54)
+                  DW_AT_type	(0x0000057e "__int128 unsigned")
+                  DW_AT_data_member_location	(0x10)
+
+0x0000057d:     NULL
+
+0x0000057e:   DW_TAG_base_type
+                DW_AT_byte_size	(0x10)
+                DW_AT_encoding	(DW_ATE_unsigned)
+                DW_AT_name	("__int128 unsigned")
+
+0x00000585:   DW_TAG_variable
+                DW_AT_name	("tak_v_uint128")
+                DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                DW_AT_decl_line	(38)
+                DW_AT_decl_column	(59)
+                DW_AT_type	(0x0000055e "tak_align_uint128")
+                DW_AT_external	(true)
+                DW_AT_location	(DW_OP_addr 0x0)
+
+0x0000059a:   DW_TAG_structure_type
+                DW_AT_name	("tak_align_float16")
+                DW_AT_byte_size	(0x04)
+                DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                DW_AT_decl_line	(41)
+                DW_AT_decl_column	(8)
+                DW_AT_sibling	(0x000005ba)
+
+0x000005a5:     DW_TAG_member
+                  DW_AT_name	("c")
+                  DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                  DW_AT_decl_line	(41)
+                  DW_AT_decl_column	(33)
+                  DW_AT_type	(0x00000043 "char")
+                  DW_AT_data_member_location	(0x00)
+
+0x000005af:     DW_TAG_member
+                  DW_AT_name	("x")
+                  DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                  DW_AT_decl_line	(41)
+                  DW_AT_decl_column	(45)
+                  DW_AT_type	(0x000005ba "_Float16")
+                  DW_AT_data_member_location	(0x02)
+
+0x000005b9:     NULL
+
+0x000005ba:   DW_TAG_base_type
+                DW_AT_byte_size	(0x02)
+                DW_AT_encoding	(DW_ATE_float)
+                DW_AT_name	("_Float16")
+
+0x000005c1:   DW_TAG_variable
+                DW_AT_name	("tak_v_float16")
+                DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                DW_AT_decl_line	(41)
+                DW_AT_decl_column	(50)
+                DW_AT_type	(0x0000059a "tak_align_float16")
+                DW_AT_external	(true)
+                DW_AT_location	(DW_OP_addr 0x0)
+
+0x000005d6:   DW_TAG_structure_type
+                DW_AT_name	("tak_align_float128")
+                DW_AT_byte_size	(0x20)
+                DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                DW_AT_decl_line	(44)
+                DW_AT_decl_column	(8)
+                DW_AT_sibling	(0x000005f6)
+
+0x000005e1:     DW_TAG_member
+                  DW_AT_name	("c")
+                  DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                  DW_AT_decl_line	(44)
+                  DW_AT_decl_column	(34)
+                  DW_AT_type	(0x00000043 "char")
+                  DW_AT_data_member_location	(0x00)
+
+0x000005eb:     DW_TAG_member
+                  DW_AT_name	("x")
+                  DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                  DW_AT_decl_line	(44)
+                  DW_AT_decl_column	(47)
+                  DW_AT_type	(0x000005f6 "_Float128")
+                  DW_AT_data_member_location	(0x10)
+
+0x000005f5:     NULL
+
+0x000005f6:   DW_TAG_base_type
+                DW_AT_byte_size	(0x10)
+                DW_AT_encoding	(DW_ATE_float)
+                DW_AT_name	("_Float128")
+
+0x000005fd:   DW_TAG_variable
+                DW_AT_name	("tak_v_float128")
+                DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                DW_AT_decl_line	(44)
+                DW_AT_decl_column	(52)
+                DW_AT_type	(0x000005d6 "tak_align_float128")
+                DW_AT_external	(true)
+                DW_AT_location	(DW_OP_addr 0x0)
+
+0x00000612:   DW_TAG_variable
+                DW_AT_name	("tak_probe_symbol")
+                DW_AT_decl_file	("/src/kit/profiles/boundaries/c-abi/probe.c")
+                DW_AT_decl_line	(47)
+                DW_AT_decl_column	(5)
+                DW_AT_type	(0x0000016f "int")
+                DW_AT_external	(true)
+                DW_AT_location	(DW_OP_addr 0x0)
+
+0x00000627:   NULL

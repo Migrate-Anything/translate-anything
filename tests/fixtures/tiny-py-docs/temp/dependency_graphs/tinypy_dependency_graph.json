@@ -1,0 +1,6 @@
+{
+ "tinypy/config.py::load": {"relative_path": "tinypy/config.py", "source_code": "def load(path): ...", "depends_on": ["tinypy/util.py::merge"]},
+ "tinypy/config.py::dump": {"relative_path": "tinypy/config.py", "source_code": "def dump(data): ...", "depends_on": []},
+ "tinypy/util.py::merge": {"relative_path": "tinypy/util.py", "source_code": "def merge(a, b): ...", "depends_on": []},
+ "tinypy/cli.py::main": {"relative_path": "tinypy/cli.py", "source_code": "def main(path, key): ...", "depends_on": ["tinypy/config.py::load", "tinypy/config.py::dump"]}
+}

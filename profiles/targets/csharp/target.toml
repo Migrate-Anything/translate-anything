@@ -1,0 +1,213 @@
+# C# (.NET 8): target-language facts, the same for every source language. Fields: tak/profiles/pairs.py (Target). The
+# What the language is, the same in both roles (lexical, idiom, coverage, error_kind, the [semantics] card, the
+# parser): profiles/langs/csharp/lang.toml.
+# .NET SDK alone: no NuGet package in the kit's commands (a std_only run allows none; xUnit, NUnit and MSTest are
+# packages). The program is one or more projects under src/ (src/<Name>/<Name>.csproj), common settings in the root's
+# Directory.Build.props (the manifest); tests under tests/ (plain .cs files, no project of their own): public classes
+# `*Tests` with `public void TestX()` methods that throw on a failure, compiled with the kit's runner into a throwaway
+# project that references src/ and run by it (runner/tak_dotnet.py, runner/TakTest.cs: JUnit XML out). Commands run
+# from the target root.
+
+[target]
+lang = "csharp"
+exts = [".cs"]
+manifest = "Directory.Build.props"
+manifest_metadata = false
+module_dir = false
+# every compile error and warning of each project under src/ (the tests compile in the test round: a file that does
+# not is reported there alone)
+check = '''s=0; for p in $(find src -name '*.csproj' 2>/dev/null | LC_ALL=C sort); do dotnet build "$p" -nologo -v q -clp:NoSummary --tl:off -p:NuGetAudit=false || s=1; done; exit $s'''
+diagnostics = "regex"
+# `/abs/src/Calc/Calc.cs(5,24): error CS0103: The name 'x' does not exist in the current context [/abs/Calc.csproj]`
+diag_regex = '^\s*(?P<file>[^\s(][^(\n]*\.cs)\((?P<line>\d+),\d+\): (?P<level>error|warning) (?P<text>.*?)(?: \[[^\]\n]*\])?$'
+build = '''s=0; for p in $(find src -name '*.csproj' 2>/dev/null | LC_ALL=C sort); do dotnet build "$p" -c Release -nologo -v q -clp:NoSummary --tl:off -p:NuGetAudit=false || s=1; done; exit $s'''
+# the kit's runner: a throwaway test project in .tak-test/ built with the program, JUnit XML on stdout. A test that
+# hangs fails alone after 10 minutes.
+test = "python3 {target_dir}/runner/tak_dotnet.py --tests tests --timeout 600 {filter}"
+test_parser = "junit"
+test_path = []
+test_filter = { one = "{path}#{name}", join = ",", arg = "--only {qexpr}" }
+test_env = { DOTNET_CLI_TELEMETRY_OPTOUT = "1", DOTNET_NOLOGO = "1" }
+stub_markers = ["throw new NotImplementedException()"]   # the scaffold's stub body: `throw new NotImplementedException(); // tak: todo`
+forbidden = []
+forbidden_raw = ['#pragma[ \t]+warning[ \t]+disable']
+red_flags = { unsafe = '\bunsafe\b', dynamic = '\bdynamic\b', bang = '!\.|!;', reflection = '\bBindingFlags\.NonPublic\b' }
+loc_exclude = ["**/obj/**", "**/bin/**"]
+test_globs = ["tests/**/*.cs"]
+test_list = { targets = "", cmd = "python3 {target_dir}/runner/tak_dotnet.py --list {scope} --tests tests", parser = "junit_list" }
+gitignore = ["bin/", "obj/", "/.tak-test", "/.tak-build"]
+binaries = ""
+out_dir = ".tak-build"
+skip_dirs = ["bin", "obj", ".tak-test", ".tak-build"]
+tools = ["dotnet", "python3"]
+fmt_fix = ""                     # dotnet format needs a project or solution: the deliverer's
+# acceptance snippets: one .cs file each (top-level statements or a Main), built as a console project that references
+# src/'s projects in the case's scratch folder (in a subshell, in the target) and run in the case's folder (cwd {tmp})
+snippet_run = '''( cd {target} && mkdir -p {tmp}/snip && tf=$(sed -n 's/.*<TargetFramework>\([^<]*\)<.*/\1/p' $(find src -name '*.csproj' | LC_ALL=C sort | head -1) /dev/null | head -1) && printf '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>%s</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><NuGetAudit>false</NuGetAudit></PropertyGroup><ItemGroup>%s</ItemGroup></Project>' "${{tf:-net8.0}}" "$(for p in $(find "$PWD/src" -name '*.csproj'); do printf '<ProjectReference Include="%s" />' "$p"; done)" > {tmp}/snip/snip.csproj && cp {file} {tmp}/snip/Program.cs && dotnet build {tmp}/snip/snip.csproj -nologo -v q -clp:NoSummary --tl:off -o {tmp}/snip/bin 1>&2 ) && dotnet {tmp}/snip/bin/snip.dll'''
+snippet_file = "examples/acc_{id}.cs"
+example_files = {}
+example_file = "Program.cs"
+example_run = '''cd {dir} && printf '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><NuGetAudit>false</NuGetAudit></PropertyGroup></Project>' > ex.csproj && dotnet run --project ex.csproj -v q'''
+# third-party dependencies: <PackageReference> items of the projects (and Directory.Packages.props versions),
+# printed in the recipe's common form
+pkg_word = "NuGet package"
+symbols = {}
+gen_out_ext = "cs"
+generator = { hook = "gets an MSBuild target before CoreCompile that runs the generator ({gen_pkg}, a {unit} of this repo) on these inputs and writes each `{out}` into the project's sources", hook_file = "" }
+grammar_tools = []
+lockfile = "packages.lock.json"
+std_only_rule = "Only the .NET base class library: no <PackageReference> in any project and no Directory.Packages.props entry, no vendored assembly (.dll) in the tree. The tests are classes `*Tests` with `public void TestX()` methods run by the kit's runner (not xUnit, NUnit or MSTest)."
+
+[target.packages]
+reader = "json"
+files = ["Directory.Packages.props", "Directory.Build.props"]
+cmd = '''python3 -c 'import json, pathlib, re
+out = []
+for f in sorted(pathlib.Path(".").rglob("*")):
+    if f.suffix not in (".csproj", ".props", ".targets") or set(f.parts[:-1]) & {"bin", "obj", ".tak-test", ".tak-build", ".git"}:
+        continue
+    for m in re.finditer(r"<Package(?:Reference|Version)\s+Include=\x22([^\x22]+)\x22(?:\s+Version=\x22([^\x22]*)\x22)?", f.read_text(errors="replace")):
+        out.append({"name": m.group(1), "version": m.group(2) or "", "file": str(f)})
+print(json.dumps({"packages": out}))' '''
+
+# [sample]: a small program of this target. The recipe this profile drafts carries its files, bad file, tests,
+# program and package (tak/run/recipe.py draft_of: the recipe-writer starts from it); `tak verify target`
+# (tak/cli/targetcheck.py) tries the profile on it. Read by that check only: stub, defs, code, build_dirs,
+# example, hang, bad.sibling, bad.message, a test's path, program.writes.
+[sample]
+example = '''Console.WriteLine("ok");
+'''
+code = ["src/Calc/Calc.cs", "src/Calc/Util.cs", "examples/acc_probe_cwd.cs"]
+build_dirs = ["src/Calc/obj/x.cs", "src/Calc/bin/y.cs", ".tak-test/TakTests/t.cs"]
+bad = { file = "src/Calc/Calc.cs", sibling = "src/Calc/Util.cs", message = "undefinedThing", text = '''namespace Calc;
+
+public static class Calculator
+{
+    public static int Add(int a, int b) => a + b + undefinedThing;
+
+    public static void Empty() { }
+}
+''' }
+tests = [
+  { path = "tests/CalcTests.cs", name = "CalcTests > TestAdd", status = "pass" },
+  { path = "tests/CalcTests.cs", name = "CalcTests > TestBad", status = "fail" },
+  { path = "tests/CalcTests.cs", name = "CalcTests > TestOther", status = "pass" },
+]
+stub = { fn_file = "src/Calc/Stubs.cs", string_file = "src/Calc/StubStr.cs", fn = '''namespace Calc;
+
+public static class Stubs
+{
+    public static int Stubbed()
+    {
+        {marker}; // tak: todo
+    }
+}
+''', string = '''namespace Calc;
+
+// {marker}
+public static class StubStr
+{
+    public const string Text = "{marker}";
+}
+''' }
+package = { file = "src/Calc/Calc.csproj", name = "Newtonsoft.Json", text = '''<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+  </ItemGroup>
+</Project>
+''' }
+# the sample program, run as an acceptance snippet in its case's folder: it reads the case's `in.txt`
+# and prints `prints`; (kit) it writes `writes` there, and leaves the target repo as it was
+program = { file = "examples/acc_probe_cwd.cs", prints = "ok", files = { "in.txt" = "ok\n" }, writes = ["out.txt"] }
+defs = { "src/Calc/Calc.cs" = ["Calculator", "Add", "Empty", "Limit", "Counter", "Total"] }
+[sample.hang]
+files = { "tests/ZHangTests.cs" = '''public class ZHangTests
+{
+    public void TestHang()
+    {
+        while (true)
+        {
+            System.Threading.Thread.Sleep(1000);
+        }
+    }
+}
+''' }
+test = { path = "tests/ZHangTests.cs", name = "ZHangTests > TestHang" }
+timeout = { from = "--timeout 600", to = "--timeout 3" }
+
+[sample.files]
+"Directory.Build.props" = '''<Project>
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+</Project>
+'''
+"src/Calc/Calc.csproj" = '''<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+  </PropertyGroup>
+</Project>
+'''
+"src/Calc/Calc.cs" = '''namespace Calc;
+
+public static class Calculator
+{
+    public const int Limit = 3;
+
+    public static int Add(int a, int b) => a + b;
+
+    public static void Empty() { }
+}
+
+public sealed class Counter
+{
+    private int n;
+
+    public int Total() => n;
+}
+'''
+"src/Calc/Util.cs" = '''namespace Calc;
+
+public static class Util
+{
+    public static int One() => 1;
+}
+'''
+"tests/Check.cs" = '''public sealed class AssertException : Exception
+{
+    public AssertException(string message) : base(message) { }
+}
+
+public static class Check
+{
+    public static void Eq<T>(T want, T got, string what)
+    {
+        if (!EqualityComparer<T>.Default.Equals(want, got))
+        {
+            throw new AssertException($"{what}: want {want}, got {got}");
+        }
+    }
+}
+'''
+"tests/CalcTests.cs" = '''using Calc;
+
+public class CalcTests
+{
+    public void TestAdd() => Check.Eq(3, Calculator.Add(1, 2), "1+2");
+
+    public void TestBad() => Check.Eq(3, Calculator.Add(1, 1), "want 3");
+
+    public void TestOther() => Check.Eq(1, Util.One(), "one");
+}
+'''
+"examples/acc_probe_cwd.cs" = '''File.WriteAllText("out.txt", File.ReadAllText("in.txt"));
+Console.WriteLine(Calc.Calculator.Add(1, 1) == 2 ? "ok" : "bad");
+'''
+
+
+# no out face yet: exporting C functions from .NET needs NativeAOT (a NuGet package, the network); code of another
+# language reaches a C# program through a program of it (the boundary-designer's program way)

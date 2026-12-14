@@ -1,0 +1,6 @@
+# Passed to every test run with --tool-config-file (see `test` in profile.toml).
+# A test that hangs (e.g. a stdio deadlock) is killed after 5 minutes and reported
+# as failed, instead of blocking the whole run until tak's 2-hour limit.
+# A nextest.toml in the target repo still overrides this.
+[profile.default]
+slow-timeout = { period = "60s", terminate-after = 5 }

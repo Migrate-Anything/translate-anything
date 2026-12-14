@@ -1,0 +1,7 @@
+[project]
+name = "tinypy"
+version = "0.1.0"
+dependencies = ["PyYAML>=6", "click>=8"]
+
+[project.optional-dependencies]
+dev = ["black", "pytest>=7"]

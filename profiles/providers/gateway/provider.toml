@@ -1,0 +1,13 @@
+# Words of the gateways and servers between Claude Code and a model (litellm, vLLM, hosted APIs).
+[provider]
+# the conversation no longer fits the model's context window (an HTTP 400): the agent's own doing
+# "Input exceeds maximum input tokens for …: estimated 500783 input tokens, max input 500000": a LiteLLM gateway
+# before DeepSeek V4 Flash, once sorted as a plain 400. Not "maximum input tokens" alone: context is read
+# before limit, and a rate limit may speak of "maximum input tokens per minute".
+context = ["context length", "context window", "contextwindowexceeded", "maximum context", "prompt is too long",
+           "too many tokens", "exceeds maximum input tokens"]
+limit = ["rate limit", "usage quota"]
+# Treat transient proxy pages and temporary gateway credential exhaustion as retryable API outages,
+# regardless of HTTP status. Invalid API keys remain permanent authentication failures.
+down = ["attention required", "just a moment", "cloudflare", "<html", "<!doctype", "no active credentials",
+        "credentials are cooling down", "are cooling down"]

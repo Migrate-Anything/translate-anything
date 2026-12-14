@@ -1,0 +1,1 @@
+"""The agent programs (Claude Code, Codex, ...): the cards' reader and the start of one agent (harness), each program's own words for how an agent ended (its reader), the errors of the model's API, and the one shape of the tokens an agent spent."""

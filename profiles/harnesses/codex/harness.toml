@@ -1,0 +1,46 @@
+# How tak starts one agent in Codex, as a process of its own with no person at the keyboard (`codex exec`). What each
+# key means: profiles/harnesses/claude-code/harness.toml and tak/driver/programs/harness.py. Every flag below was tried on
+# Codex 0.170.0 (`tested`); the logs it printed are tests/driver/logs/codex-*.jsonl.
+[harness]
+program = "codex"
+version = ["--version"]
+login = ["login", "status"]
+tested = "0.170.0"
+# reads `codex exec --json`: the turn's end, its error's words, its tokens (no cost, no model name in it)
+reader = "codex"
+# a review talked over in a session (profiles/harnesses/codex/skills/translate/SKILL.md, the kit installed as a Codex
+# plugin: README, Install); a plugin's skill is called by the plugin's name and its own
+session = "cd {dir} && codex, then $translate-anything:translate {args}"
+prompt = "arg"
+# The arguments that start one agent:
+#   --json: a line per event, so the log grows while the agent works (tak sees which agent stands still)
+#   --skip-git-repo-check: the agent starts in <out>/.scratch, which no git repo holds
+#   -C {cwd}: the folder Codex takes as its own, the one tak starts the agent in
+#   --dangerously-bypass-approvals-and-sandbox: nobody is there to answer, and Codex's sandbox `workspace-write`
+#     (even with --add-dir of the workspace and the network on) blocks what an agent of a run must do: a build writing
+#     its cache under the home folder (`go build`: "read-only file system" in ~/.cache/go-build). Claude Code's agents
+#     run with bypassPermissions the same way
+#   -c hooks.PreToolUse: the kit's guard (hooks/guard.py) runs before each tool call, as the plugin runs it for Claude
+#     Code; it reads Codex's shell commands (`Bash`) and patches (`apply_patch`), and its denial reaches the agent
+#     ("Command blocked by PreToolUse hook: ..."). Tried on 0.170.0 (tests/driver/logs/codex-hook-input.json): a hook
+#     given by -c runs only with --dangerously-bypass-hook-trust (without it Codex skips it and says nothing), and a
+#     hook that crashes lets the call through. tak checks after the agents all the same (tak/driver/frozen.py)
+#   -c model_reasoning_effort: Codex's key for the effort; its models take the kit's five words as they are
+#   --: the task is never read as a flag
+# Codex has no cap on money ({budget}) and no tool sets ({toolset}): every agent has every tool. Each agent pays
+# Codex's own fixed words once, read mostly from the cache: 15,846 input tokens for a one-word answer on gpt-6-luna
+# (11,392 of them cached), 35,914 on another model.
+args = ["exec", "--json", "--skip-git-repo-check", "-C", "{cwd}", "--dangerously-bypass-approvals-and-sandbox",
+        "--dangerously-bypass-hook-trust",
+        "-c", "hooks.PreToolUse=[{matcher=\"*\",hooks=[{type=\"command\",command=\"python3 '{kit}/hooks/guard.py'\"}]}]",
+        ["-m", "{model}"], ["-c", "model_reasoning_effort=\"{effort}\""], "--", "{prompt}"]
+# One short question to the model: no tool may write, no session kept
+probe = ["exec", "--json", "--ephemeral", "--skip-git-repo-check", "-s", "read-only", ["-m", "{model}"], "--",
+         "{prompt}"]
+
+# The kit's three tiers -> Codex's models (in ~/.codex/models_cache.json: astra "most capable", sol "go-to
+# model for coding", luna "fast and affordable"). An account that lacks one: config `models.tiers`.
+[harness.models]
+strong = "gpt-6.2-astra"
+mid = "gpt-6.2-sol"
+cheap = "gpt-6-luna"

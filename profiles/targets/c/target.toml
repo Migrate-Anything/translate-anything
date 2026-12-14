@@ -1,0 +1,209 @@
+# C (C11): target-language facts, the same for every source language. Fields: tak/profiles/pairs.py (Target). The
+# What the language is, the same in both roles (lexical, idiom, coverage, error_kind, the [semantics] card, the
+# parser): profiles/langs/c/lang.toml.
+# compiler alone (cc) for the kit's commands: no build system (the delivery's Makefile or CMakeLists.txt is the
+# deliverer's). Code under src/ (headers under include/ or src/), tests under tests/: C files whose functions
+# `void test_x(void)` are the tests, failing by `assert` (or abort, exit(1)), run by the kit's runner
+# (runner/tak_ctest.py: one process per test, JUnit XML out). Commands run from the target root.
+
+[target]
+lang = "c"
+exts = [".c", ".h"]
+manifest = "Makefile"
+manifest_metadata = false
+module_dir = false
+# every compile error and warning of the code and the tests, file by file (-fsyntax-only: no object is written)
+check = '''s=0; for f in $(find . \( -path ./.git -o -path ./.tak-build -o -path ./.tak-test -o -path ./build -o -path ./examples \) -prune -o -name '*.c' -print | sed 's|^\./||' | LC_ALL=C sort); do LC_ALL=C cc -std=c11 -Wall -Wextra -fsyntax-only $([ -d include ] && echo -Iinclude) $([ -d src ] && echo -Isrc) $CPPFLAGS $CFLAGS "$f" || s=1; done; exit $s'''
+diagnostics = "regex"
+# `src/calc.c:4:22: error: 'undefinedThing' undeclared (first use in this function)`, then its indented lines
+diag_regex = '^(?P<file>[^\s:][^:\n]*\.[ch]):(?P<line>\d+):\d+: (?P<level>error|warning|fatal error): (?P<text>.*)$'
+diag_levels = { error = ["error", "fatal error"], warning = ["warning"] }
+build = '''mkdir -p .tak-build/obj && s=0 && for f in $(find src -name '*.c' 2>/dev/null | LC_ALL=C sort); do cc -std=c11 -O2 -fPIC $([ -d include ] && echo -Iinclude) -Isrc $CPPFLAGS $CFLAGS -c "$f" -o ".tak-build/obj/$(echo "$f" | tr / _).o" || s=1; done; exit $s'''
+# the kit's runner: the program's objects, each test file linked with a generated main, each test in its own process
+# (a hang fails alone after 10 minutes), JUnit XML on stdout
+test = "python3 {target_dir}/runner/tak_ctest.py --cc cc --std c11 --exts .c --tests tests --timeout 600 {filter}"
+test_parser = "junit"
+test_path = []
+test_filter = { one = "{path}#{name}", join = ",", arg = "--only {qexpr}" }
+test_env = {}
+stub_markers = ["__builtin_trap()"]   # the scaffold's stub body: `__builtin_trap(); /* tak: todo */` (any return type)
+forbidden = []
+forbidden_raw = []
+red_flags = { gets = '\bgets[ \t]*\(', sprintf = '\b(?:sprintf|strcpy|strcat)[ \t]*\(', goto = '\bgoto\b' }
+loc_exclude = []
+test_globs = ["tests/**/*.c", "tests/**/*.h"]
+test_list = { targets = "", cmd = "python3 {target_dir}/runner/tak_ctest.py --list {scope} --cc cc --std c11 --exts .c --tests tests", parser = "junit_list" }
+gitignore = ["/.tak-build", "/.tak-test", "/build", "*.o", "*.a", "*.so"]
+binaries = ""
+out_dir = ".tak-build"
+skip_dirs = [".tak-build", ".tak-test", "build"]
+tools = ["cc", "nm", "python3"]
+fmt_fix = ""                     # clang-format is not part of a C compiler
+# acceptance snippets: one .c file each with a main, compiled with the program's files that define no main (in a
+# subshell, in the target) into the case's scratch folder and run in the case's folder (cwd {tmp})
+snippet_run = '''( cd {target} && cc -std=c11 $([ -d include ] && echo -Iinclude) $([ -d src ] && echo -Isrc) -o {tmp}/acc {file} $(grep -L -E '^[[:space:]]*int[[:space:]]+main[[:space:]]*\(' $(find src -name '*.c' 2>/dev/null) /dev/null) -lm 1>&2 ) && {tmp}/acc'''
+snippet_file = "examples/acc_{id}.c"
+example_files = {}
+example_file = "main.c"
+example_run = "cd {dir} && cc -std=c11 -o main main.c -lm 1>&2 && ./main"
+# third-party dependencies: the libraries the build files link (`-lx`, pkg-config names, CMake find_package, meson
+# dependency()), printed in the recipe's common form; the C library and libm are the platform
+pkg_word = "C library"
+symbols = {}
+gen_out_ext = "c"
+generator = { hook = "gets a build rule before the compile that runs the generator ({gen_pkg}, a {unit} of this repo) on these inputs and writes each `{out}` into the sources the build compiles", hook_file = "" }
+grammar_tools = ["re2c", "bison"]
+lockfile = ""
+std_only_rule = "Only the C standard library (and POSIX where the source uses it): the build links no library besides libc and libm (-lm), no library is vendored in the tree. The tests are C files of `void test_x(void)` functions checked with assert, run by the kit's runner."
+
+[target.packages]
+reader = "json"
+files = ["Makefile", "CMakeLists.txt", "meson.build"]
+cmd = '''python3 -c 'import json, pathlib, re
+out, seen = [], set()
+system = {"c", "m", "pthread", "dl", "rt", "util"}
+pats = [r"(?<![\w-])-l([A-Za-z][\w+.-]*)", r"pkg-config\s+[^\n]*?--(?:libs|cflags)\s+([\w.+-]+)", r"find_package\(\s*(\w+)", r"dependency\(\s*\x27([\w.+-]+)\x27"]
+for f in sorted(p for p in pathlib.Path(".").rglob("*") if p.is_file() and (p.name in ("Makefile", "makefile", "GNUmakefile", "CMakeLists.txt", "meson.build") or p.suffix in (".mk", ".cmake"))):
+    if set(f.parts[:-1]) & {".git", ".tak-build", ".tak-test", "build"}:
+        continue
+    for rx in pats:
+        for m in re.finditer(rx, f.read_text(errors="replace")):
+            n = m.group(1)
+            if n not in system and n not in seen:
+                seen.add(n)
+                out.append({"name": n, "file": str(f)})
+print(json.dumps({"packages": out}))' '''
+
+# [sample]: a small program of this target. The recipe this profile drafts carries its files, bad file, tests,
+# program and package (tak/run/recipe.py draft_of: the recipe-writer starts from it); `tak verify target`
+# (tak/cli/targetcheck.py) tries the profile on it. Read by that check only: stub, defs, code, build_dirs,
+# example, hang, edit, bad.sibling, bad.message, a test's path, program.writes.
+[sample]
+example = '''#include <stdio.h>
+
+int main(void) {
+    puts("ok");
+    return 0;
+}
+'''
+code = ["src/calc.c", "src/calc.h", "src/util.c", "examples/acc_probe_cwd.c"]
+build_dirs = [".tak-build/obj/x.c", ".tak-test/c/t.c", "build/gen.c"]
+bad = { file = "src/calc.c", sibling = "src/util.c", message = "undefinedThing", text = '''#include "calc.h"
+
+int calc_add(int a, int b) {
+    return a + b + undefinedThing;
+}
+
+void calc_empty(void) {}
+''' }
+tests = [
+  { path = "tests/test_calc.c", name = "test_add", status = "pass" },
+  { path = "tests/test_calc.c", name = "test_bad", status = "fail" },
+  { path = "tests/test_calc.c", name = "test_other", status = "pass" },
+]
+stub = { fn_file = "src/stubs.c", string_file = "src/stub_str.c", fn = '''int stubbed(void) {
+    {marker}; /* tak: todo */
+}
+''', string = '''/* {marker} */
+const char *stub_text = "{marker}";
+''' }
+package = { file = "Makefile", name = "z", text = '''LDLIBS = -lz -lm
+
+calc: src/calc.c
+	$(CC) -o $@ $^ $(LDLIBS)
+''' }
+# the sample program, run as an acceptance snippet in its case's folder: it reads the case's `in.txt`
+# and prints `prints`; (kit) it writes `writes` there, and leaves the target repo as it was
+program = { file = "examples/acc_probe_cwd.c", prints = "ok", files = { "in.txt" = "ok\n" }, writes = ["out.txt"] }
+defs = { "src/calc.c" = ["calc_add", "calc_empty", "calc_limit", "counter"] }
+[sample.hang]
+files = { "tests/test_zhang.c" = '''void test_hang(void) {
+    volatile int forever = 1;
+    while (forever) {
+    }
+}
+''' }
+test = { path = "tests/test_zhang.c", name = "test_hang" }
+timeout = { from = "--tests tests --timeout 600", to = "--tests tests --timeout 3" }
+
+# a change to the program that the test command must see (it keeps the compiled program between two calls):
+# `from` becomes `to` in `file`, and the passing test `test` fails (tak verify target, check_cache)
+[sample.edit]
+file = "src/calc.c"
+from = "return a + b;"
+to = "return a - b;"
+test = "test_add"
+
+[sample.files]
+"Makefile" = '''CFLAGS = -std=c11 -Wall -Isrc
+'''
+"src/calc.h" = '''#ifndef CALC_H
+#define CALC_H
+
+int calc_add(int a, int b);
+void calc_empty(void);
+int util_one(void);
+
+extern int calc_limit;
+
+#endif
+'''
+"src/calc.c" = '''#include "calc.h"
+
+int calc_limit = 3;
+
+struct counter {
+    int n;
+};
+
+int calc_add(int a, int b) {
+    return a + b;
+}
+
+void calc_empty(void) {}
+'''
+"src/util.c" = '''#include "calc.h"
+
+int util_one(void) {
+    return 1;
+}
+'''
+"tests/test_calc.c" = '''#include <assert.h>
+#include "calc.h"
+
+void test_add(void) {
+    assert(calc_add(1, 2) == 3);
+}
+
+void test_bad(void) {
+    assert(calc_add(1, 1) == 3 && "want 3");
+}
+
+void test_other(void) {
+    assert(util_one() == 1);
+}
+'''
+"examples/acc_probe_cwd.c" = '''#include <stdio.h>
+#include "calc.h"
+
+int main(void) {
+    char buf[64] = {0};
+    FILE *in = fopen("in.txt", "r");
+    size_t n = in ? fread(buf, 1, sizeof buf - 1, in) : 0;
+    if (in) fclose(in);
+    FILE *out = fopen("out.txt", "w");
+    fwrite(buf, 1, n, out);
+    fclose(out);
+    puts(calc_add(1, 1) == 2 ? "ok" : "bad");
+    return 0;
+}
+'''
+
+
+# c-abi: callers in C (and every language with a C face) link the library and include its headers
+[[target.out_faces]]
+way = "c-abi"
+summary = "a static or shared library of the program's objects (`.tak-build/obj/*.o` archived with `ar rcs`, or linked `-shared -fPIC`) and its public headers, with the old function names, types and header paths"
+artifact = "lib{package}.a"
+build_cmd = "mkdir -p .tak-build && cc -std=c11 -O2 -fPIC -Isrc $([ -d include ] && echo -Iinclude) -c src/*.c && ar rcs .tak-build/lib{package}.a *.o && rm -f *.o"
+link_libs = "-lm"

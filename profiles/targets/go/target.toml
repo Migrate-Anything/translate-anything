@@ -1,0 +1,222 @@
+# Go: target-language facts, the same for every source language. Fields: tak/profiles/pairs.py (Target).
+# What the language is, the same in both roles (lexical, idiom, coverage, error_kind, the [semantics] card, the
+# parser): profiles/langs/go/lang.toml.
+# One Go module at the target root (go.mod); a package is a folder. Commands run from the target root.
+
+[target]
+lang = "go"
+exts = [".go"]
+manifest = "go.mod"
+manifest_metadata = false        # go.mod has no field for a description, a licence or links
+module_dir = false               # a package is a folder: a node's target_module is a folder, its files are inside
+# `go build -gcflags=-e` reports every type error of a package (vet stops at the first one), vet then checks the
+# test files and the usual mistakes (Go projects often ask for a clean `go vet ./...` too)
+check = "go build -gcflags=-e ./... && go vet ./..."
+diagnostics = "regex"
+# `pkg/x.go:4:41: undefined: foo`, vet's `vet: pkg/x.go:4:41: ...`; indented lines after one belong to it
+diag_regex = '^(?:vet: )?(?:\./)?(?P<file>[^\s:][^:\n]*\.go):(?P<line>\d+)(?::\d+)?: (?P<text>.*)$'
+build = "go build -o bin/ ./..."
+test_build = "go test -count=1 -run '^$' ./..."
+test = "go test -json -count=1 -timeout 20m ./..."
+test_parser = "cmd:python3 {target_dir}/runner/gotest.py results"     # the kit's reader of go test (runner/)
+# some tests only: their top-level names, -run anchors each one
+test_filter = { one = "{name}", join = "|", arg = "-run '^({expr})$'" }
+test_env = {}
+stub_markers = ["panic(nil)"]    # the scaffold's stub body: `panic(nil) // tak: todo` (string text is not read)
+forbidden = ['\bunsafe\.']
+red_flags = { panic = '\bpanic\(', any = '\binterface\{\}|\bany\b' }   # counted in the run log (production code)
+loc_exclude = []
+test_globs = ["**/*_test.go"]
+# the tests the runner sees, without running them (TestMain, examples and benchmarks are not tests; one in a comment
+# is not seen); `targets` says which folder each package is
+test_list = { cmd = "go test -json -list '^(Test|Fuzz)' $(python3 {target_dir}/runner/gotest.py scope {scope})", parser = "cmd:python3 {target_dir}/runner/gotest.py list" }
+gitignore = ["/bin"]
+binaries = "bin/*"
+out_dir = "bin"
+tools = ["go", "gofmt"]
+# the code formatted the Go way before each test round (tak/testing/target/fmt.py)
+fmt_fix = "gofmt -w {files}"
+# acceptance snippets: one `package main` folder each, built inside the module (a subshell); the program runs in the
+# case's folder (cwd {tmp}), where the case's files are
+snippet_run = '( cd {target} && go build -o {tmp}/acc_prog "./$(realpath --relative-to=. "$(dirname {file})")" ) && {tmp}/acc_prog'
+snippet_file = "examples/acc_{id}/main.go"
+# one program of the target, for the runnable examples of a bridge (tak/phases/analyze/examples.py)
+example_files = { "go.mod" = "module tak.local/example\n\ngo 1.22\n" }
+example_file = "main.go"
+example_run = "cd {dir} && go run ."
+# third-party dependencies (deps phase)
+pkg_word = "Go module"
+spike_template = '''
+module tak.local/{name}
+
+go 1.22
+
+require (
+{deps}
+)
+'''
+spike_env = { GOFLAGS = "-mod=mod" }
+# no crate_use_regex: Go names a package by an import path, a string the checks do not read (facades are kept by the
+# plan's contracts; std_only is checked on go.mod, go.sum, vendor/)
+# the items the code defines, as go/ast reads them (tak/testing/target/symbols.py; the kit's symbols/main.go, built into {out}):
+# each method with its receiver's type, struct fields, interface methods; test files too; syntax only, no build
+symbols = { cmd = "GOWORK=off GOFLAGS= go build -C {target_dir}/symbols -o {out}/symbols . && {out}/symbols -skip bin .", parser = "tak_json" }
+gen_out_ext = "go"               # a code generator rewritten in go: `--emit go` writes <out>/<input>.go
+# how a module's build uses it: a `go generate` line, which runs the generator's program and writes the files
+generator = { hook = "gets a `//go:generate` line that runs the generator's program ({gen_pkg}, a Go module of this repo) on these inputs and writes each `{out}` next to its code", hook_file = "" }
+# the parser and lexer generators the build can run (cards: profiles/grammars/<tool>/tool.toml); a grammar file
+# of the source is rewritten for one of the same kind, the first one the default (tak/units/grammar.py)
+grammar_tools = ["re2c", "goyacc"]
+lockfile = "go.sum"
+# a run with config std_only (no package from outside the module)
+std_only_rule = "Only Go's standard library: go.mod has no require line, there is no go.sum, no vendor/ folder and no go.work, and no copy of a third-party package in the repo."
+
+# the packages the code uses from outside: the kit's reader of gomod's files (packages/gomod.py, beside
+# this profile) prints them in the common form (tak/run/targetpkgs.py common_packages)
+[target.packages]
+reader = "json"
+files = ["go.mod", "go.sum"]
+cmd = "python3 {target_dir}/packages/gomod.py --skip bin"
+
+# `tak verify target go` (tak/cli/targetcheck.py): a small Go module the kit's readers are tried on. Paths and
+# names of tests are as the test round reads them (the package's import path, the top-level test's name).
+# [sample]: a small program of this target. The recipe this profile drafts carries its files, bad file, tests,
+# program and package (tak/run/recipe.py draft_of: the recipe-writer starts from it); `tak verify target`
+# (tak/cli/targetcheck.py) tries the profile on it. Read by that check only: stub, defs, code, build_dirs,
+# example, hang, bad.sibling, bad.message, a test's path, program.writes.
+[sample]
+example = '''package main
+
+import "fmt"
+
+func main() { fmt.Println("ok") }
+'''     # a program that prints ok: example_run builds and runs it (tak verify target)
+code = ["calc/calc.go", "util/u.go", "examples/acc_probe_cwd/main.go"]                    # the files read as production code (tests and bin/ are not)
+build_dirs = ["bin/x.go"]                               # build output: must not be read as code
+bad = { file = "calc/calc.go", sibling = "util/u.go", message = "undefined: undefinedThing", text = '''// Package calc adds.
+package calc
+
+func Add(a, b int) int { return a + b + undefinedThing }
+
+func Sub(a, b int) int { var s string = 1; return a - b }
+''' }
+tests = [
+  { path = "example.com/probe/calc", name = "TestAdd", status = "pass" },
+  { path = "example.com/probe/util", name = "TestF", status = "pass" },
+  { path = "example.com/probe/util", name = "TestBad", status = "fail" },
+  { path = "example.com/probe/util", name = "TestOther", status = "pass" },
+]
+stub = { fn_file = "stubs/fn.go", string_file = "stubs/str.go", fn = '''package stubs
+
+func F() int {
+	{marker} // tak: todo
+}
+''', string = '''package stubs
+
+// {marker}
+var S = "{marker} and `{marker}`"
+''' }
+package = { file = "go.mod", name = "golang.org/x/text", text = '''module example.com/probe
+
+go 1.22
+
+require golang.org/x/text v0.14.0
+''' }
+# the sample program, run as an acceptance snippet in its case's folder: it reads the case's `in.txt`
+# and prints `prints`; (kit) it writes `writes` there, and leaves the target repo as it was
+program = { file = "examples/acc_probe_cwd/main.go", prints = "ok", files = { "in.txt" = "ok\n" }, writes = ["out.txt"] }
+defs = { "calc/calc.go" = ["Calc", "Add", "Total", "Empty"] }
+
+# a test that never ends fails alone (the command's own time limit is cut to 5 s for the probe)
+[sample.hang]
+files = { "util/zhang_test.go" = '''package util
+
+import "testing"
+
+func TestHang(t *testing.T) { select {} }
+''' }
+test = { path = "example.com/probe/util", name = "TestHang" }
+timeout = { from = "-timeout 20m", to = "-timeout 5s" }
+
+[sample.files]
+"go.mod" = '''module example.com/probe
+
+go 1.22
+'''
+"calc/calc.go" = '''// Package calc adds.
+package calc
+
+// Calc keeps a total.
+type Calc struct{ n int }
+
+// Add adds.
+func Add(a, b int) int { return a + b }
+
+// Total reads the total.
+func (c *Calc) Total() int { return c.n }
+
+// Empty does nothing.
+func Empty() {}
+'''
+"calc/calc_test.go" = '''package calc
+
+import "testing"
+
+func TestAdd(t *testing.T) {
+	if Add(1, 2) != 3 {
+		t.Fatal("bad")
+	}
+}
+'''
+"util/u.go" = '''// Package util helps.
+package util
+
+func F() int { return 1 }
+'''
+"util/u_test.go" = '''package util
+
+import "testing"
+
+func TestF(t *testing.T) {
+	if F() != 1 {
+		t.Fatal("bad")
+	}
+}
+
+func TestBad(t *testing.T) { t.Errorf("want 2 got %d", F()) }
+
+func TestOther(t *testing.T) {}
+'''
+"examples/acc_probe_cwd/main.go" = '''package main
+
+import (
+	"fmt"
+	"os"
+)
+
+func main() {
+	b, err := os.ReadFile("in.txt")
+	if err != nil {
+		panic(err)
+	}
+	if err := os.WriteFile("out.txt", b, 0o644); err != nil {
+		panic(err)
+	}
+	fmt.Println("ok")
+}
+'''
+
+
+# Out faces: how code of another language calls code of this target. Keys: FACE_KEYS in
+# tak/profiles/profilecheck.py. A face whose `way` names a card (profiles/boundaries/<way>) is that card's target half; the
+# boundary-designer reads them as hints and writes its own build words in its answer. A source language's in faces
+# (lang.toml [[source.in_faces]]) with the same `way` match one of these.
+
+# c-abi: callers still in C or C++ link C symbols (profiles/boundaries/c-abi)
+[[target.out_faces]]
+way = "c-abi"
+summary = "functions exported with C names by cgo `//export` in a `package main` of its own (`cabi/`), built with `go build -buildmode=c-archive` into a static library and a header; each export recovers a Go panic and returns the old C error value, and never keeps a C pointer past the call"
+unsafe_allowed_in = ["cabi/**"]              # cgo and unsafe, relative to the module's package
+artifact = "lib{package}.a"                    # relative to the build dir (bin)
+build_cmd = "go build -buildmode=c-archive -o bin/lib{package}.a ./cabi"
+link_libs = "-lpthread"                      # the Go runtime's threads, on the C link line

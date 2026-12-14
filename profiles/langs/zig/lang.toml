@@ -1,0 +1,130 @@
+# Zig: source-language facts, no target in mind. Every field is documented in tak/profiles/pairs.py (Side).
+# Zig changes between releases (0.x): a repo says the version it needs (build.zig.zon minimum_zig_version).
+
+[source]
+lang = "zig"
+exts = [".zig"]
+# reserved words: never the name of a free function or a type of the code (a parse slip that reads `else if (` as a
+# function), so never a name the tests call; a member may take one (JS `map.delete()`) and is not filtered
+keywords = ["addrspace", "align", "allowzero", "and", "anyframe", "anytype", "asm", "break", "callconv", "catch",
+    "comptime", "const", "continue", "defer", "else", "enum", "errdefer", "error", "export", "extern", "fn", "for",
+    "if", "inline", "linksection", "noalias", "noinline", "nosuspend", "opaque", "or", "orelse", "packed", "pub",
+    "resume", "return", "struct", "suspend", "switch", "test", "threadlocal", "try", "union", "unreachable", "var",
+    "volatile", "while"]
+# // comments only (/// and //! docs too); "..", and \\ multiline string lines (to the end of the line); 'x' a
+# character
+lexical = { line_comments = ["//"], strings = [{ open = '\\', close = "\n", escape = false }, { open = '"', close = '"' }], chars = true }
+# Best-effort build of the source for differential testing; the harness-builder agent picks the repo's own way.
+build = "zig build"
+# test files by name; most Zig tests are `test` blocks inside the code files themselves (not listed here)
+tests = ["test/**/*", "tests/**/*", "**/*_test.zig", "**/test_*.zig"]
+loc_exclude = ["**/zig-out/**", "**/zig-cache/**", "**/.zig-cache/**"]
+# dependency scan: folders it does not read (build output and the package cache; dot folders are never read)
+skip_dirs = ["zig-out", "zig-cache"]
+import_scanner = "syntax"
+# build and project files of this language's code (the analysis lists them)
+build_files = ["build.zig", "build.zig.zon"]
+# a call that writes a file (the analysis lists the code files a program of the repo writes)
+write_call = '\b(?:createFile|writeFile|createFileAbsolute)\b'
+import_local = '\.zig$'
+# the repo's own module names: build.zig `addModule("name", ...)` / `createModule` names, build.zig.zon's `.name`
+local_names_from = [
+  { file = "**/build.zig", regex = '''\.?addModule\(\s*"([^"\n]+)"''' },
+  { file = "**/build.zig.zon", regex = '(?m)^\s*\.name\s*=\s*\.?"?@?"?([\w]+)' },
+]
+stdlib = ["std", "builtin", "root"]
+# a package's name: the import name (build.zig.zon `.dependencies`)
+package_regex = '^([\w]+)'
+manifests = ["build.zig.zon"]
+# declared packages: the entries of build.zig.zon's `.dependencies = .{ ... }` (`.name = .{ .url, .hash }`)
+manifest_deps = [
+  { glob = "**/build.zig.zon", block = '(?s)\.dependencies\s*=\s*\.\{(.*?)\n\s{4}\},?\s*\n', regex = '(?m)^\s*\.@?"?([\w-]+)"?\s*=\s*\.\{', dev = false },
+]
+# No env_setup / probe_run: a Zig program reaches the repo's modules only through a build.zig that wires them (a
+# probe needs its own build step); the harness-builder writes one for acceptance snippets
+tools = ["zig"]
+# acceptance of a library: repos that import it
+dependents = "python3 {kit}/scripts/dependents_github.py {pkg} --gh-lang Zig --query '@import(\"{{pkg}}\")'"
+import_form = "basename"
+entry_hints = [
+  { glob = "**/*.zig", regex = '(?m)^pub\s+fn\s+main\s*\(', label = "main" },
+  { glob = "**/build.zig", regex = '\baddExecutable\s*\(', label = "addExecutable" },
+]
+# what the differential test reaches (tak/testing/diff/reach.py): hints for the harness-builder
+coverage = '''Zig has no coverage tool of its own: build the program with debug info (`-Doptimize=Debug`) and run it under kcov (`kcov --include-path=<src> {reach_dir}/<n> <program> ...`), which writes `cobertura.xml` per run: per file `<line number= hits=>`; kcov merges runs with `--merge`.'''
+error_kind = '''An error is a name in an error set: `@errorName(err)` prints it (`BadNumber`); there is no message or class, so a program prints the name and the source's word for it (the plan's api rows map them). A union error set may hold any error the callee returns.'''
+idiom = '''Explicit allocators passed in (an `Allocator` parameter) and freed with `defer`; error unions (`!T`) and `try`, a named error set per API; slices and structs with methods; optionals (`?T`) for absence; `comptime` for generic code; no hidden control flow, no global allocator.'''
+
+# Program-wide decisions: questions the ROOT planner answers once for the whole program, with the
+# source and the spec as evidence (tak/units/decisions.py). `fact`: what this language itself says; `look`: what to
+# search for in the code. Every profile has the common ids (tak.units.decisions.COMMON); more may be added.
+
+[[decisions]]
+id = "text"
+ask = "Is the text this program reads, keeps and prints bytes or checked text, and what does it do with input that is not valid in the encoding (keep the bytes, replace them, reject, only when an option asks)?"
+fact = "Text is `[]const u8` bytes with no encoding check; std.unicode decodes UTF-8 and returns an error on invalid input (no replacement unless the code does it)."
+look = "how input is read and decoded (open modes, decoders, encodings), what happens to invalid input, where output is written"
+
+[[decisions]]
+id = "alloc"
+ask = "Can a caller give the program its own allocator or memory hooks, and which allocations go through them (all, the big blocks, the returned buffers only, none)?"
+fact = "Every allocation goes through an `std.mem.Allocator` the caller passes in (no global allocator); an API that allocates takes one."
+look = "any API that takes an allocator, a pool or a buffer from the caller"
+
+[[decisions]]
+id = "ownership"
+ask = "Who owns each piece of memory or data that crosses the public interface (the caller, the callee, a parent object), and when is it freed?"
+fact = "Manual: whoever allocates (with the given allocator) says who frees; returned slices are owned by the caller unless documented; `deinit` methods free a struct's memory."
+look = "what the public interface returns and keeps, close/dispose/free calls"
+
+[[decisions]]
+id = "errors"
+ask = "How are errors reported (return codes, a status the caller reads, exceptions, a message printed and an exit code), and which of them can the caller or the user see?"
+fact = "Error unions: a function returns `error.X` or a value (`!T`), `try` passes it up, `catch` handles it; no exceptions, no messages attached to errors."
+look = "how errors reach the caller and the user (types raised or returned, messages, exit codes)"
+
+[[decisions]]
+id = "globals"
+ask = "What state is global or static (caches, settings, tables filled at start), who changes it, and when?"
+fact = "Container-level `var`s (global, initialised at compile time), `threadlocal` vars; comptime values are constants."
+look = "module- or class-level state and when it is set"
+
+[[decisions]]
+id = "threads"
+ask = "Can the public interface be used from several threads, and which objects may move between threads or be used by two at once?"
+fact = "OS threads (std.Thread) run in parallel; shared data needs std.Thread.Mutex or atomics; nothing is thread-safe by default (allocators included)."
+look = "threads, tasks, locks and the docs on thread safety"
+
+[[decisions]]
+id = "absent"
+ask = "Where a function of the program returns or keeps 'no value' (a None, null or NULL, a missing key, an unset field), what does the new code return there, and can a caller tell it from every real value (a zero value, an empty text, a root or default value)?"
+fact = "An optional `?T` holds `null` as 'no value', distinct from every T (0, an empty slice); a non-optional type has none."
+look = "returns of None/null/NULL, get-style lookups and missing keys, optional fields, readers that answer only for some kinds of object"
+
+# What this language does, one text per heading of profiles/bridges/_template/RULES.md (facts, not rules:
+# the run composes a bridge from two cards when the kit has no hand-written one; tak/profiles/pairs.py)
+[semantics]
+memory = "Manual memory through explicit allocators passed as parameters (no global heap, no garbage collector); defer and errdefer free on scope exit. Pointers (*T, [*]T, ?*T), slices ([]T: pointer and length) and arrays ([N]T, values). Safe builds check bounds, overflow and null at run time; ReleaseFast removes the checks (undefined behaviour)."
+errors = "Error unions (!T, error sets): return error.X, try to pass it up, catch to handle, errdefer to clean up; no exceptions and no message on an error. unreachable and @panic stop the program; integer overflow and out-of-bounds access panic in safe builds. Optionals (?T) for absence."
+numbers = "Exact-width integers of any size (u8, i32, u64, u7...) and usize/isize; overflow is checked (panics) in safe builds, wrapping (+%) and saturating (+|) operators exist. Division of signed integers must say how: @divTrunc, @divFloor, @divExact; @rem and @mod. No implicit narrowing; comptime_int has no limit. f16..f128 follow IEEE 754."
+strings = "No string type: text is []const u8 (bytes, usually UTF-8, unchecked); literals are null-terminated arrays (*const [N:0]u8). std.mem and std.unicode work on bytes and code points; std.fmt formats."
+collections = "Arrays and slices in the language; std.ArrayList, std.HashMap/AutoHashMap (no iteration order), std.StringHashMap, std.ArrayHashMap (insertion order), std.MultiArrayList, std.PriorityQueue in the library, each taking an allocator. std.sort.block is stable, std.sort.pdq is not."
+generics = "comptime: types are values at compile time, so generic code is a function that takes a type and returns one; anytype parameters; @typeInfo reflection; no interfaces (a struct of function pointers or a tagged union), no inheritance, no macros; tagged unions and switch."
+concurrency = "OS threads (std.Thread), mutexes, conditions, atomics (std.atomic); no async in current releases (from 0.16, std.Io is the interface for blocking and evented I/O); nothing is thread-safe by default."
+io = "Files through std.fs to 0.15, through std.Io from 0.16 (an io passed to every call that does I/O); from 0.15 readers and writers (std.Io.Reader, std.Io.Writer) work over explicit buffers that must be flushed, before it std.io's generic ones; std.debug.print writes to stderr unbuffered. Exit status is the value returned by main (u8 or !void: an error returns 1 and prints a trace) or std.process.exit(n)."
+globals = "Container-level declarations are evaluated lazily at compile time; var globals are initialised with compile-time values (no run-time initialisers); threadlocal for per-thread state."
+structure = "Every file is a struct (a namespace) imported with @import; `pub` makes a declaration visible outside its file; build.zig (Zig code) defines modules, executables, libraries and the test step; build.zig.zon lists packages by URL and hash. main is pub fn main."
+tests = "Built in: `test \"name\" { ... }` blocks next to the code, std.testing.expect/expectEqual/expectError, std.testing.allocator catches leaks; run by `zig build test` or `zig test file.zig`; a test fails by returning an error."
+
+# In faces: how code of this language (a kept test suite, a module still in it) calls code of another language
+# A target's out face (target.toml [[target.out_faces]]) with the same `way` is a layer the
+# pair can use; the boundary-designer reads both as hints. Keys: way, summary.
+
+[[source.in_faces]]
+way = "c-abi"
+summary = "declares C functions with `extern fn` or `@cImport` of a header and links the library in build.zig"
+
+# how the parser reads the code (tak/core/syntax.py): the grammar of tree-sitter-language-pack; the queries are
+# in syntax.scm next to this file
+[syntax]
+grammar = "zig"

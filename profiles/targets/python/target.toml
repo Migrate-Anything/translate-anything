@@ -1,0 +1,194 @@
+# Python 3: target-language facts, the same for every source language. Fields: tak/profiles/pairs.py (Target).
+# What the language is, the same in both roles (lexical, idiom, coverage, error_kind, the [semantics] card, the
+# parser): profiles/langs/python/lang.toml.
+# The interpreter alone: no pip install in the kit's commands on the target (a std_only run allows no package; the
+# delivery's packaging, pyproject.toml, is the deliverer's); only a dependency spike installs its packages, in a
+# virtual environment of its own folder (spike_install). The code is a package or modules at the target root or under src/;
+# tests under tests/ (test_*.py), unittest style or plain `def test_x()` functions with `assert`, run by the kit's
+# runner (runner/tak_unittest.py: the standard library only, JUnit XML out). Commands run from the target root.
+
+[target]
+lang = "python"
+exts = [".py"]
+manifest = "pyproject.toml"
+manifest_metadata = true
+module_dir = false
+# every syntax error of the code and the tests (Python has no compile step: a name that does not exist is found when
+# the line runs, by the tests); one line `file:line: error: message` each
+check = '''python3 -c 'import pathlib, sys
+bad = 0
+skip = {".git", ".tak-build", ".tak-test", "build", "dist", "__pycache__", ".venv", "venv", ".tox", "node_modules"}
+for p in sorted(pathlib.Path(".").rglob("*.py")):
+    if skip & set(p.parts[:-1]) or any(x.startswith(".") for x in p.parts[:-1]):
+        continue
+    try:
+        compile(p.read_bytes(), str(p), "exec", dont_inherit=True)
+    except SyntaxError as e:
+        print(f"{p}:{e.lineno or 1}: error: {type(e).__name__}: {e.msg}")
+        bad = 1
+    except ValueError as e:
+        print(f"{p}:1: error: {e}")
+        bad = 1
+sys.exit(bad)' '''
+diagnostics = "regex"
+diag_regex = '^(?P<file>[^\s:][^:\n]*\.py):(?P<line>\d+): (?P<level>error|warning): (?P<text>.*)$'
+build = ""
+# the kit's runner: each test file in a child process, JUnit XML on stdout, a line per failure on stderr. A test
+# that hangs fails alone after 10 minutes.
+test = "python3 {target_dir}/runner/tak_unittest.py --tests tests --timeout 600 {filter}"
+test_parser = "junit"
+test_path = []
+test_filter = { one = "{path}#{name}", join = ",", arg = "--only {qexpr}" }
+test_env = { PYTHONHASHSEED = "0", PYTHONDONTWRITEBYTECODE = "1" }
+stub_markers = ["raise NotImplementedError"]   # the scaffold's stub body: `raise NotImplementedError  # tak: todo`
+forbidden = []
+forbidden_raw = []
+red_flags = { eval = '\b(?:eval|exec)[ \t]*\(', star_import = '^[ \t]*from[ \t]+\S+[ \t]+import[ \t]+\*', bare_except = '^[ \t]*except[ \t]*:' }
+loc_exclude = []
+test_globs = ["tests/**/test_*.py", "tests/**/*_test.py"]
+# the tests the runner sees, without running them (its list mode); {scope} is `--files <the unit's>`
+test_list = { targets = "", cmd = "python3 {target_dir}/runner/tak_unittest.py --list {scope} --tests tests", parser = "junit_list" }
+gitignore = ["__pycache__/", "*.pyc", "/build", "/dist", "*.egg-info", "/.tak-test"]
+binaries = ""
+out_dir = "build"
+skip_dirs = ["__pycache__", ".tak-test", "build", "dist", ".venv", "venv"]
+tools = ["python3"]
+fmt_fix = ""                     # no formatter comes with Python (black, ruff format are packages)
+# acceptance snippets: one .py file each, run with the target root and its src/ on the path, in the case's folder
+snippet_run = "PYTHONPATH={target}:{target}/src PYTHONDONTWRITEBYTECODE=1 python3 {file}"
+snippet_file = "examples/acc_{id}.py"
+example_files = {}
+example_file = "main.py"
+example_run = "cd {dir} && python3 main.py"
+# third-party dependencies: pyproject.toml's [project] dependencies and optional groups, requirements*.txt; printed in
+# the recipe's common form (packages/pip.py). A spike's fetch makes .venv/ in its folder, pip installs those
+# requirements there and checks that each module the spike imports at its top level is found (pip's error for a
+# name or version that does not exist, as npm install has).
+pkg_word = "PyPI package"
+spike_template = '''
+[project]
+name = "tak-spike-{name}"
+version = "0.0.0"
+dependencies = [
+{deps}
+]
+'''
+spike_install = "python3 {target_dir}/packages/pip.py install"
+spike_env = { PIP_CACHE_DIR = "{deps}/build/pip-cache", PIP_DISABLE_PIP_VERSION_CHECK = "1" }
+symbols = {}
+gen_out_ext = "py"
+generator = { hook = "gets a build step (a script the tests and the package run first) that runs the generator ({gen_pkg}, a {unit} of this repo) on these inputs and writes each `{out}` into the package", hook_file = "" }
+grammar_tools = []
+lockfile = ""
+std_only_rule = "Only the standard library: pyproject.toml has no dependencies (and no optional groups), there is no requirements file that names a package, and no vendored package is in the tree. The tests are unittest classes or plain `test_*` functions with `assert`, run by the kit's runner (not pytest)."
+
+[target.packages]
+reader = "json"
+files = ["pyproject.toml", "requirements.txt"]
+cmd = "python3 {target_dir}/packages/pip.py"
+
+# [sample]: a small program of this target. The recipe this profile drafts carries its files, bad file, tests,
+# program and package (tak/run/recipe.py draft_of: the recipe-writer starts from it); `tak verify target`
+# (tak/cli/targetcheck.py) tries the profile on it. Read by that check only: stub, defs, code, build_dirs,
+# example, hang, bad.sibling, bad.message, a test's path, program.writes.
+[sample]
+example = '''print("ok")
+'''
+code = ["calc/__init__.py", "calc/util.py", "examples/acc_probe_cwd.py"]
+build_dirs = ["build/lib/calc/x.py", ".tak-test/x.py", "calc/__pycache__/c.py"]
+bad = { file = "calc/__init__.py", sibling = "calc/util.py", message = "SyntaxError", text = '''from calc.util import one
+
+
+def add(a, b):
+    return a + b +
+
+
+def empty():
+    pass
+''' }
+tests = [
+  { path = "tests/test_calc.py", name = "CalcTest > test_add", status = "pass" },
+  { path = "tests/test_calc.py", name = "CalcTest > test_bad", status = "fail" },
+  { path = "tests/test_calc.py", name = "test_other", status = "pass" },
+]
+stub = { fn_file = "calc/stubs.py", string_file = "calc/stub_str.py", fn = '''def stubbed():
+    {marker}  # tak: todo
+''', string = '''# {marker}
+S = "{marker}" + """
+{marker}
+"""
+''' }
+package = { file = "pyproject.toml", name = "PyYAML", text = '''[project]
+name = "calc"
+version = "0.1.0"
+dependencies = ["PyYAML>=6"]
+''' }
+# the sample program, run as an acceptance snippet in its case's folder: it reads the case's `in.txt`
+# and prints `prints`; (kit) it writes `writes` there, and leaves the target repo as it was
+program = { file = "examples/acc_probe_cwd.py", prints = "ok", files = { "in.txt" = "ok\n" }, writes = ["out.txt"] }
+defs = { "calc/__init__.py" = ["add", "empty", "Counter", "LIMIT"] }
+# a test that never ends fails alone (the runner's per-test limit, 600 s, is cut to 3 s for the probe)
+[sample.hang]
+files = { "tests/test_zhang.py" = '''import time
+
+
+def test_hang():
+    time.sleep(10 ** 6)
+''' }
+test = { path = "tests/test_zhang.py", name = "test_hang" }
+timeout = { from = "--timeout 600", to = "--timeout 3" }
+
+[sample.files]
+"pyproject.toml" = '''[project]
+name = "calc"
+version = "0.1.0"
+'''
+"calc/__init__.py" = '''from calc.util import one
+
+LIMIT = 3
+
+
+def add(a, b):
+    return a + b
+
+
+def empty():
+    pass
+
+
+class Counter:
+    def __init__(self):
+        self.n = 0
+
+    def total(self):
+        return self.n
+'''
+"calc/util.py" = '''def one():
+    return 1
+'''
+"tests/test_calc.py" = '''import unittest
+
+from calc import add
+from calc.util import one
+
+
+class CalcTest(unittest.TestCase):
+    def test_add(self):
+        self.assertEqual(add(1, 2), 3)
+
+    def test_bad(self):
+        self.assertEqual(add(1, 1), 3, "want 3")
+
+
+def test_other():
+    assert one() == 1
+'''
+"examples/acc_probe_cwd.py" = '''import pathlib
+
+pathlib.Path("out.txt").write_text(pathlib.Path("in.txt").read_text())
+print("ok")
+'''
+
+
+# no out face: code of another language reaches a Python program through a program of it (the boundary-designer's
+# program way: one JSON request a line on stdin); an extension module is a C target's face, not Python's

@@ -1,0 +1,320 @@
+{
+ "steps": [
+  {
+   "phase": "deps",
+   "action": "job",
+   "cmd": "tak deps scan"
+  },
+  {
+   "phase": "deps",
+   "action": "workflow",
+   "units": [
+    "list"
+   ]
+  },
+  {
+   "phase": "plan",
+   "action": "workflow",
+   "units": [
+    "ROOT"
+   ]
+  },
+  {
+   "phase": "plan",
+   "action": "workflow",
+   "units": [
+    "CLI",
+    "Evaluator",
+    "Expression_Frontend"
+   ]
+  },
+  {
+   "phase": "plan",
+   "action": "workflow",
+   "units": [
+    "CLI"
+   ]
+  },
+  {
+   "phase": "plan",
+   "action": "workflow",
+   "units": [
+    "Lexer",
+    "Parser"
+   ]
+  },
+  {
+   "phase": "scaffold",
+   "action": "workflow",
+   "units": [
+    "CLI",
+    "Evaluator",
+    "Lexer",
+    "Parser",
+    "int.Expression_Frontend",
+    "int.ROOT"
+   ]
+  },
+  {
+   "phase": "scaffold",
+   "action": "job",
+   "cmd": "tak verify scaffold gate"
+  },
+  {
+   "phase": "scaffold",
+   "action": "workflow",
+   "units": [
+    "gate"
+   ]
+  },
+  {
+   "phase": "implement",
+   "action": "workflow",
+   "units": [
+    "CLI",
+    "Evaluator",
+    "Lexer",
+    "Parser",
+    "int.Expression_Frontend",
+    "int.ROOT"
+   ]
+  },
+  {
+   "phase": "implement",
+   "action": "job",
+   "cmd": "tak settle implement CLI Evaluator Lexer Parser int.Expression_Frontend int.ROOT"
+  },
+  {
+   "phase": "implement",
+   "action": "workflow",
+   "units": [
+    "Evaluator",
+    "int.ROOT"
+   ]
+  },
+  {
+   "phase": "tests",
+   "action": "workflow",
+   "units": [
+    "master"
+   ]
+  },
+  {
+   "phase": "testfix",
+   "action": "job",
+   "cmd": "tak check run 0"
+  },
+  {
+   "phase": "testfix",
+   "action": "workflow",
+   "units": [
+    "master"
+   ]
+  },
+  {
+   "phase": "materials",
+   "action": "workflow",
+   "units": [
+    "plan"
+   ]
+  },
+  {
+   "phase": "report",
+   "action": "job",
+   "cmd": "tak report"
+  },
+  {
+   "phase": "done",
+   "action": "done"
+  }
+ ],
+ "tak_files": [
+  "attempts/deps/list",
+  "attempts/implement/CLI",
+  "attempts/implement/Evaluator",
+  "attempts/implement/Lexer",
+  "attempts/implement/Parser",
+  "attempts/implement/int.Expression_Frontend",
+  "attempts/implement/int.ROOT",
+  "attempts/materials/plan",
+  "attempts/plan/CLI",
+  "attempts/plan/Evaluator",
+  "attempts/plan/Expression_Frontend",
+  "attempts/plan/Lexer",
+  "attempts/plan/Parser",
+  "attempts/plan/ROOT",
+  "attempts/scaffold/CLI",
+  "attempts/scaffold/Evaluator",
+  "attempts/scaffold/Lexer",
+  "attempts/scaffold/Parser",
+  "attempts/scaffold/gate",
+  "attempts/scaffold/int.Expression_Frontend",
+  "attempts/scaffold/int.ROOT",
+  "attempts/testfix/master",
+  "attempts/tests/master",
+  "deps/DEPS.md",
+  "deps/deps.lock.json",
+  "deps/draft.json",
+  "deps/inventory.json",
+  "deps/list.json",
+  "difftest/cases/c0.json",
+  "difftest/cases/c1.json",
+  "difftest/cases/c2.json",
+  "difftest/cases/c3.json",
+  "difftest/cases/c4.json",
+  "difftest/config.json",
+  "difftest/reach.json",
+  "difftest/results_0.json",
+  "difftest/results_1.json",
+  "difftest/source_check.json",
+  "difftest/source_check.json.rows",
+  "difftest/source_copy.key",
+  "difftest/source_copy/Makefile",
+  "difftest/source_copy/src/eval.c",
+  "difftest/source_copy/src/eval.h",
+  "difftest/source_copy/src/lexer.c",
+  "difftest/source_copy/src/lexer.h",
+  "difftest/source_copy/src/main.c",
+  "difftest/source_copy/src/parser.c",
+  "difftest/source_copy/src/parser.h",
+  "difftest/source_copy/tests/test_eval.c",
+  "difftest/source_copy/tinycalc",
+  "difftest/source_side/files/cases/c0.json",
+  "difftest/source_side/files/cases/c1.json",
+  "difftest/source_side/files/cases/c2.json",
+  "difftest/source_side/files/cases/c3.json",
+  "difftest/source_side/files/cases/c4.json",
+  "difftest/source_side/frozen.json",
+  "dispatch/deps/deps_<t>.json",
+  "dispatch/implement/implement_<t>.json",
+  "dispatch/implement/implement_<t>.json",
+  "dispatch/materials/materials_<t>.json",
+  "dispatch/plan/plan_<t>.json",
+  "dispatch/plan/plan_<t>.json",
+  "dispatch/plan/plan_<t>.json",
+  "dispatch/plan/plan_<t>.json",
+  "dispatch/scaffold/scaffold_<t>.json",
+  "dispatch/scaffold/scaffold_<t>.json",
+  "dispatch/testfix/testfix_<t>.json",
+  "dispatch/tests/tests_<t>.json",
+  "fix/testfix/measure_before.json",
+  "job.json",
+  "logs/.lock",
+  "logs/.used",
+  "logs/build/-/build_all-7071189a.2.log",
+  "logs/build/-/build_all-7071189a.log",
+  "logs/index.jsonl",
+  "logs/tests/0/tests_run-a8643981.log",
+  "logs/tests/1/tests_run-a8643981.log",
+  "materials/copied.json",
+  "materials/groups.json",
+  "materials/inventory.json",
+  "materials/plan.json",
+  "plan/CLI.json",
+  "plan/CLI.md",
+  "plan/Evaluator.json",
+  "plan/Evaluator.md",
+  "plan/Expression_Frontend.json",
+  "plan/Expression_Frontend.md",
+  "plan/Lexer.json",
+  "plan/Lexer.md",
+  "plan/Parser.json",
+  "plan/Parser.md",
+  "plan/ROOT.json",
+  "plan/ROOT.md",
+  "plan/contracts/CLI.md",
+  "plan/contracts/Evaluator.md",
+  "plan/contracts/Lexer.md",
+  "plan/contracts/Parser.md",
+  "plan/contracts/ROOT.md",
+  "receipts/deps/list.json",
+  "receipts/difftest/build.json",
+  "receipts/implement/CLI.json",
+  "receipts/implement/Evaluator.json",
+  "receipts/implement/Lexer.json",
+  "receipts/implement/Parser.json",
+  "receipts/implement/int.Expression_Frontend.json",
+  "receipts/implement/int.ROOT.json",
+  "receipts/materials/manifest.json",
+  "receipts/materials/plan.json",
+  "receipts/plan/CLI.json",
+  "receipts/plan/Evaluator.json",
+  "receipts/plan/Expression_Frontend.json",
+  "receipts/plan/Lexer.json",
+  "receipts/plan/Parser.json",
+  "receipts/plan/ROOT.json",
+  "receipts/scaffold/CLI.json",
+  "receipts/scaffold/Evaluator.json",
+  "receipts/scaffold/Lexer.json",
+  "receipts/scaffold/Parser.json",
+  "receipts/scaffold/gate.json",
+  "receipts/scaffold/int.Expression_Frontend.json",
+  "receipts/scaffold/int.ROOT.json",
+  "receipts/testfix/master.json",
+  "receipts/tests/confirm.json",
+  "receipts/tests/difftest.harness.json",
+  "receipts/tests/difftest.reach.json",
+  "receipts/tests/difftest.source.json",
+  "receipts/tests/gate.json",
+  "receipts/tests/master.json",
+  "receipts/tests/t.tests_test_eval.c.json",
+  "rules/profiles.json",
+  "runlog.json",
+  "runlog/kit.jsonl",
+  "said/deps/list.json",
+  "said/implement/CLI.json",
+  "said/implement/Evaluator.json",
+  "said/implement/Lexer.json",
+  "said/implement/Parser.json",
+  "said/implement/int.Expression_Frontend.json",
+  "said/implement/int.ROOT.json",
+  "said/materials/plan.json",
+  "said/plan/CLI.json",
+  "said/plan/Evaluator.json",
+  "said/plan/Expression_Frontend.json",
+  "said/plan/Lexer.json",
+  "said/plan/Parser.json",
+  "said/plan/ROOT.json",
+  "said/scaffold/CLI.json",
+  "said/scaffold/Evaluator.json",
+  "said/scaffold/Lexer.json",
+  "said/scaffold/Parser.json",
+  "said/scaffold/gate.json",
+  "said/scaffold/int.Expression_Frontend.json",
+  "said/scaffold/int.ROOT.json",
+  "said/testfix/master.json",
+  "said/tests/master.json",
+  "source_docs/CLI.md",
+  "source_docs/Evaluator.md",
+  "source_docs/Expression_Frontend.md",
+  "source_docs/Lexer.md",
+  "source_docs/Parser.md",
+  "source_docs/metadata.json",
+  "source_docs/module_tree.json",
+  "source_docs/overview.md",
+  "source_docs/temp/dependency_graphs/tiny-c_dependency_graph.json",
+  "source_lock.json",
+  "state.json",
+  "tests/inventory.json",
+  "tests/maps/t.tests_test_eval.c.json",
+  "tests/own.json",
+  "tests/registered/t.tests_test_eval.c.json",
+  "tests/results_0.json",
+  "tests/results_1.json",
+  "tests/round_0/seconds.json",
+  "tests/round_1/seconds.json",
+  "warnings.jsonl",
+  "wf/deps_<t>.js",
+  "wf/implement_<t>.js",
+  "wf/implement_<t>.js",
+  "wf/materials_<t>.js",
+  "wf/plan_<t>.js",
+  "wf/plan_<t>.js",
+  "wf/plan_<t>.js",
+  "wf/plan_<t>.js",
+  "wf/scaffold_<t>.js",
+  "wf/scaffold_<t>.js",
+  "wf/testfix_<t>.js",
+  "wf/tests_<t>.js"
+ ]
+}

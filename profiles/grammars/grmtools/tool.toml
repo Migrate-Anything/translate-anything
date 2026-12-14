@@ -1,0 +1,5 @@
+# grmtools (lrpar, cfgrammar, lrtable): Rust's Yacc-compatible parser generator; a crate's build.rs makes the parser
+# (lrpar::CTParserBuilder).
+[tool]
+kind = "lr"
+summary = "grmtools (lrpar), Yacc-compatible parser generator for Rust"

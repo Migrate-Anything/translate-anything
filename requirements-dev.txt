@@ -1,0 +1,10 @@
+# What the kit's test suite needs (Python 3.11 or newer): pip install -r requirements-dev.txt
+# tree-sitter reads the code of a repo (tak/core/syntax.py); 0.26.0 frees memory twice in its query results.
+tree-sitter>=0.25,<0.26
+tree-sitter-language-pack>=0.8,<0.9
+pytest>=8
+# the fake Python repo of the tests (tests/fixtures/tiny-py) imports yaml and click
+pyyaml
+click
+pytest-xdist>=3
+ruff>=0.16,<0.17   # newer versions turn on more rules by default

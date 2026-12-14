@@ -1,0 +1,149 @@
+# JavaScript: source-language facts, no target in mind. Every field is documented in tak/profiles/pairs.py (Side).
+# TypeScript files are profiles/langs/ts's: a repo of both is a repo of two languages. A Vue single-file component
+# (.vue) is read in its <script> only (regions); profiles/langs/ts claims it too, for a TS run.
+
+[source]
+lang = "js"
+exts = [".js", ".mjs", ".cjs", ".jsx", ".vue"]
+# reserved words: never the name of a free function or a type of the code (a parse slip that reads `else if (` as a
+# function), so never a name the tests call; a member may take one (JS `map.delete()`) and is not filtered
+keywords = ["await", "break", "case", "catch", "class", "const", "continue", "debugger", "default", "delete", "do",
+    "else", "enum", "export", "extends", "false", "finally", "for", "function", "if", "implements", "import", "in",
+    "instanceof", "interface", "let", "new", "null", "package", "private", "protected", "public", "return", "static",
+    "super", "switch", "this", "throw", "true", "try", "typeof", "var", "void", "while", "with", "yield"]
+# // and /* */, '..' strings, regex literals, template text
+lexical = { line_comments = ["//"], block_comments = [["/*", "*/"]], strings = [{ open = '"', close = '"' }, { open = "'", close = "'" }], regex_literals = true, templates = { open = "`", interp = ["${", "}"] } }
+# Best-effort build of the source for differential testing; the harness-builder agent picks the repo's own way.
+build = "(npm ci --ignore-scripts --no-audit --no-fund || npm install --ignore-scripts --no-audit --no-fund) && npm run build --if-present"
+tests = ["test/**/*", "tests/**/*", "**/__tests__/**/*", "**/*.test.*", "**/*.spec.*", "spec/**/*"]
+loc_exclude = ["**/vendor/**", "**/third_party/**", "**/dist/**", "**/*.min.js"]
+# mocha/jest/vitest/jasmine it()/test(), node-tap and node:test t.test()
+# third-party dependencies
+import_scanner = "syntax"
+# build and project files of this language's code (the analysis lists them; make, cmake, meson, autotools: their
+# cards' in_repo)
+build_files = ["package.json", "jsconfig.json", "tsconfig.json", "deno.json"]
+# a call that writes a file (the analysis lists the code files a program of the repo writes)
+write_call = '\b(?:writeFileSync|writeFile|createWriteStream)\b'
+import_local = '^(?:\.|/|@/|~/|#)'      # relative paths, path aliases (@/x, ~/x), package.json "imports" (#x)
+local_names_from = [{ file = "**/package.json", regex = '(?m)^(?: {0,2}|\t)"name"\s*:\s*"([^"]+)"', root = "." }]
+stdlib_regex = '^node:'
+stdlib = ["assert", "async_hooks", "buffer", "child_process", "cluster", "console", "constants", "crypto", "dgram",
+          "diagnostics_channel", "dns", "domain", "events", "fs", "http", "http2", "https", "inspector", "module",
+          "net", "os", "path", "perf_hooks", "process", "punycode", "querystring", "readline", "repl", "stream",
+          "string_decoder", "sys", "timers", "tls", "trace_events", "tty", "url", "util", "v8", "vm", "wasi",
+          "worker_threads", "zlib"]
+package_regex = '^(@[^/]+/[^/]+|[^/]+)'
+manifests = ["package.json"]                 # package metadata (the materials step)
+# dependency scan: folders it does not read (installed packages, build output; dot folders are never read)
+skip_dirs = ["node_modules", "build", "dist"]
+manifest_deps = [{ glob = "**/package.json", json_keys = { dependencies = false, peerDependencies = false, optionalDependencies = false, devDependencies = true } }]
+# install the scratch copy's packages, build it, and make each package of the repo importable by its own name (the
+# root's, and every package.json's below it: a repo of several packages, with or without npm workspaces; the repo's
+# copy in place of a release npm installed for another of its packages, scripts/link_local_packages.js); {env}
+# points at the copy (tak fills {env} {src} {kit} with str.format: no other braces here)
+env_setup = """cd {src} && (npm ci --ignore-scripts --no-audit --no-fund || npm install --ignore-scripts --no-audit --no-fund) \
+  && (npm run build --if-present || true) \
+  && node {kit}/scripts/link_local_packages.js {src} \
+  && ln -sfn {src} {env}"""
+# an install after the setup (an agent's `npm install` in the copy) removes the packages' own links: put them back
+env_refresh = """node {kit}/scripts/link_local_packages.js {src}"""
+# a probe is put inside the copy so its imports resolve there (Node resolves them from the file's folder, Node runs
+# .ts itself); the program runs in the case's folder (cwd {tmp}), where the case's files are
+probe_run = "cp {file} {env}/ && node {env}/$(basename {file})"
+# a failed source run whose output matches: it never reached its own code (a module or package not found or
+# not loaded, a snippet that did not compile): a broken setup, never an acceptance case's expected output
+setup_error = '\b(?:ERR_)?MODULE_NOT_FOUND\b|^Error: Cannot find (?:module|package) '
+tools = ["node", "npm"]
+# the source's runner lists the cases as the draft (tak/testing/translated/sourcelist.py), only for files written with Node's
+# own runner (node:test): the kit's lister (the TS target's runner/list.mjs) makes every test body empty and reads
+# the JUnit report. Another runner's file (tap, vitest, jest, mocha) is never given to it: the repo's rule drafts it
+test_list = { cmd = "node {kit}/profiles/targets/ts/runner/list.mjs {files}", only = "['\"]node:test['\"]", parser = "node_list_junit" }
+# acceptance of a library: repos that import it; downstream code names a file by its path (a/b, a for a/index.js)
+dependents = "python3 {kit}/scripts/dependents_github.py {pkg} --gh-lang JavaScript --gh-lang TypeScript --query 'require {{pkg}}' --query 'from {{pkg}}'"
+import_form = "path"
+# where the path of such a name starts: at the repo root, or under src/
+import_roots = ["src/"]
+index_stem = "index"
+entry_hints = [{ glob = "package.json", regex = '"bin"\s*:', label = "bin" }]
+# what the differential test reaches (tak/testing/diff/reach.py): hints for the harness-builder
+coverage = '''Node writes V8 coverage of every process when `NODE_V8_COVERAGE={reach_dir}` is set (no other build); `npx c8 report --temp-directory={reach_dir} --reporter=json` (or lcov) gives lines with counts per file. With no c8, a reader script reads the V8 JSON (`result[].url`, `functions[].functionName`, `functions[].ranges[].count`).'''
+error_kind = '''`err.name` (or `err.constructor.name`), and `err.code` where the library or Node sets one (`ENOENT`); `instanceof` also matches subclasses: print the class the API documents; `err.message` is the message.'''
+idiom = '''ES modules with named exports; plain objects and classes, closures for private state. Errors are thrown `Error` subclasses or rejected promises; async code uses async/await. Arrays, Map and Set for data; array methods (map, filter, reduce) over index loops where they read better. `undefined` or `null` for absence.'''
+
+# Program-wide decisions: questions the ROOT planner answers once for the whole program, with the
+# source and the spec as evidence (tak/units/decisions.py). `fact`: what this language itself says; `look`: what to
+# search for in the code. Every profile has the common ids (tak.units.decisions.COMMON); more may be added.
+
+[[decisions]]
+id = "text"
+ask = "Is the text this program reads, keeps and prints bytes or checked text, and what does it do with input that is not valid in the encoding (keep the bytes, replace them, reject, only when an option asks)?"
+fact = "A `string` is UTF-16 and may hold lone surrogates; `length` and indexing count UTF-16 units; Buffer and Uint8Array are bytes, and TextDecoder replaces bad input unless `fatal` is set."
+look = "how input is read and decoded (open modes, decoders, encodings), what happens to invalid input, where output is written"
+
+[[decisions]]
+id = "alloc"
+ask = "Can a caller give the program its own allocator or memory hooks, and which allocations go through them (all, the big blocks, the returned buffers only, none)?"
+fact = "Memory is the engine's (garbage collected); there is no allocator to give."
+look = "any API that takes an allocator, a pool or a buffer from the caller"
+
+[[decisions]]
+id = "ownership"
+ask = "Who owns each piece of memory or data that crosses the public interface (the caller, the callee, a parent object), and when is it freed?"
+fact = "The garbage collector frees; objects are shared by reference."
+look = "what the public interface returns and keeps, close/dispose/free calls"
+
+[[decisions]]
+id = "errors"
+ask = "How are errors reported (return codes, a status the caller reads, exceptions, a message printed and an exit code), and which of them can the caller or the user see?"
+fact = "Exceptions (throw), rejected promises, error-first callbacks, or a returned error value."
+look = "how errors reach the caller and the user (types raised or returned, messages, exit codes)"
+
+[[decisions]]
+id = "globals"
+ask = "What state is global or static (caches, settings, tables filled at start), who changes it, and when?"
+fact = "Module-level variables (one per module load), globalThis, caches kept across calls."
+look = "module- or class-level state and when it is set"
+
+[[decisions]]
+id = "threads"
+ask = "Can the public interface be used from several threads, and which objects may move between threads or be used by two at once?"
+fact = "One thread runs the code (an event loop); workers share nothing unless they use SharedArrayBuffer."
+look = "threads, tasks, locks and the docs on thread safety"
+
+[[decisions]]
+id = "absent"
+ask = "Where a function of the program returns or keeps 'no value' (a None, null or NULL, a missing key, an unset field), what does the new code return there, and can a caller tell it from every real value (a zero value, an empty text, a root or default value)?"
+fact = "Two values mean 'no value': `undefined` (a missing property, a function with no return) and `null`; they are different values, and both differ from 0, '' and false."
+look = "returns of None/null/NULL, get-style lookups and missing keys, optional fields, readers that answer only for some kinds of object"
+
+# What this language does, one text per heading of profiles/bridges/_template/RULES.md (facts, not rules:
+# the run composes a bridge from two cards when the kit has no hand-written one; tak/profiles/pairs.py)
+[semantics]
+memory = "Garbage collected; objects and arrays are shared by reference, strings and numbers are values. null and undefined both mean absence. No pointers and no manual free. Typed arrays and ArrayBuffer give raw bytes. Closures keep their variables alive."
+errors = "throw can throw any value; try/catch/finally. Promises carry failure as a rejection, and an unhandled rejection may end a Node process. Reading a missing property gives undefined, not an error; calling undefined throws TypeError. Many callbacks take an error as the first argument."
+numbers = "number is one IEEE 754 double for integers and fractions alike; integers are exact only up to 2^53. Bit operators convert to 32-bit signed integers; >>> gives unsigned. BigInt is a separate arbitrary-size integer that does not mix with number. Division by zero gives Infinity, bad maths gives NaN, and NaN != NaN. Number to string uses the shortest form that reads back."
+strings = "A string is an immutable sequence of UTF-16 code units; length counts units, so many emoji count as two. Indexing gives a unit; iterating with for..of gives code points. There is no byte type: bytes are Uint8Array and need TextEncoder/TextDecoder or Buffer. == converts types, === does not."
+collections = "Array (a resizable list that may have holes and hold mixed types), Object (string and symbol keys; integer-like keys come first in ascending order, then insertion order), Map and Set (keep insertion order, any key type, SameValueZero), typed arrays. Array.sort is stable and compares as strings unless given a function."
+generics = "Dynamic typing: no generics, a value's shape is checked only when used. Prototypes and classes, getters and setters, Symbols, Proxy, tagged templates and decorators. Modules are ES modules (import/export) or CommonJS (require). No macros."
+concurrency = "One thread and an event loop: code runs to completion, then the next callback, microtask (promise) or timer. async/await is promises. Workers and worker_threads run in other threads and share nothing except SharedArrayBuffer. Order of timers and promises follows the loop's rules."
+io = "Node: fs, streams, process.stdout; browsers: fetch and the DOM. Most I/O is asynchronous (callbacks, promises); sync versions exist. console.log formats objects for a human, not a stable format. Exit status is process.exitCode or process.exit(); pending timers keep a process alive."
+globals = "Module-level variables run once, when the module is first imported; modules are cached, so every importer sees the same state. var is function-scoped and hoisted; let and const are block-scoped. globalThis holds built-ins."
+structure = "One file is one module; import and export name what is shared; package.json describes the package, its entry point and its dependencies, and node_modules holds them. Folders do not mean anything by themselves; an index file is the default entry of a folder."
+tests = "Jest, Vitest, Mocha, node:test or Jasmine: describe/it/test blocks with expect or assert, run by npm test or a runner command; a test fails by throwing; async tests return a promise."
+
+# In faces: how code of this language (a kept test suite, a module still in it) calls code of another language
+# A target's out face (target.toml [[target.out_faces]]) with the same `way` is a layer the
+# pair can use; the boundary-designer reads both as hints. Keys: way, summary.
+
+[[source.in_faces]]
+way = "node-module"
+summary = "requires or imports a module by its old path or package name (CommonJS or ESM)"
+
+# how the parser reads the code (tak/core/syntax.py): the grammar of tree-sitter-language-pack; the queries are
+# in syntax.scm next to this file
+[syntax]
+grammar = "javascript"
+# a .vue <script> may be TypeScript (lang="ts"): tsx reads plain JS and TS alike
+by_ext = { ".vue" = "tsx" }
+regions = [{ exts = [".vue"], regex = '(?s)<script\b[^>]*>(.*?)</script>' }]

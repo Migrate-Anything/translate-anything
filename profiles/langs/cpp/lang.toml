@@ -1,0 +1,166 @@
+# C++: source-language facts (no target in mind). Every field is documented in tak/profiles/pairs.py (Side).
+
+[source]
+lang = "cpp"
+# `.h` is also C's: in a C++ run it counts as C++ (tak/source/analyze/base.py lang_exts)
+exts = [".cpp", ".cc", ".cxx", ".c++", ".hpp", ".hh", ".hxx", ".h++", ".ipp", ".inl", ".tpp", ".h"]
+# reserved words: never the name of a free function or a type of the code (a parse slip that reads `else if (` as a
+# function), so never a name the tests call; a member may take one (JS `map.delete()`) and is not filtered
+keywords = ["alignas", "alignof", "and", "and_eq", "asm", "auto", "bitand", "bitor", "bool", "break", "case",
+    "catch", "char", "char8_t", "char16_t", "char32_t", "class", "compl", "concept", "const", "consteval",
+    "constexpr", "constinit", "const_cast", "continue", "co_await", "co_return", "co_yield", "decltype", "default",
+    "delete", "do", "double", "dynamic_cast", "else", "enum", "explicit", "export", "extern", "false", "float",
+    "for", "friend", "goto", "if", "inline", "int", "long", "mutable", "namespace", "new", "noexcept", "not",
+    "not_eq", "nullptr", "operator", "or", "or_eq", "private", "protected", "public", "register", "reinterpret_cast",
+    "requires", "return", "short", "signed", "sizeof", "static", "static_assert", "static_cast", "struct", "switch",
+    "template", "this", "thread_local", "throw", "true", "try", "typedef", "typeid", "typename", "union", "unsigned",
+    "using", "virtual", "void", "volatile", "wchar_t", "while", "xor", "xor_eq"]
+# Best-effort build of the source for differential testing; the harness-builder agent picks the repo's own way.
+build = "cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j"
+tests = ["tests/**/*", "test/**/*", "**/*_test.*", "**/test_*.*", "**/*_tests.*", "**/*_unittest.*"]
+# dependency scan: folders it does not read (installed packages, build output; dot folders are never read)
+skip_dirs = ["build", "dist"]
+loc_exclude = ["**/vendor/**", "**/third_party/**", "**/external/**"]
+# gtest TEST/TEST_F/TEST_P/TYPED_TEST, Catch2 and doctest TEST_CASE/SCENARIO, Boost.Test
+# third-party dependencies: #include lines (and the manifests); probes are small C++ programs
+# what is a comment and a string (tak/core/lexical.py); a profile with none has nothing read as one
+lexical = { line_comments = ["//"], block_comments = [["/*", "*/"]], strings = [{ open = '"', close = '"' }], chars = true }
+import_scanner = "c_include"
+# build and project files of this language's code (the analysis lists them; make, cmake, meson, autotools: their
+# cards' in_repo)
+build_files = ["configure", "*.mk", "*.cmake", "SConstruct", "SConscript", "BUILD", "BUILD.bazel", "WORKSPACE", "MODULE.bazel",
+               "*.bzl", "*.gyp", "*.gypi", "*.gn", "*.gni", "moz.build", "library.json", "vcpkg.json", "conanfile.txt",
+               "conanfile.py", "justfile"]
+manifests = ["CMakeLists.txt", "meson.build", "vcpkg.json", "conanfile.txt", "library.json"]   # package metadata
+# the C++ standard library, the C standard and POSIX headers (C++ code includes <stdio.h> too), and platform SDK
+# headers that are not packages
+stdlib = [
+  "assert.h", "complex.h", "ctype.h", "errno.h", "fenv.h", "float.h", "inttypes.h", "iso646.h", "limits.h",
+  "locale.h", "math.h", "setjmp.h", "signal.h", "stdalign.h", "stdarg.h", "stdatomic.h", "stdbool.h", "stddef.h",
+  "stdint.h", "stdio.h", "stdlib.h", "stdnoreturn.h", "string.h", "tgmath.h", "threads.h", "time.h", "uchar.h",
+  "wchar.h", "wctype.h", "aio.h", "arpa/inet.h", "cpio.h", "dirent.h", "dlfcn.h", "fcntl.h", "fmtmsg.h", "fnmatch.h",
+  "ftw.h", "glob.h", "grp.h", "iconv.h", "langinfo.h", "libgen.h", "monetary.h", "mqueue.h", "ndbm.h", "net/if.h",
+  "netdb.h", "netinet/in.h", "netinet/tcp.h", "nl_types.h", "poll.h", "pthread.h", "pwd.h", "regex.h", "sched.h",
+  "search.h", "semaphore.h", "spawn.h", "strings.h", "stropts.h", "sys/ipc.h", "sys/mman.h", "sys/msg.h",
+  "sys/resource.h", "sys/select.h", "sys/sem.h", "sys/shm.h", "sys/socket.h", "sys/stat.h", "sys/statvfs.h",
+  "sys/time.h", "sys/times.h", "sys/types.h", "sys/uio.h", "sys/un.h", "sys/utsname.h", "sys/wait.h", "syslog.h",
+  "tar.h", "termios.h", "trace.h", "ulimit.h", "unistd.h", "utime.h", "utmpx.h", "wordexp.h", "sys/ioctl.h",
+  "sys/param.h", "sys/file.h", "getopt.h",
+  "algorithm", "any", "array", "atomic", "barrier", "bit", "bitset", "charconv", "chrono", "codecvt", "compare",
+  "complex", "concepts", "condition_variable", "coroutine", "deque", "exception", "execution", "expected",
+  "filesystem", "flat_map", "flat_set", "format", "forward_list", "fstream", "functional", "future", "generator",
+  "initializer_list", "iomanip", "ios", "iosfwd", "iostream", "istream", "iterator", "latch", "limits", "list",
+  "locale", "map", "mdspan", "memory", "memory_resource", "mutex", "new", "numbers", "numeric", "optional",
+  "ostream", "print", "queue", "random", "ranges", "ratio", "regex", "scoped_allocator", "semaphore", "set",
+  "shared_mutex", "source_location", "span", "spanstream", "sstream", "stack", "stacktrace", "stdexcept",
+  "stdfloat", "stop_token", "streambuf", "string", "string_view", "strstream", "syncstream", "system_error",
+  "text_encoding", "thread", "tuple", "type_traits", "typeindex", "typeinfo", "unordered_map", "unordered_set",
+  "utility", "valarray", "variant", "vector", "version",
+  "cassert", "cctype", "cerrno", "cfenv", "cfloat", "cinttypes", "ciso646", "climits", "clocale", "cmath",
+  "csetjmp", "csignal", "cstdalign", "cstdarg", "cstdbool", "cstddef", "cstdint", "cstdio", "cstdlib", "cstring",
+  "ctgmath", "ctime", "cuchar", "cwchar", "cwctype", "ccomplex",
+  "windows.h", "winsock2.h", "ws2tcpip.h", "crtdbg.h", "io.h", "direct.h", "malloc.h", "intrin.h", "x86intrin.h",
+  "immintrin.h", "emmintrin.h", "xmmintrin.h", "arm_neon.h", "android/log.h", "execinfo.h", "sys/sysctl.h",
+  "mach/mach.h", "mach/mach_time.h",
+]
+probe_run = "c++ -std=c++20 -O1 -o {tmp}/probe {file} {flags} && {tmp}/probe"
+# a failed source run whose output matches: it never reached its own code (a module or package not found or
+# not loaded, a snippet that did not compile): a broken setup, never an acceptance case's expected output
+setup_error = 'fatal error: [^:\n]+: No such file or directory|undefined reference to |cannot find -l\S+|error while loading shared libraries: '
+tools = ["c++"]
+native_build = "cc"     # code that stays C++ next to the target (role `boundary`): built by the crate `cc`
+# how a linker sees the names (tak/boundary/linkage.py): mangled, unless declared `extern "C"` (a C header's
+# `#ifdef __cplusplus extern "C" {` guard); a name declared inside a class is a member (`Class::name`)
+linkage = "cpp"
+mangled_regex = '^(?:_Z|\?)'   # Itanium (GCC, Clang) and MSVC
+demangle = "c++filt"
+# acceptance of a library: repos that include it; downstream code names the headers by file name
+dependents = "python3 {kit}/scripts/dependents_github.py {pkg} --gh-lang 'C++' --query 'include {{pkg}}'"
+import_form = "basename"
+import_exts = [".h", ".hpp", ".hh", ".hxx", ".h++", ".ipp", ".inl", ".tpp"]
+# the platform's own names (libc, POSIX): the standard headers that are here, through the C preprocessor (#defines
+# kept), read by the parser (syntax.scm). A repo file that declares one again (a Windows stand-in for getpid) does not make
+# it a link between modules. C mode only: C++'s own headers (<algorithm>) are skipped, their std:: names stay.
+system_decls = '''for h in {headers}; do printf '#if __has_include(<%s>)\n#include <%s>\n#endif\n' "$h" "$h"; done | cc -E -dD -D_GNU_SOURCE -xc -'''
+# what the differential test reaches (tak/testing/diff/reach.py): hints for the harness-builder
+coverage = '''Build with `--coverage` (gcc or clang: -fprofile-arcs -ftest-coverage) and run with `GCOV_PREFIX={reach_dir}`; then `gcovr --object-directory {reach_dir} --json -` (or `gcov --json-format`) gives each file's lines with counts and each function's execution_count (names demangled with --demangled-names). Clang only: `-fprofile-instr-generate -fcoverage-mapping`, `LLVM_PROFILE_FILE`, `llvm-profdata merge`, `llvm-cov export -format=lcov`.'''
+error_kind = '''Catch each exception class the API documents, most derived first, and print its name (`typeid(e).name()` is mangled: demangle it, or name it yourself in each catch); for `std::error_code` / `std::system_error`, its category name and value.'''
+idiom = '''Classes with RAII: constructors acquire, destructors release, no manual new/delete (std::unique_ptr, std::vector, std::string). Errors are exceptions (or std::optional / std::expected where the API returns one), not codes. Standard containers and algorithms, range-for, references and const for what is not changed, `enum class` for kinds, std::variant for a value of several kinds. Namespaces for modules.'''
+
+# Program-wide decisions: questions the ROOT planner answers once for the whole program, with the
+# source and the spec as evidence (tak/units/decisions.py). `fact`: what this language itself says; `look`: what to
+# search for in the code. Every profile has the common ids (tak.units.decisions.COMMON); more may be added.
+
+[[decisions]]
+id = "text"
+ask = "Is the text this program reads, keeps and prints bytes or checked text, and what does it do with input that is not valid in the encoding (keep the bytes, replace them, reject, only when an option asks)?"
+fact = "`std::string` and `char*` are bytes: nothing makes them UTF-8; `std::wstring` is wchar_t (UTF-16 or UTF-32 by platform)."
+look = "how input is read and decoded (open modes, decoders, encodings), what happens to invalid input, where output is written"
+
+[[decisions]]
+id = "alloc"
+ask = "Can a caller give the program its own allocator or memory hooks, and which allocations go through them (all, the big blocks, the returned buffers only, none)?"
+fact = "Containers take an allocator as a template parameter; a class may overload operator new/delete; a C API on top may take allocator function pointers."
+look = "any API that takes an allocator, a pool or a buffer from the caller"
+
+[[decisions]]
+id = "ownership"
+ask = "Who owns each piece of memory or data that crosses the public interface (the caller, the callee, a parent object), and when is it freed?"
+fact = "RAII: owners are values, unique_ptr and shared_ptr; raw pointers and references borrow."
+look = "what the public interface returns and keeps, close/dispose/free calls"
+
+[[decisions]]
+id = "errors"
+ask = "How are errors reported (return codes, a status the caller reads, exceptions, a message printed and an exit code), and which of them can the caller or the user see?"
+fact = "Exceptions, error codes (std::error_code, return values), or both; a C API on top returns codes."
+look = "how errors reach the caller and the user (types raised or returned, messages, exit codes)"
+
+[[decisions]]
+id = "globals"
+ask = "What state is global or static (caches, settings, tables filled at start), who changes it, and when?"
+fact = "static members, namespace-level variables, function-local statics (built at first use), singletons."
+look = "module- or class-level state and when it is set"
+
+[[decisions]]
+id = "threads"
+ask = "Can the public interface be used from several threads, and which objects may move between threads or be used by two at once?"
+fact = "Thread safety is by convention; std::mutex and std::atomic where the code shares state."
+look = "threads, tasks, locks and the docs on thread safety"
+
+[[decisions]]
+id = "absent"
+ask = "Where a function of the program returns or keeps 'no value' (a None, null or NULL, a missing key, an unset field), what does the new code return there, and can a caller tell it from every real value (a zero value, an empty text, a root or default value)?"
+fact = "A pointer has nullptr and std::optional holds 'no value'; a plain value, an enum or a struct has none, so a missing value is a sentinel or a flag."
+look = "returns of None/null/NULL, get-style lookups and missing keys, optional fields, readers that answer only for some kinds of object"
+
+# What this language does, one text per heading of profiles/bridges/_template/RULES.md (facts, not rules:
+# the run composes a bridge from two cards when the kit has no hand-written one; tak/profiles/pairs.py)
+[semantics]
+memory = "Manual or scoped: objects live on the stack, in a member, or on the heap through new/delete or smart pointers (unique_ptr owns alone, shared_ptr counts owners). RAII frees a resource when its owner leaves scope. Raw pointers and references may dangle or be null; pointer arithmetic is allowed. Moves transfer ownership and leave the source valid but unspecified."
+errors = "Exceptions (throw/try/catch) are the common path, but many code bases turn them off and use return codes, std::optional, std::expected or error out-parameters. Destructors run during unwinding. Out-of-range [] access is undefined; at() throws."
+numbers = "int is at least 16 bits (32 in practice) and the sizes of long and char signedness vary by platform. Signed overflow is undefined behaviour; unsigned wraps. Implicit conversions between widths, signs and float are silent. Shifts past the width are undefined. Floats follow the platform; iostream and printf format them by library rules."
+strings = "std::string is a mutable sequence of bytes with a length; it has no encoding and may hold NUL. char is a byte, wchar_t is 16 or 32 bits by platform. std::string_view borrows without owning. C strings (char*) end at NUL. Case and locale functions depend on the C locale."
+collections = "std::vector, array, deque, list, map and set (sorted, tree), unordered_map and unordered_set (no stable order), priority_queue. Iterators are invalidated by some edits. std::sort is not stable (stable_sort is). Hash order differs between standard libraries."
+generics = "Templates are compiled per type, with specialisation, concepts (since 20) and SFINAE; errors show at instantiation. Classes with virtual functions give runtime polymorphism; operator overloading and implicit conversions are common. The preprocessor still does textual macros and #ifdef."
+concurrency = "std::thread, mutex, condition_variable, atomic, future/async from C++11, with a defined memory model; coroutines from 20. Shared mutable state needs locks or atomics; a data race is undefined behaviour."
+io = "iostream (cout, cin, fstream) and C stdio. Output is buffered bytes; endl flushes, newline does not. Number formatting follows the stream's flags and locale. Exit status is the return of main or exit(); static destructors run at exit."
+globals = "Namespace-level and static variables with constructors run before main in an order that is defined inside one file and not across files (the static initialisation order problem). Function-local statics start on first call and are thread safe."
+structure = "Headers declare and .cpp files define; the one-definition rule applies; templates and inline code live in headers. Namespaces group names; modules exist since 20 but are rare. Visibility is public, protected, private per class; friend widens it. A public API is what the public headers declare."
+tests = "No built-in framework. GoogleTest, Catch2, doctest or Boost.Test are common, built by CMake, Meson or Make and run by ctest or a script; a test fails by an assertion macro or a nonzero exit."
+
+# In faces: how code of this language (a kept test suite, a module still in it) calls code of another language
+# A target's out face (target.toml [[target.out_faces]]) with the same `way` is a layer the
+# pair can use; the boundary-designer reads both as hints. Keys: way, summary.
+
+[[source.in_faces]]
+way = "c-abi"
+summary = "links C symbols (`extern \"C\"`) declared in the old headers"
+
+[[source.in_faces]]
+way = "binding"
+summary = "uses the module's C++ classes and functions through its old headers (a facade of them)"
+
+# how the parser reads the code (tak/core/syntax.py): the grammar of tree-sitter-language-pack; the queries are
+# in syntax.scm next to this file
+[syntax]
+grammar = "cpp"

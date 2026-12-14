@@ -1,0 +1,127 @@
+# Go: source-language facts (no target in mind). Every field is documented in tak/profiles/pairs.py (Side).
+
+[source]
+lang = "go"
+exts = [".go"]
+# raw strings in backticks, no escapes
+lexical = { line_comments = ["//"], block_comments = [["/*", "*/"]], strings = [{ open = "`", close = "`", escape = false, multiline = true }, { open = '"', close = '"' }], chars = true }
+# reserved words: never the name of a free function or a type of the code (a parse slip that reads `else if (` as a
+# function), so never a name the tests call; a member may take one (JS `map.delete()`) and is not filtered
+keywords = ["break", "case", "chan", "const", "continue", "default", "defer", "else", "fallthrough", "for", "func",
+    "go", "goto", "if", "import", "interface", "map", "package", "range", "return", "select", "struct", "switch",
+    "type", "var"]
+# Best-effort build of the source for differential testing; the harness-builder agent picks the repo's own way.
+build = "go build ./..."
+tests = ["**/*_test.go"]
+# dependency scan: folders it does not read (installed packages, build output; dot folders are never read)
+skip_dirs = ["build", "dist"]
+loc_exclude = ["**/vendor/**", "**/testdata/**"]
+# third-party dependencies
+import_scanner = "syntax"
+# build and project files of this language's code (the analysis lists them; make, cmake, meson, autotools: their
+# cards' in_repo)
+build_files = ["go.mod"]
+# a call that writes a file (the analysis lists the code files a program of the repo writes)
+write_call = '\bos\.Create\b'
+local_names_from = [{ file = "**/go.mod", regex = '(?m)^module\s+(\S+)', root = "." }]
+stdlib_regex = '^[^./]+(/|$)'            # the standard library's paths have no dot in their first part
+package_regex = '^(gopkg\.in/[^/]+|[^/]+/[^/]+/[^/]+|[^/]+)'
+manifests = ["go.mod"]                   # package metadata (the materials step)
+# go.mod require lines (`// indirect` ones are not used by the code directly: left out)
+manifest_deps = [{ glob = "**/go.mod", regex = '(?m)^\s*(?:require\s+)?([^\s/()]+\.[^\s/]+/\S+)\s+v\S+\s*$' }]
+# fetch the scratch copy's modules; {env} points at it (tak fills {env} {src} with str.format: no other braces)
+env_setup = "cd {src} && go mod download && ln -sfn {src} {env}"
+# a probe is a `package main` file: it is built inside the copy (a subshell), so it imports the module and its deps;
+# the program runs in the case's folder (cwd {tmp}), where the case's files are
+probe_run = "d=tak_probe_$(basename {file} .go) && mkdir -p {env}/$d && cp {file} {env}/$d/main.go && ( cd {env} && go build -o {tmp}/probe ./$d ) && {tmp}/probe"
+# a failed source run whose output matches: it never reached its own code (a module or package not found or
+# not loaded, a snippet that did not compile): a broken setup, never an acceptance case's expected output
+setup_error = 'cannot find package |no required module provides package |package \S+ is not in (?:GOROOT|std)'
+tools = ["go"]
+# the source's runner lists the cases as the draft (tak/testing/translated/sourcelist.py): the test functions `go test` sees
+# in each package of the test files, without running them; `targets` tells the folder of each package
+test_list = { cmd = "go test -json -list '^(Test|Fuzz)' $(python3 {kit}/profiles/targets/go/runner/gotest.py scope {files})", parser = "cmd:python3 {kit}/profiles/targets/go/runner/gotest.py list" }
+# acceptance of a library: repos that import its module path; downstream code names a package by its folder
+dependents = "python3 {kit}/scripts/dependents_github.py {pkg} --gh-lang Go --query '{{pkg}}'"
+import_form = "dir"
+# where the path of such a name starts: at the repo root, or under src/
+import_roots = ["src/"]
+entry_hints = [{ glob = "**/*.go", regex = '(?m)^package main\b', label = "package main" }]
+# what the differential test reaches (tak/testing/diff/reach.py): hints for the harness-builder
+coverage = '''`go build -cover -coverpkg=./... -o <the same path as target_build> ./<the program's package>` and `GOCOVERDIR={reach_dir}` when it runs; then `go tool covdata textfmt -i={reach_dir} -o /dev/stdout` prints one line per block, `<import path>/<file>.go:<line>.<col>,<line>.<col> <statements> <count>` (reader regex `^(?P<file>\S+\.go):(?P<line>\d+)\.\d+,(?P<end_line>\d+)\.\d+ \d+ (?P<hits>\d+)$`), and `go tool covdata func -i={reach_dir}` one line per function, `<file>:<line>:<tab><name><tab><percent>%`.'''
+error_kind = '''An `error` has no class a caller sees by name: test the package's exported sentinels and error types (`errors.Is(err, pkg.ErrX)`, `errors.As(err, &x)`) in the order the source's handlers would catch them, and print the source's name of the one that matches (the plan's api rows map them); `%T` gives only the Go type (e.g. `*fmt.wrapError`), never the other side's word, and `err.Error()` is the message.'''
+idiom = '''Small packages split by role; structs with methods, an interface where callers need to swap an implementation. Errors are returned as the last value (sentinel values or error types the caller checks with `errors.Is` / `errors.As`), not panics or codes. Slices, maps and strings for data, `[]byte` for bytes. A zero value that works, constructors named `NewX`, exported names in CamelCase. Goroutines and channels only where the work is concurrent.'''
+
+# Program-wide decisions: questions the ROOT planner answers once for the whole program, with the
+# source and the spec as evidence (tak/units/decisions.py). `fact`: what this language itself says; `look`: what to
+# search for in the code. Every profile has the common ids (tak.units.decisions.COMMON); more may be added.
+
+[[decisions]]
+id = "text"
+ask = "Is the text this program reads, keeps and prints bytes or checked text, and what does it do with input that is not valid in the encoding (keep the bytes, replace them, reject, only when an option asks)?"
+fact = "A `string` is bytes and may hold invalid UTF-8; `range` over a string and `[]rune(s)` decode it and turn each bad byte into U+FFFD, while indexing and `len` count bytes."
+look = "how input is read and decoded (open modes, decoders, encodings), what happens to invalid input, where output is written"
+
+[[decisions]]
+id = "alloc"
+ask = "Can a caller give the program its own allocator or memory hooks, and which allocations go through them (all, the big blocks, the returned buffers only, none)?"
+fact = "Memory is the runtime's (garbage collected); a sync.Pool or a caller-given buffer may be reused."
+look = "any API that takes an allocator, a pool or a buffer from the caller"
+
+[[decisions]]
+id = "ownership"
+ask = "Who owns each piece of memory or data that crosses the public interface (the caller, the callee, a parent object), and when is it freed?"
+fact = "The garbage collector frees; slices and maps alias the same data, so who may change it is a convention."
+look = "what the public interface returns and keeps, close/dispose/free calls"
+
+[[decisions]]
+id = "errors"
+ask = "How are errors reported (return codes, a status the caller reads, exceptions, a message printed and an exit code), and which of them can the caller or the user see?"
+fact = "An `error` value returned last; panic only for bugs, sometimes recovered at a boundary."
+look = "how errors reach the caller and the user (types raised or returned, messages, exit codes)"
+
+[[decisions]]
+id = "globals"
+ask = "What state is global or static (caches, settings, tables filled at start), who changes it, and when?"
+fact = "Package-level variables and init() functions."
+look = "module- or class-level state and when it is set"
+
+[[decisions]]
+id = "threads"
+ask = "Can the public interface be used from several threads, and which objects may move between threads or be used by two at once?"
+fact = "Goroutines run in parallel; shared data needs a mutex, a channel or sync/atomic."
+look = "threads, tasks, locks and the docs on thread safety"
+
+[[decisions]]
+id = "absent"
+ask = "Where a function of the program returns or keeps 'no value' (a None, null or NULL, a missing key, an unset field), what does the new code return there, and can a caller tell it from every real value (a zero value, an empty text, a root or default value)?"
+fact = "A zero value (\"\", 0, false, a zero struct) is a real value; 'no value' needs a pointer or interface that is nil, a second `ok` result, or a value of its own that no real value equals."
+look = "returns of None/null/NULL, get-style lookups and missing keys, optional fields, readers that answer only for some kinds of object"
+
+# What this language does, one text per heading of profiles/bridges/_template/RULES.md (facts, not rules:
+# the run composes a bridge from two cards when the kit has no hand-written one; tak/profiles/pairs.py)
+[semantics]
+memory = "Garbage collected. Values are copied on assignment, including arrays and structs; pointers, slices, maps, channels and interfaces share what they point to. A slice is a view (pointer, length, capacity) over an array, and append may or may not copy. nil pointers, maps, slices and interfaces exist. The compiler decides stack or heap (escape analysis)."
+errors = "Errors are ordinary values: a function returns (result, error) and the caller checks it. panic and recover are for bugs and are rare across API borders. defer runs a call when the function ends, in last-in-first-out order. Reading a nil map is fine, writing to one panics; an index out of range panics."
+numbers = "int and uint are the platform word (64-bit in practice); int8..int64, uint8..uint64 are exact; byte is uint8 and rune is int32. Overflow wraps silently for signed and unsigned. Integer division truncates toward zero; divide by zero panics. No implicit conversion between numeric types. float32 and float64 follow IEEE 754."
+strings = "A string is an immutable sequence of bytes, usually UTF-8, but it may hold any bytes. len counts bytes; ranging over a string yields runes (code points), and bad UTF-8 yields U+FFFD. []byte and []rune are the mutable forms. strings.Builder builds strings."
+collections = "Arrays (fixed, a value), slices, and maps. Map iteration order is deliberately random from run to run. Sets are maps with empty values. container/list and container/heap are in the library. sort.Slice is not stable; sort.SliceStable is. Maps are not safe for concurrent writes."
+generics = "Generics (type parameters with constraints) from 1.18; before that, interfaces and code generation. Types satisfy an interface by having its methods, with no declaration. Embedding a struct promotes its fields and methods. No inheritance, no overloading, no macros. Reflection and struct tags exist."
+concurrency = "Goroutines are cheap tasks scheduled by the runtime; channels pass values and synchronise; select waits on several. sync (Mutex, WaitGroup, Once) and sync/atomic guard shared data; context carries cancellation. The race detector finds data races. A program ends when main returns, whatever goroutines still run."
+io = "io.Reader and io.Writer are the base; os, bufio and fmt on top. fmt.Println and Printf write straight to stdout with no buffering; formats use fmt verbs (%v, %d, %q). Exit status is os.Exit (defers do not run) or 0 when main returns; a panic exits with 2."
+globals = "Package-level variables are initialised once, in dependency order, then init() functions run in file order, before main. Package state is shared by every goroutine."
+structure = "A package is a folder of .go files with one package name; names starting with an upper-case letter are exported, others are private to the package. A module (go.mod) groups packages. internal/ folders limit who may import. Import cycles are not allowed. main is func main in package main."
+tests = "Built in: files named *_test.go with func TestXxx(t *testing.T), run by go test; t.Error or t.Fatal fails; table-driven tests and t.Run subtests are the habit; testify is common. Benchmarks and examples live in the same files."
+
+# In faces: how code of this language (a kept test suite, a module still in it) calls code of another language
+# A target's out face (target.toml [[target.out_faces]]) with the same `way` is a layer the
+# pair can use; the boundary-designer reads both as hints. Keys: way, summary.
+
+[[source.in_faces]]
+way = "c-abi"
+summary = "calls C symbols through cgo (`import \"C\"`) and a static or shared library"
+
+# how the parser reads the code (tak/core/syntax.py): the grammar of tree-sitter-language-pack; the queries are
+# in syntax.scm next to this file
+[syntax]
+grammar = "go"

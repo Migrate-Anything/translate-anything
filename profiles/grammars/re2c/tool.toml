@@ -1,0 +1,6 @@
+# re2c (.re, .l): a lexer generator; the same tool writes C, Go and Rust (--lang). The flags the old build gives it
+# that change how it reads the rules (conditions -c, flex syntax -F, --case-inverted, encodings) are the target
+# build's to give too.
+[tool]
+kind = "lexer"
+summary = "re2c, lexer generator (C, C++, Go, Rust)"

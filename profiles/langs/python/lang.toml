@@ -1,0 +1,198 @@
+# Python: source-language facts (no target in mind). Every field is documented in tak/profiles/pairs.py (Side).
+
+[source]
+lang = "python"
+exts = [".py"]
+# reserved words: never the name of a free function or a type of the code (a parse slip that reads `else if (` as a
+# function), so never a name the tests call; a member may take one (JS `map.delete()`) and is not filtered
+keywords = ["False", "None", "True", "and", "as", "assert", "async", "await", "break", "class", "continue", "def",
+    "del", "elif", "else", "except", "finally", "for", "from", "global", "if", "import", "in", "is", "lambda",
+    "nonlocal", "not", "or", "pass", "raise", "return", "try", "while", "with", "yield"]
+build = ""                    # Python needs no build; difftest runs the scripts / console entry points
+tests = ["tests/**/*.py", "test/**/*.py", "**/test_*.py", "**/*_test.py"]
+# # comments, quotes (triple quotes over lines)
+lexical = { line_comments = ["#"], strings = [{ open = '"""', close = '"""', multiline = true }, { open = "'''", close = "'''", multiline = true }, { open = '"', close = '"' }, { open = "'", close = "'" }] }
+loc_exclude = ["**/vendor/**", "**/third_party/**"]   # vendored / generated code left out of line counts
+# third-party dependencies
+manifests = ["pyproject.toml", "requirements*.txt", "requirements/*.txt", "setup.cfg", "Pipfile"]
+# dependency scan: folders it does not read (installed packages, build output; dot folders are never read)
+skip_dirs = ["__pycache__", "env", "venv", "site-packages", "build", "dist"]
+dev_words = ["dev", "test", "lint", "doc"]       # a manifest file named so lists dev-only packages
+# declared packages (tak/source/depscan.py declared_deps): a requirement's name in pyproject.toml's [project]
+# dependencies, its optional groups and [dependency-groups] (dev), poetry's tables, Pipfile's, setup.cfg's
+# install_requires and extras (dev), and each line of a requirements file (dev when its name holds a dev word);
+# a requirement that is a URL, a git+ link, a file or an option (-r, -e) names no package
+manifest_deps = [
+  { glob = "pyproject.toml", block = '''(?ms)^\[project\][ \t]*\n(?:(?!^\[).)*?^dependencies[ \t]*=[ \t]*\[((?:[^\]"']|"[^"]*"|'[^']*')*)\]''', regex = '''(?m)(?:^|,)[ \t]*["']([A-Za-z0-9][\w.-]*)''', dev = false },
+  { glob = "pyproject.toml", block = '''(?ms)^\[(?:project\.optional-dependencies|dependency-groups)\][ \t]*\n(.*?)(?=^\[|\Z)''', regex = '''(?m)(?:^|[,\[])[ \t]*["']([A-Za-z0-9][\w.-]*)''', dev = true },
+  { glob = "pyproject.toml", block = '''(?ms)^\[tool\.poetry\.dependencies\][ \t]*\n(.*?)(?=^\[|\Z)''', regex = '''(?m)^[ \t]*(?!python[ \t]*=)([A-Za-z0-9][\w.-]*)[ \t]*=''', dev = false },
+  { glob = "pyproject.toml", regex = '''(?m)^\[tool\.poetry\.dependencies\.([A-Za-z0-9][\w.-]*)\]''', dev = false },
+  { glob = "pyproject.toml", block = '''(?ms)^\[tool\.poetry\.(?:dev-dependencies|group\.[^\]\n]+\.dependencies)\][ \t]*\n(.*?)(?=^\[|\Z)''', regex = '''(?m)^[ \t]*(?!python[ \t]*=)([A-Za-z0-9][\w.-]*)[ \t]*=''', dev = true },
+  { glob = "Pipfile", block = '''(?ms)^\[packages\][ \t]*\n(.*?)(?=^\[|\Z)''', regex = '''(?m)^[ \t]*(?!python[ \t]*=)([A-Za-z0-9][\w.-]*)[ \t]*=''', dev = false },
+  { glob = "Pipfile", block = '''(?ms)^\[dev-packages\][ \t]*\n(.*?)(?=^\[|\Z)''', regex = '''(?m)^[ \t]*(?!python[ \t]*=)([A-Za-z0-9][\w.-]*)[ \t]*=''', dev = true },
+  { glob = "setup.cfg", block = '''(?ms)^\[options\][ \t]*\n(?:(?!^\[).)*?^install_requires[ \t]*=([^\n]*\n(?:[ \t]+[^\n]*\n?)*)''', regex = '''(?m)^[ \t]*(?!git\+|https?:|file:)([A-Za-z0-9][\w.-]*)''', dev = false },
+  { glob = "setup.cfg", block = '''(?ms)^\[options\.extras_require\][ \t]*\n(.*?)(?=^\[|\Z)''', regex = '''(?m)(?:^[ \t]+|^[\w.-]+[ \t]*=[ \t]*)(?!git\+|https?:|file:)([A-Za-z0-9][\w.-]*)''', dev = true },
+  { glob = "requirements*.txt", regex = '''(?m)^[ \t]*(?!git\+|https?:|file:)([A-Za-z0-9][\w.-]*)''', dev = false },
+  { glob = "requirements/*.txt", regex = '''(?m)^[ \t]*(?!git\+|https?:|file:)([A-Za-z0-9][\w.-]*)''', dev = false },
+]
+import_scanner = "python_ast"
+# build and project files of this language's code (the analysis lists them; make, cmake, meson, autotools: their
+# cards' in_repo)
+build_files = ["pyproject.toml", "setup.py", "setup.cfg", "tox.ini", "noxfile.py"]
+# a call that writes a file (the analysis lists the code files a program of the repo writes)
+write_call = '\b(?:write_text|write_bytes)\b'
+# install the source (a scratch copy, never in-tree) and its packages into a venv for probes
+# (uses uv when available; plain venv + pip otherwise)
+env_setup = "if command -v uv >/dev/null 2>&1; then uv venv -q {env} && I='uv pip install -q -p {env}/bin/python'; else python3 -m venv {env} && I='{env}/bin/pip install -q'; fi && ($I {src} || $I -r {src}/requirements.txt)"
+probe_run = "{env}/bin/python {file}"
+installed = ["{env}/lib/python*/site-packages", "{env}/Lib/site-packages"]   # the installed packages' own code
+run_env = { PYTHONHASHSEED = "0" }   # a set's order and a dict of strings print the same in two runs
+# a failed source run whose output matches: it never reached its own code (a module or package not found or
+# not loaded, a snippet that did not compile): a broken setup, never an acceptance case's expected output
+setup_error = '^(?:ModuleNotFoundError|ImportError): '
+tools = ["python3"]
+# the source's runner lists the cases as the draft (tak/testing/translated/sourcelist.py): pytest collects them (its own tests,
+# unittest classes) without running them, through the kit's plugin runner/tak_list.py; setup installs pytest and the
+# repo's own groups of test packages with these names (PEP 735 groups, extras, poetry groups, requirements files)
+test_list = { setup = "python3 {kit}/profiles/langs/python/runner/install_test_deps.py {src} {env} test tests testing dev", cmd = "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH={kit}/profiles/langs/python/runner${PYTHONPATH:+:$PYTHONPATH} {env}/bin/python -m pytest --collect-only -q -p tak_list -p no:cacheprovider --continue-on-collection-errors -o addopts= {files}", parser = "cmd:python3 {kit}/profiles/langs/python/runner/pytest_list.py" }
+# acceptance of a library: repos that import it; downstream code names a module a.b (a/b.py, a/b/__init__.py)
+dependents = "python3 {kit}/scripts/dependents_github.py {pkg} --gh-lang python --query 'import {{pkg}}' --query 'from {{pkg}} import'"
+import_form = "dotted"
+# where the path of such a name starts: at the repo root, or under src/
+import_roots = ["src/"]
+import_exts = [".py", ".pyi"]
+index_stem = "__init__"
+# the project's own name; the code writes its `-` as `_` (project tiny-calc is `import tiny_calc`). The name
+# stands for no folder (the package is a folder of that name under the root or src/), so no `root`
+local_names_from = [{ file = "pyproject.toml", regex = '(?m)^name\s*=\s*"([^"]+)"' }]
+name_fold = "-"
+# programs the repo ships: console scripts in a manifest, `python -m` packages
+entry_hints = [
+  { glob = "pyproject.toml", regex = '\[project\.scripts\]|\[tool\.poetry\.scripts\]|console_scripts', label = "scripts" },
+  { glob = "setup.cfg", regex = 'console_scripts', label = "scripts" },
+  { glob = "setup.py", regex = 'console_scripts', label = "scripts" },
+  { glob = "**/__main__.py" },
+]
+# what the differential test reaches (tak/testing/diff/reach.py): hints for the harness-builder
+coverage = '''coverage.py (`pip install coverage` into the source env when missing): start each program under `python -m coverage run --parallel-mode --data-file={reach_dir}/.coverage` (a driver script: in its #! line or its wrapper), then `coverage combine --data-file={reach_dir}/.coverage {reach_dir}` and `coverage json --data-file={reach_dir}/.coverage -o -`: per file its `executed_lines` (a small reader script turns them into [{file, line, hits}]); `coverage report -m` names the lines missed.'''
+error_kind = '''`type(e).__name__` (with `type(e).__module__` when two modules have one name). An `except` clause also catches subclasses: print the class the public API documents or raises by name (walk `type(e).__mro__` to the first one the API names), so a subclass the other side does not have does not differ; `str(e)` is the message, not the kind.'''
+idiom = '''Modules and functions first, classes where state and behaviour belong together; dataclasses or named tuples for records, `enum.Enum` for fixed kinds. Errors are exceptions (one class per kind a caller catches), not return codes. Lists, dicts, sets, comprehensions and generators for data; `with` for resources; `None` for absence. Type hints on the public API; names in snake_case.'''
+caller_use = '''A caller's code does more with a class of a library than call it. It reads, assigns and deletes public attributes, on an instance and on the class (`obj.name = v`, `del obj.name`); it stores any object there and gets the very same object back (`obj.name is v`), and reading a member twice gives one object; it subclasses the class and overrides a method, which the library then calls, and what the library makes from the subclass is of the subclass; it relies on a base class from outside the library (`isinstance`, the names that base gives); it takes a weak reference, copies or pickles an instance; it passes any object with the right methods where the old code did not check the type.'''
+
+# Program-wide decisions: questions the ROOT planner answers once for the whole program, with the
+# source and the spec as evidence (tak/units/decisions.py). `fact`: what this language itself says; `look`: what to
+# search for in the code. Every profile has the common ids (tak.units.decisions.COMMON); more may be added.
+
+# import name = package name, where they differ (the manifests and the import itself settle the rest)
+[source.import_aliases]
+"yaml" = "PyYAML"
+"git" = "GitPython"
+"bs4" = "beautifulsoup4"
+"PIL" = "Pillow"
+"cv2" = "opencv-python"
+"sklearn" = "scikit-learn"
+"skimage" = "scikit-image"
+"dotenv" = "python-dotenv"
+"dateutil" = "python-dateutil"
+"jwt" = "PyJWT"
+"magic" = "python-magic"
+"docx" = "python-docx"
+"pptx" = "python-pptx"
+"fitz" = "PyMuPDF"
+"Crypto" = "pycryptodome"
+"OpenSSL" = "pyOpenSSL"
+"serial" = "pyserial"
+"usb" = "pyusb"
+"zmq" = "pyzmq"
+"attr" = "attrs"
+"google.protobuf" = "protobuf"
+"google.genai" = "google-genai"
+"google.generativeai" = "google-generativeai"
+"jose" = "python-jose"
+"multipart" = "python-multipart"
+"mermaid" = "mermaid-py"
+"mermaid_parser" = "mermaid-parser-py"
+"pydantic_settings" = "pydantic-settings"
+"pydantic_ai" = "pydantic-ai"
+"tree_sitter" = "tree-sitter"
+"markdown_it" = "markdown-it-py"
+"importlib_metadata" = "importlib-metadata"
+"typing_extensions" = "typing-extensions"
+"pkg_resources" = "setuptools"
+"win32api" = "pywin32"
+"MySQLdb" = "mysqlclient"
+"psycopg2" = "psycopg2-binary"
+
+[[decisions]]
+id = "text"
+ask = "Is the text this program reads, keeps and prints bytes or checked text, and what does it do with input that is not valid in the encoding (keep the bytes, replace them, reject, only when an option asks)?"
+fact = "`str` is Unicode code points (it may hold lone surrogates, e.g. from errors='surrogateescape'); `bytes` is bytes; files opened in text mode decode with an encoding and an error rule (strict by default)."
+look = "how input is read and decoded (open modes, decoders, encodings), what happens to invalid input, where output is written"
+
+[[decisions]]
+id = "alloc"
+ask = "Can a caller give the program its own allocator or memory hooks, and which allocations go through them (all, the big blocks, the returned buffers only, none)?"
+fact = "Memory is the interpreter's (reference counting and a collector); there is no allocator to give."
+look = "any API that takes an allocator, a pool or a buffer from the caller"
+
+[[decisions]]
+id = "ownership"
+ask = "Who owns each piece of memory or data that crosses the public interface (the caller, the callee, a parent object), and when is it freed?"
+fact = "References are shared; objects die when the last reference goes; files and sockets are closed by their owner (with)."
+look = "what the public interface returns and keeps, close/dispose/free calls"
+
+[[decisions]]
+id = "errors"
+ask = "How are errors reported (return codes, a status the caller reads, exceptions, a message printed and an exit code), and which of them can the caller or the user see?"
+fact = "Exceptions; some functions return None or a status."
+look = "how errors reach the caller and the user (types raised or returned, messages, exit codes)"
+
+[[decisions]]
+id = "globals"
+ask = "What state is global or static (caches, settings, tables filled at start), who changes it, and when?"
+fact = "Module-level variables (one per import), class attributes, caches (functools.lru_cache)."
+look = "module- or class-level state and when it is set"
+
+[[decisions]]
+id = "threads"
+ask = "Can the public interface be used from several threads, and which objects may move between threads or be used by two at once?"
+fact = "Threads share objects; the global interpreter lock makes single operations atomic, not whole updates."
+look = "threads, tasks, locks and the docs on thread safety"
+
+[[decisions]]
+id = "absent"
+ask = "Where a function of the program returns or keeps 'no value' (a None, null or NULL, a missing key, an unset field), what does the new code return there, and can a caller tell it from every real value (a zero value, an empty text, a root or default value)?"
+fact = "`None` is a value of its own, unequal to every real value (0, '', False, an empty list); a function that returns nothing returns None, and a missing key raises unless read with .get()."
+look = "returns of None/null/NULL, get-style lookups and missing keys, optional fields, readers that answer only for some kinds of object"
+
+# What this language does, one text per heading of profiles/bridges/_template/RULES.md (facts, not rules:
+# the run composes a bridge from two cards when the kit has no hand-written one; tak/profiles/pairs.py)
+[semantics]
+memory = "Garbage collected (reference counting plus a cycle collector). No pointers; names refer to shared objects, so assignment never copies, and mutating a list or dict seen through two names changes both. Ownership is never written in code."
+errors = "Exceptions with a class hierarchy; try/except/finally and context managers (with). Errors are raised, not returned. A function with no return gives None. Some APIs return None or a default instead of raising."
+numbers = "int has no limit (arbitrary precision), so it never overflows; // floors toward negative infinity and % takes the sign of the divisor. float is a 64-bit double; True and False are ints. Division / always gives a float. Bitwise operators on negative ints behave as infinite two's complement."
+strings = "str is an immutable sequence of Unicode code points, not bytes; bytes and bytearray are separate types. Encoding is explicit (encode/decode); the default is UTF-8. Length counts code points. Strings compare by code point."
+collections = "list (dynamic array), tuple (immutable), dict (keeps insertion order, guaranteed since 3.7), set (no order guarantee), plus collections and itertools. Slices copy. Dict and set keys must be hashable. Sorting is stable."
+generics = "Dynamic typing: any value goes anywhere that supports the operations used (duck typing). Type hints are not enforced. Decorators, metaclasses, and generators (yield) are common. No macros."
+concurrency = "Threads exist but a global interpreter lock runs one at a time; asyncio gives cooperative tasks (async/await); multiprocessing uses separate processes. Shared mutable objects are safe at the single-operation level only."
+io = "print writes str through a text stream with an encoding and newline translation; sys.stdout.buffer writes bytes. open() is text mode by default (encoding from the locale) or binary with 'b'. float repr is the shortest string that round-trips; format specs follow str.format and f-strings."
+globals = "Module-level names are created when the module is first imported, once per process, in import order. Module state is shared by every importer; global declares a write to a module name from a function."
+structure = "A file is a module; a folder with __init__.py is a package; imports run the module's code. Names starting with an underscore are private by convention only. __all__ lists the public names. Classes hold data and behaviour; free functions are common."
+tests = "pytest or unittest. Tests are functions or methods named test_*, found by name; assert statements (pytest rewrites them for detail); fixtures and parametrization; mocking by monkeypatching any attribute at run time."
+
+# In faces: how code of this language (a kept test suite, a module still in it) calls code of another language
+# A target's out face (target.toml [[target.out_faces]]) with the same `way` is a layer the
+# pair can use; the boundary-designer reads both as hints. Keys: way, summary.
+
+[[source.in_faces]]
+way = "python-module"
+summary = "imports a module by its old dotted name: an extension module, or a thin Python package that keeps the old module paths and names"
+
+[[source.in_faces]]
+way = "c-abi"
+summary = "loads a shared library through ctypes or cffi and calls its C symbols"
+
+# how the parser reads the code (tak/core/syntax.py): the grammar of tree-sitter-language-pack; the queries are
+# in syntax.scm next to this file
+[syntax]
+grammar = "python"

@@ -1,0 +1,1 @@
+"""The measures: translated suites (translated/), kept suites, differential tests (diff/), stand-ins, the stub server, acceptance tests (acceptance/), the delivery as a measure (deliver/), a round of them all; and reading the new code (target/)."""

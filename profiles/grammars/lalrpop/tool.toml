@@ -1,0 +1,4 @@
+# LALRPOP (.lalrpop): an LR(1) parser generator for Rust with its own grammar syntax.
+[tool]
+kind = "lr"
+summary = "LALRPOP, LR(1) parser generator for Rust (own syntax)"

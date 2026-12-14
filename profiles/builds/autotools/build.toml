@@ -1,0 +1,10 @@
+# Build system autotools: configure.ac and Makefile.am, turned into configure and Makefile.in (autoreconf), then into
+# the build folder's Makefile and config.status (./configure). The build itself is make's: the make profile finds the
+# same folders (they hold a Makefile) and runs its checks there, so this profile has none of its own. Read by
+# tak/profiles/cards.py (load_build_system); RULES.md goes to the deliverer's brief.
+
+[build]
+summary = "autotools: configure.ac and Makefile.am, turned into configure and a Makefile (built by make)"
+detect = ["config.status"]
+in_repo = ["configure.ac", "configure.in", "Makefile.am"]
+mixed = "mixed.md"

@@ -1,0 +1,155 @@
+# C#: source-language facts (no target in mind). Every field is documented in tak/profiles/pairs.py (Side).
+
+[source]
+lang = "csharp"
+exts = [".cs"]
+# reserved words: never the name of a free function or a type of the code (a parse slip that reads `else if (` as a
+# function), so never a name the tests call; a member may take one (JS `map.delete()`) and is not filtered
+keywords = ["abstract", "as", "base", "bool", "break", "byte", "case", "catch", "char", "checked", "class", "const",
+    "continue", "decimal", "default", "delegate", "do", "double", "else", "enum", "event", "explicit", "extern",
+    "false", "finally", "fixed", "float", "for", "foreach", "goto", "if", "implicit", "in", "int", "interface",
+    "internal", "is", "lock", "long", "namespace", "new", "null", "object", "operator", "out", "override", "params",
+    "private", "protected", "public", "readonly", "ref", "return", "sbyte", "sealed", "short", "sizeof",
+    "stackalloc", "static", "string", "struct", "switch", "this", "throw", "true", "try", "typeof", "uint", "ulong",
+    "unchecked", "unsafe", "ushort", "using", "virtual", "void", "volatile", "while"]
+# C# 11 raw string literals ("""..""") are multi-line strings
+lexical = { line_comments = ["//"], block_comments = [["/*", "*/"]], strings = [{ open = '"""', close = '"""', multiline = true }, { open = '"', close = '"' }], chars = true }
+# Best-effort build of the source for differential testing; the harness-builder agent picks the repo's own way
+# (one solution or project of several, a configuration, a target framework).
+build = "dotnet build -c Release -nologo -v q"
+# test projects (Foo.Tests/, Foo.UnitTests/, Foo.Test/, Foo.Specs/) and test classes by name
+tests = ["**/*Tests/**/*.cs", "**/*.Tests/**/*", "**/*.Test/**/*", "**/*.Specs/**/*", "test/**/*", "tests/**/*",
+         "**/*Test.cs", "**/*Tests.cs"]
+loc_exclude = ["**/vendor/**", "**/third_party/**", "**/obj/**", "**/bin/**", "**/*.Designer.cs", "**/*.g.cs",
+               "**/*.generated.cs", "**/Migrations/**"]
+# xUnit [Fact]/[Theory], NUnit [Test]/[TestCase], MSTest [TestMethod]/[DataRow]
+# third-party dependencies
+import_scanner = "syntax"
+# build and project files of this language's code (the analysis lists them; make, cmake, meson, autotools: their
+# cards' in_repo)
+build_files = ["*.csproj", "*.sln", "Directory.Build.props"]
+# a call that writes a file (the analysis lists the code files a program of the repo writes)
+write_call = '\b(?:WriteAllText|WriteAllBytes)\b'
+# the repo's own namespaces: block (`namespace A.B {`) and file-scoped (`namespace A.B;`)
+local_names_from = []           # a file's `namespace`: the parser's @package (syntax.scm)
+# the base class library and the platform: System.*, Microsoft.Win32, Microsoft.CSharp, Microsoft.VisualBasic,
+# Windows.* (WinRT). Not the BCL: Microsoft.Extensions.*, Microsoft.AspNetCore.*, Microsoft.EntityFrameworkCore.*,
+# Microsoft.CodeAnalysis.* (packages or a separate shared framework). A few System.* names ship as NuGet packages
+# (System.CommandLine, System.Reactive): the scanner counts them as the BCL, the manifest still lists them.
+stdlib_regex = '^(?:System|Windows|Microsoft\.(?:Win32|CSharp|VisualBasic|SqlServer\.Server))(?:\.|$)'
+# A package's name, from its namespace: three parts under Microsoft/Azure (Microsoft.Extensions.Logging,
+# Azure.Storage.Blobs), two under vendors whose packages are Vendor.Product (Newtonsoft.Json, Google.Protobuf,
+# StackExchange.Redis), else the first part (Xunit, NUnit, Moq, Serilog, Dapper). Names match the manifest's
+# package ids without case (Xunit joins xunit).
+package_regex = '^((?:Microsoft|Azure)\.\w+(?:\.\w+)?|(?:Newtonsoft|Google|StackExchange|Spectre|Grpc|JetBrains|Amazon|Castle|Swashbuckle)\.\w+|\w+)'
+# package metadata (the materials step reads root files; *.csproj is a glob, so only Directory.Build.props is read)
+manifests = ["Directory.Build.props", "*.csproj", "*.sln", "Directory.Packages.props", "global.json"]
+# dependency scan: folders it does not read (installed packages, build output; dot folders are never read)
+skip_dirs = ["bin", "obj", "packages"]
+# <PackageReference Include="..."> in project files (and packages.config's <package id>). Test frameworks, runners,
+# mocks, assertion and coverage packages, and PrivateAssets="all" tools (analyzers, source link) are dev.
+manifest_deps = [
+  { glob = "**/*.*proj", regex = '''<PackageReference\b[^>]*?\bInclude\s*=\s*"(?!(?i:xunit|NUnit|NUnit3TestAdapter|NUnitLite|MSTest|Microsoft\.NET\.Test\.Sdk|Microsoft\.TestPlatform|Microsoft\.Testing|Microsoft\.AspNetCore\.Mvc\.Testing|Moq|NSubstitute|FakeItEasy|FluentAssertions|AwesomeAssertions|Shouldly|AutoFixture|coverlet|Verify|Testcontainers|WireMock\.Net|BenchmarkDotNet)(?:[".]))([^"]+)"(?![^>]*PrivateAssets\s*=\s*"all")''', dev = false },
+  { glob = "**/*.*proj", regex = '''<PackageReference\b[^>]*?\bInclude\s*=\s*"((?i:xunit|NUnit|NUnit3TestAdapter|NUnitLite|MSTest|Microsoft\.NET\.Test\.Sdk|Microsoft\.TestPlatform|Microsoft\.Testing|Microsoft\.AspNetCore\.Mvc\.Testing|Moq|NSubstitute|FakeItEasy|FluentAssertions|AwesomeAssertions|Shouldly|AutoFixture|coverlet|Verify|Testcontainers|WireMock\.Net|BenchmarkDotNet)(?:\.[^"]*)?)"''', dev = true },
+  { glob = "**/*.*proj", regex = '''<PackageReference\b[^>]*?\bInclude\s*=\s*"([^"]+)"(?=[^>]*PrivateAssets\s*=\s*"all")''', dev = true },
+  { glob = "**/packages.config", regex = '''<package\s+id\s*=\s*"([^"]+)"''', dev = false },
+]
+# No probes: a C# program needs a project (`dotnet run` restores and builds one: seconds per run, twice per probe,
+# plus a project file per probe that names the packages and the copy's projects). .NET 10's single-file programs
+# (`dotnet run probe.cs` with `#:package`/`#:project` lines) may be the cheap form later; not tried here. The deps
+# agent reads the packages' docs and sources instead.
+env_setup = ""
+probe_run = ""
+# a failed source run whose output matches: it never reached its own code (a module or package not found or
+# not loaded, a snippet that did not compile): a broken setup, never an acceptance case's expected output
+setup_error = 'Could not load file or assembly |error CS0246: '
+tools = ["dotnet"]
+# acceptance of a library: repos that use its namespace. A file's path is its namespace by convention
+# (Foo/Bar/Baz.cs -> Foo.Bar.Baz, the type in it), and the top folder is the project (the package name): dotted.
+dependents = "python3 {kit}/scripts/dependents_github.py {pkg} --gh-lang 'C#' --query 'using {{pkg}}'"
+import_form = "dotted"
+# where the path of such a name starts: at the repo root, or under src/
+import_roots = ["src/"]
+entry_hints = [
+  { glob = "**/*.cs", regex = 'static\s+(?:async\s+)?(?:void|int|Task(?:<int>)?)\s+Main\s*\(', label = "Main" },
+  { glob = "**/*.csproj", regex = '<OutputType>\s*(?:Exe|WinExe)\s*</OutputType>', label = "OutputType Exe" },
+  { glob = "**/Program.cs" },
+]
+# what the differential test reaches (tak/testing/diff/reach.py): hints for the harness-builder
+coverage = '''coverlet (`dotnet tool install coverlet.console`): `coverlet <the program's dll> --target dotnet --targetargs "<dll> <args>" --format cobertura --output {reach_dir}/` for each run, or `dotnet-coverage collect --output {reach_dir}/%p.xml --output-format cobertura <command>`; the Cobertura XML has `<line number= hits=>` per class and method (a small reader script).'''
+error_kind = '''`e.GetType().FullName`; a `catch` also catches subclasses: print the class the API documents (walk BaseType to it); `e.Message` is the message, `e.InnerException` may be the kind a caller checks.'''
+idiom = '''Classes and records, properties instead of get and set methods, an interface where callers swap an implementation, an `enum` for fixed kinds. Errors are exceptions (one class per kind a caller catches), not codes; `IDisposable` and `using` for resources. List, Dictionary, foreach and LINQ over index juggling; nullable reference types for absence; namespaces for modules; PascalCase for public names.'''
+
+# Program-wide decisions: questions the ROOT planner answers once for the whole program, with the
+# source and the spec as evidence (tak/units/decisions.py). `fact`: what this language itself says; `look`: what to
+# search for in the code. Every profile has the common ids (tak.units.decisions.COMMON); more may be added.
+
+[[decisions]]
+id = "text"
+ask = "Is the text this program reads, keeps and prints bytes or checked text, and what does it do with input that is not valid in the encoding (keep the bytes, replace them, reject, only when an option asks)?"
+fact = "A `string` is UTF-16 and may hold lone surrogates; bytes become text only through an Encoding, whose decoder replaces bad input by default."
+look = "how input is read and decoded (open modes, decoders, encodings), what happens to invalid input, where output is written"
+
+[[decisions]]
+id = "alloc"
+ask = "Can a caller give the program its own allocator or memory hooks, and which allocations go through them (all, the big blocks, the returned buffers only, none)?"
+fact = "Memory is the CLR's (garbage collected); ArrayPool or Span over a caller's buffer may be used."
+look = "any API that takes an allocator, a pool or a buffer from the caller"
+
+[[decisions]]
+id = "ownership"
+ask = "Who owns each piece of memory or data that crosses the public interface (the caller, the callee, a parent object), and when is it freed?"
+fact = "The garbage collector frees; IDisposable resources are disposed by their owner (using)."
+look = "what the public interface returns and keeps, close/dispose/free calls"
+
+[[decisions]]
+id = "errors"
+ask = "How are errors reported (return codes, a status the caller reads, exceptions, a message printed and an exit code), and which of them can the caller or the user see?"
+fact = "Exceptions; Try* methods return a bool with an out value."
+look = "how errors reach the caller and the user (types raised or returned, messages, exit codes)"
+
+[[decisions]]
+id = "globals"
+ask = "What state is global or static (caches, settings, tables filled at start), who changes it, and when?"
+fact = "static fields, static constructors, singletons."
+look = "module- or class-level state and when it is set"
+
+[[decisions]]
+id = "threads"
+ask = "Can the public interface be used from several threads, and which objects may move between threads or be used by two at once?"
+fact = "Threads and tasks run in parallel; lock, Interlocked and concurrent collections guard shared state."
+look = "threads, tasks, locks and the docs on thread safety"
+
+[[decisions]]
+id = "absent"
+ask = "Where a function of the program returns or keeps 'no value' (a None, null or NULL, a missing key, an unset field), what does the new code return there, and can a caller tell it from every real value (a zero value, an empty text, a root or default value)?"
+fact = "A reference may be null; a value type (int, bool, struct, enum) has none unless it is declared `T?` (Nullable); default(T) is a real value."
+look = "returns of None/null/NULL, get-style lookups and missing keys, optional fields, readers that answer only for some kinds of object"
+
+# What this language does, one text per heading of profiles/bridges/_template/RULES.md (facts, not rules:
+# the run composes a bridge from two cards when the kit has no hand-written one; tak/profiles/pairs.py)
+[semantics]
+memory = "Garbage collected. Classes are reference types shared by reference and may be null (nullable reference types are a compile-time hint); structs and primitives are values copied on assignment. Arrays know their length and are bounds-checked. Span and unsafe pointers exist but are rare. IDisposable and using release non-memory resources."
+errors = "Exceptions (try/catch/finally); no checked exceptions. Null dereference throws NullReferenceException, a bad index throws IndexOutOfRangeException, integer divide by zero throws. Many APIs also offer TryParse-style methods that return a bool and an out value."
+numbers = "int is 32-bit, long 64-bit, short 16-bit, byte unsigned 8-bit, sbyte signed; char is an unsigned 16-bit unit. Overflow wraps unless in a checked context, where it throws. decimal is a base-10 128-bit type. Integer division truncates toward zero. float and double follow IEEE 754. Number formatting uses the current culture unless one is given."
+strings = "string is an immutable sequence of UTF-16 code units; Length counts units, not characters. Bytes are byte[] and need an Encoding (UTF8) to convert. Comparison and case functions depend on culture unless Ordinal is asked for. StringBuilder builds strings."
+collections = "List<T>, Dictionary<K,V> (enumeration order follows insertion only until something is removed, not promised), HashSet<T>, SortedDictionary, Queue, Stack, LinkedList, arrays; LINQ queries over them (lazy until enumerated). List.Sort is not stable; OrderBy is."
+generics = "Generics are kept at run time (List<int> and List<string> are different types, value types are not boxed), with constraints (where T : ...). Interfaces, abstract classes, records, properties, events, delegates, extension methods and attributes. Reflection is common."
+concurrency = "Threads, locks, Interlocked, concurrent collections, Task and async/await over a thread pool and a synchronisation context. Shared mutable state needs locks or atomics. Parallel.For and PLINQ exist."
+io = "System.IO: Stream for bytes, StreamReader/StreamWriter for text with an Encoding, File and Path. Console.Out is line-flushed. Formatting uses the current culture unless one is given. Exit status is the return of Main or Environment.Exit."
+globals = "static fields belong to the type and are set by static constructors, run once, just before first use; the order between types follows first use. Static state is shared by every thread."
+structure = "Namespaces group types and need not match folders; a project (.csproj) builds one assembly; several types may share one file. Visibility is public, internal (the default across files of an assembly), protected, private. Entry point is Main or top-level statements."
+tests = "xUnit, NUnit or MSTest with attributes ([Fact], [Test], [TestMethod]); run by dotnet test; a test fails by an assertion exception."
+
+# In faces: how code of this language (a kept test suite, a module still in it) calls code of another language
+# A target's out face (target.toml [[target.out_faces]]) with the same `way` is a layer the
+# pair can use; the boundary-designer reads both as hints. Keys: way, summary.
+
+[[source.in_faces]]
+way = "c-abi"
+summary = "calls C symbols of a shared library through P/Invoke (`[DllImport]`, `[LibraryImport]`)"
+
+# how the parser reads the code (tak/core/syntax.py): the grammar of tree-sitter-language-pack; the queries are
+# in syntax.scm next to this file
+[syntax]
+grammar = "csharp"

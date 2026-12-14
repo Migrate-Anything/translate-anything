@@ -1,0 +1,617 @@
+{
+ "tiny-c/src/eval.c": [
+  [
+   "eval.h",
+   ""
+  ]
+ ],
+ "tiny-c/src/eval.h": [
+  [
+   "parser.h",
+   ""
+  ]
+ ],
+ "tiny-c/src/lexer.c": [
+  [
+   "ctype.h",
+   ""
+  ],
+  [
+   "lexer.h",
+   ""
+  ],
+  [
+   "stdlib.h",
+   ""
+  ]
+ ],
+ "tiny-c/src/lexer.h": [],
+ "tiny-c/src/main.c": [
+  [
+   "eval.h",
+   ""
+  ],
+  [
+   "parser.h",
+   ""
+  ],
+  [
+   "stdio.h",
+   ""
+  ]
+ ],
+ "tiny-c/src/parser.c": [
+  [
+   "parser.h",
+   ""
+  ],
+  [
+   "stdlib.h",
+   ""
+  ]
+ ],
+ "tiny-c/src/parser.h": [
+  [
+   "lexer.h",
+   ""
+  ]
+ ],
+ "tiny-c/tests/test_eval.c": [
+  [
+   "../src/eval.h",
+   ""
+  ],
+  [
+   "../src/parser.h",
+   ""
+  ],
+  [
+   "assert.h",
+   ""
+  ],
+  [
+   "stdio.h",
+   ""
+  ]
+ ],
+ "tiny-cpp/src/calc.cpp": [
+  [
+   "calc.h",
+   ""
+  ],
+  [
+   "cstdlib",
+   ""
+  ],
+  [
+   "sstream",
+   ""
+  ],
+  [
+   "stdexcept",
+   ""
+  ]
+ ],
+ "tiny-cpp/src/calc.h": [
+  [
+   "string",
+   ""
+  ],
+  [
+   "vector",
+   ""
+  ]
+ ],
+ "tiny-cpp/src/main.cpp": [
+  [
+   "calc.h",
+   ""
+  ],
+  [
+   "cstdio",
+   ""
+  ],
+  [
+   "stdexcept",
+   ""
+  ]
+ ],
+ "tiny-cpp/tests/calc_test.cpp": [
+  [
+   "../src/calc.h",
+   ""
+  ],
+  [
+   "gtest/gtest.h",
+   ""
+  ]
+ ],
+ "tiny-cs/Calc.Tests/CalcTests.cs": [
+  [
+   "System.Collections.Generic",
+   ""
+  ],
+  [
+   "Tiny.Calc",
+   ""
+  ],
+  [
+   "Tiny.Calc",
+   ""
+  ],
+  [
+   "Xunit",
+   ""
+  ]
+ ],
+ "tiny-cs/Calc.cs": [
+  [
+   "Newtonsoft.Json",
+   ""
+  ],
+  [
+   "System",
+   ""
+  ],
+  [
+   "System.Collections.Generic",
+   ""
+  ],
+  [
+   "Tiny.Calc.Text",
+   ""
+  ]
+ ],
+ "tiny-cs/Fmt.cs": [
+  [
+   "System.Globalization",
+   ""
+  ]
+ ],
+ "tiny-dart/bin/tinycalc.dart": [
+  [
+   "dart:io",
+   ""
+  ],
+  [
+   "path/path.dart",
+   ""
+  ],
+  [
+   "tiny_calc/calc.dart",
+   ""
+  ]
+ ],
+ "tiny-dart/lib/calc.dart": [
+  [
+   "src/fmt.dart",
+   ""
+  ],
+  [
+   "src/fmt.dart",
+   ""
+  ]
+ ],
+ "tiny-dart/lib/src/fmt.dart": [
+  [
+   "dart:math",
+   ""
+  ]
+ ],
+ "tiny-dart/test/calc_test.dart": [
+  [
+   "test/test.dart",
+   ""
+  ],
+  [
+   "tiny_calc/calc.dart",
+   ""
+  ]
+ ],
+ "tiny-go/calc/calc.go": [
+  [
+   "fmt",
+   ""
+  ],
+  [
+   "github.com/tidwall/match",
+   ""
+  ],
+  [
+   "strconv",
+   ""
+  ],
+  [
+   "strings",
+   ""
+  ]
+ ],
+ "tiny-go/calc/calc_test.go": [
+  [
+   "fmt",
+   ""
+  ],
+  [
+   "github.com/google/go-cmp/cmp",
+   ""
+  ],
+  [
+   "testing",
+   ""
+  ]
+ ],
+ "tiny-go/main.go": [
+  [
+   "example.com/tinycalc/calc",
+   ""
+  ],
+  [
+   "fmt",
+   ""
+  ],
+  [
+   "os",
+   ""
+  ]
+ ],
+ "tiny-java/src/main/java/com/example/calc/Calc.java": [
+  [
+   "com.example.calc.text",
+   "com.example.calc.text.FmtKt"
+  ],
+  [
+   "com.google.gson",
+   "com.google.gson.Gson"
+  ],
+  [
+   "java.util",
+   "java.util.ArrayList"
+  ],
+  [
+   "java.util",
+   "java.util.List"
+  ],
+  [
+   "org.apache.commons.lang3",
+   "org.apache.commons.lang3.StringUtils"
+  ]
+ ],
+ "tiny-java/src/main/kotlin/com/example/calc/text/Fmt.kt": [
+  [
+   "com.example.calc",
+   "com.example.calc.Calc"
+  ],
+  [
+   "kotlin.math",
+   "kotlin.math.abs"
+  ]
+ ],
+ "tiny-java/src/test/java/com/example/calc/CalcTest.java": [
+  [
+   "com.example.calc.text",
+   "com.example.calc.text.FmtKt"
+  ],
+  [
+   "java.util",
+   "java.util.List"
+  ],
+  [
+   "org.junit.jupiter.api",
+   "org.junit.jupiter.api.Assertions.assertEquals"
+  ],
+  [
+   "org.junit.jupiter.api",
+   "org.junit.jupiter.api.Test"
+  ]
+ ],
+ "tiny-js/bin/cli.js": [
+  [
+   "../src/index.js",
+   ""
+  ],
+  [
+   "chalk",
+   ""
+  ],
+  [
+   "path",
+   ""
+  ]
+ ],
+ "tiny-js/src/index.js": [
+  [
+   "./parse.ts",
+   ""
+  ],
+  [
+   "node:fs",
+   ""
+  ]
+ ],
+ "tiny-js/src/parse.ts": [],
+ "tiny-js/test/calc.test.ts": [
+  [
+   "../src/index.js",
+   ""
+  ],
+  [
+   "@tiny/calc/src/parse.ts",
+   ""
+  ],
+  [
+   "vitest",
+   ""
+  ]
+ ],
+ "tiny-kotlin/build.gradle.kts": [],
+ "tiny-kotlin/settings.gradle.kts": [],
+ "tiny-kotlin/src/main/kotlin/com/example/calc/Calc.kt": [
+  [
+   "com.example.calc.text",
+   "com.example.calc.text.Fmt"
+  ],
+  [
+   "com.google.gson",
+   "com.google.gson.Gson"
+  ]
+ ],
+ "tiny-kotlin/src/main/kotlin/com/example/calc/Main.kt": [
+  [
+   "kotlin.system",
+   "kotlin.system.exitProcess"
+  ]
+ ],
+ "tiny-kotlin/src/main/kotlin/com/example/calc/text/Fmt.kt": [
+  [
+   "kotlin.math",
+   "kotlin.math.abs"
+  ]
+ ],
+ "tiny-kotlin/src/test/kotlin/com/example/calc/CalcTest.kt": [
+  [
+   "kotlin.test",
+   "kotlin.test.Test"
+  ],
+  [
+   "kotlin.test",
+   "kotlin.test.assertEquals"
+  ],
+  [
+   "kotlin.test",
+   "kotlin.test.assertFailsWith"
+  ]
+ ],
+ "tiny-php/src/Calc.php": [
+  [
+   "/Fmt.php",
+   ""
+  ],
+  [
+   "InvalidArgumentException",
+   ""
+  ],
+  [
+   "Psr\\Log",
+   ""
+  ],
+  [
+   "Psr\\Log",
+   ""
+  ],
+  [
+   "Tiny\\Calc",
+   ""
+  ]
+ ],
+ "tiny-php/src/Fmt.php": [],
+ "tiny-php/tests/CalcTest.php": [
+  [
+   "InvalidArgumentException",
+   ""
+  ],
+  [
+   "PHPUnit\\Framework",
+   ""
+  ],
+  [
+   "Tiny\\Calc",
+   ""
+  ]
+ ],
+ "tiny-ruby/lib/tiny_calc.rb": [
+  [
+   "json",
+   ""
+  ],
+  [
+   "tiny_calc/fmt",
+   ""
+  ]
+ ],
+ "tiny-ruby/lib/tiny_calc/fmt.rb": [
+  [
+   "rainbow",
+   ""
+  ]
+ ],
+ "tiny-ruby/test/tiny_calc_test.rb": [
+  [
+   "minitest/autorun",
+   ""
+  ],
+  [
+   "tiny_calc",
+   ""
+  ]
+ ],
+ "tiny-ruby/tiny_calc.gemspec": [],
+ "tiny-rust/src/fmt.rs": [],
+ "tiny-rust/src/lib.rs": [
+  [
+   "crate",
+   ""
+  ],
+  [
+   "fmt",
+   ""
+  ],
+  [
+   "std",
+   ""
+  ]
+ ],
+ "tiny-rust/src/main.rs": [
+  [
+   "std",
+   ""
+  ],
+  [
+   "std",
+   ""
+  ],
+  [
+   "tiny_calc",
+   ""
+  ]
+ ],
+ "tiny-rust/tests/calc.rs": [
+  [
+   "pretty_assertions",
+   ""
+  ],
+  [
+   "tiny_calc",
+   ""
+  ]
+ ],
+ "tiny-scala/src/main/scala/tiny/calc/Calc.scala": [
+  [
+   "scala.util.Try",
+   ""
+  ],
+  [
+   "tiny.calc.text.Fmt",
+   ""
+  ]
+ ],
+ "tiny-scala/src/main/scala/tiny/calc/Main.scala": [],
+ "tiny-scala/src/main/scala/tiny/calc/text/Fmt.scala": [],
+ "tiny-scala/src/test/scala/tiny/calc/CalcSuite.scala": [
+  [
+   "munit.FunSuite",
+   ""
+  ]
+ ],
+ "tiny-ts/bin/cli.ts": [
+  [
+   "../src/index.js",
+   ""
+  ],
+  [
+   "node:path",
+   ""
+  ],
+  [
+   "picocolors",
+   ""
+  ]
+ ],
+ "tiny-ts/src/index.ts": [
+  [
+   "./parse.js",
+   ""
+  ],
+  [
+   "node:fs",
+   ""
+  ]
+ ],
+ "tiny-ts/src/parse.ts": [],
+ "tiny-ts/test/calc.test.ts": [
+  [
+   "../src/index.js",
+   ""
+  ],
+  [
+   "../src/parse.js",
+   ""
+  ],
+  [
+   "vitest",
+   ""
+  ]
+ ],
+ "tiny-vue/src/calc.js": [],
+ "tiny-vue/src/components/SumBox.vue": [
+  [
+   "../calc.js",
+   ""
+  ],
+  [
+   "vue",
+   ""
+  ]
+ ],
+ "tiny-vue/src/index.js": [
+  [
+   "./calc.js",
+   ""
+  ],
+  [
+   "./components/SumBox.vue",
+   ""
+  ]
+ ],
+ "tiny-vue/test/calc.test.js": [
+  [
+   "../src/calc.js",
+   ""
+  ],
+  [
+   "vitest",
+   ""
+  ]
+ ],
+ "tiny-zig/build.zig": [
+  [
+   "std",
+   ""
+  ]
+ ],
+ "tiny-zig/src/calc.zig": [
+  [
+   "fmt.zig",
+   ""
+  ],
+  [
+   "std",
+   ""
+  ]
+ ],
+ "tiny-zig/src/fmt.zig": [
+  [
+   "std",
+   ""
+  ]
+ ],
+ "tiny-zig/src/main.zig": [
+  [
+   "std",
+   ""
+  ],
+  [
+   "tiny_calc",
+   ""
+  ]
+ ],
+ "tiny-zig/tests/calc_test.zig": [
+  [
+   "std",
+   ""
+  ],
+  [
+   "tiny_calc",
+   ""
+  ]
+ ]
+}

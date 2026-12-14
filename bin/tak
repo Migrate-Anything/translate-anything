@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Launcher for the tak CLI. Plugin bin/ is on the Bash tool PATH.
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# the kit's own environment when there is one (it holds tree-sitter, tak/core/syntax.py), else python3
+PY="${TAK_PYTHON:-}"
+[[ -z "$PY" && -x "$ROOT/.venv/bin/python" ]] && PY="$ROOT/.venv/bin/python"
+PY="${PY:-python3}"
+# -P: `python -m tak` would put the current folder first on the import path, before $ROOT, so a run started from
+# another kit's checkout ran that checkout's tak (a job re-runs `python -P -m tak` too, with $ROOT put first on
+# PYTHONPATH again: tak/core/proc.py tak_argv, tak_env). A flag, not PYTHONSAFEPATH=1: what tak runs inherits its
+# environment, and a repo's `python -m pytest` then lost its own folder on the import path (a kept suite failed
+# every case with "No module named <its package>")
+PYTHONPATH="$ROOT${PYTHONPATH:+:$PYTHONPATH}" TAK_PLUGIN_ROOT="$ROOT" exec "$PY" -P -m tak "$@"

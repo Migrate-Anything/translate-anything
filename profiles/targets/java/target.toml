@@ -1,0 +1,259 @@
+# Java: target-language facts, the same for every source language. Fields: tak/profiles/pairs.py (Target).
+# What the language is, the same in both roles (lexical, idiom, coverage, error_kind, the [semantics] card, the
+# parser): profiles/langs/java/lang.toml.
+# The JDK alone: javac, jar, java. No Maven or Gradle (a build tool fetches its plugins from the network, and a
+# std_only run allows no library at all); the delivery's build (CMake, Make, a pom) is the deliverer's. One JPMS
+# module: src/main/java/module-info.java and the packages under src/main/java/ (another source root, e.g. a folder of
+# programs, is compiled with it); tests under src/test/java/, JUnit 3 style (classes *Test, methods
+# `public void testX()`), run by the kit's runner (runner/TakTest.java: JDK only, JUnit XML out). The language level
+# is $TAK_JAVA_RELEASE (javac --release), 17 when unset. Commands run from the target root.
+
+[target]
+lang = "java"
+exts = [".java"]
+manifest = "src/main/java/module-info.java"
+manifest_metadata = false        # a module descriptor has no description, licence or links
+module_dir = false
+# every compile error of the program (every .java outside the tests, examples/ and the build folders, as one module),
+# then of the tests against it (the tests may use each other: -sourcepath)
+check = '''mkdir -p .tak-build && find . \( -path ./.git -o -path ./.tak-build -o -path ./.tak-test -o -path ./src/test -o -path ./examples \) -prune -o -name '*.java' -print | sed 's|^\./||' | LC_ALL=C sort > .tak-build/main.txt && rm -rf .tak-build/classes && { [ ! -s .tak-build/main.txt ] || javac --release ${TAK_JAVA_RELEASE:-17} -encoding UTF-8 -Xmaxerrs 100000 -nowarn -d .tak-build/classes @.tak-build/main.txt; } && { [ ! -d src/test/java ] || { find src/test/java -name '*.java' | LC_ALL=C sort > .tak-build/tests.txt; rm -rf .tak-build/test-classes; [ ! -s .tak-build/tests.txt ] || javac --release ${TAK_JAVA_RELEASE:-17} -encoding UTF-8 -Xmaxerrs 100000 -nowarn -cp .tak-build/classes -sourcepath src/test/java -implicit:none -d .tak-build/test-classes @.tak-build/tests.txt; }; }'''
+diagnostics = "regex"
+# `src/main/java/org/x/A.java:12: error: cannot find symbol`; the source line, the caret and `symbol:`/`location:`
+# follow it (the indented ones belong to it). -Xmaxerrs lifts javac's limit of 100 errors.
+diag_regex = '^(?P<file>[^\s:][^:\n]*\.java):(?P<line>\d+): (?P<level>error|warning): (?P<text>.*)$'
+build = '''mkdir -p .tak-build && find . \( -path ./.git -o -path ./.tak-build -o -path ./.tak-test -o -path ./src/test -o -path ./examples \) -prune -o -name '*.java' -print | sed 's|^\./||' | LC_ALL=C sort > .tak-build/main.txt && rm -rf .tak-build/classes && { [ ! -s .tak-build/main.txt ] || javac --release ${TAK_JAVA_RELEASE:-17} -encoding UTF-8 -Xmaxerrs 100000 -nowarn -d .tak-build/classes @.tak-build/main.txt; }'''
+# compile the program (its errors to stderr: the check reports them; no test can run then), then the runner compiles
+# each test file (one that does not compile is reported alone, the others still run) and runs the tests: JUnit XML on
+# stdout, a line per failure on stderr. A test that hangs fails alone after 10 minutes; one that calls System.exit
+# fails (where the JDK still has a security manager: up to JDK 23).
+# The compiled program is kept in .tak-test/main and compiled again only when its files, javac or its flags change
+# (runner/tak_once.py; a test round, TAK_FRESH=1, always compiles it again): each agent that translates a test file
+# lists it, one at a time behind the build lock, and a javac of the whole program per list made each wait for all
+# the others' builds.
+test = '''mkdir -p .tak-test && rm -rf .tak-test/tests && find . \( -path ./.git -o -path ./.tak-build -o -path ./.tak-test -o -path ./src/test -o -path ./examples \) -prune -o -name '*.java' -print | sed 's|^\./||' | LC_ALL=C sort | python3 {target_dir}/runner/tak_once.py --out .tak-test/main --files - --empty-ok --env JAVA_TOOL_OPTIONS --env JDK_JAVAC_OPTIONS --env CLASSPATH -- javac --release ${TAK_JAVA_RELEASE:-17} -encoding UTF-8 -Xmaxerrs 100000 -nowarn -d @out@ @@list@ 1>&2 && java $(java -Djava.security.manager=allow -version >/dev/null 2>&1 && echo -Djava.security.manager=allow) {target_dir}/runner/TakTest.java --classes .tak-test/main --tests src/test/java --out .tak-test/tests {filter}'''
+test_parser = "junit"
+test_path = []                   # the runner reports each test's source file, relative to the target root
+# some tests only: `<file>#<name>` ids
+test_filter = { one = "{path}#{name}", join = ",", arg = "--only {qexpr}" }
+test_env = {}
+stub_markers = ["throw null"]    # the scaffold's stub body: `throw null; // tak: todo` (any method, any return type)
+forbidden = []
+forbidden_raw = []
+red_flags = { suppress = '@SuppressWarnings\b', internal = '\bsun\.misc\.Unsafe\b|\bjdk\.internal\.', reflection = '\.setAccessible[ \t]*\(' }
+loc_exclude = []
+test_globs = ["src/test/java/**/*.java"]
+# the tests the runner sees, without running them: the program compiled as the `test` command does, then the kit's
+# runner in its list mode (the same classes and methods a run takes, none run); {scope} is `--files <the unit's>`.
+# The command names $TAK_SLOT, so tak runs the agents' lists side by side, each with a number of its own
+# (tak/testing/translated/testmap.py): a call writes only in .tak-test/list.<slot>, and with a slot its tak_once.py step builds
+# nothing (exit 75: tak runs the list again alone). The program's file list goes to tak_once.py on stdin, in both
+# commands: no list file in the tree that two calls would write, and one key for the test and the list.
+test_list = { targets = "", cmd = '''mkdir -p .tak-test && rm -rf .tak-test/list.${TAK_SLOT:-0} && find . \( -path ./.git -o -path ./.tak-build -o -path ./.tak-test -o -path ./src/test -o -path ./examples \) -prune -o -name '*.java' -print | sed 's|^\./||' | LC_ALL=C sort | python3 {target_dir}/runner/tak_once.py --out .tak-test/main --files - --empty-ok --env JAVA_TOOL_OPTIONS --env JDK_JAVAC_OPTIONS --env CLASSPATH -- javac --release ${TAK_JAVA_RELEASE:-17} -encoding UTF-8 -Xmaxerrs 100000 -nowarn -d @out@ @@list@ 1>&2 && java {target_dir}/runner/TakTest.java --list {scope} --classes .tak-test/main --tests src/test/java --out .tak-test/list.${TAK_SLOT:-0}''', parser = "junit_list" }
+gitignore = ["/.tak-build", "/.tak-test"]
+binaries = ""
+out_dir = ".tak-build"
+skip_dirs = [".tak-build", ".tak-test"]
+tools = ["java", "javac", "jar"]
+fmt_fix = ""                     # no formatter comes with the JDK (tak/testing/target/fmt.py)
+# acceptance snippets: one .java file each (a class with `main`), run by the JDK's source launcher against the
+# program, compiled into the case's scratch folder. The build runs in the target, in a subshell; the program runs in
+# the case's folder (cwd {tmp}), where the case's files are
+snippet_run = '''( cd {target} && mkdir -p {tmp}/classes && find . \( -path ./.git -o -path ./.tak-build -o -path ./.tak-test -o -path ./src/test -o -path ./examples \) -prune -o -name '*.java' -print | sed 's|^\./||' | LC_ALL=C sort > {tmp}/main.txt && {{ [ ! -s {tmp}/main.txt ] || javac -encoding UTF-8 -nowarn -d {tmp}/classes @{tmp}/main.txt 1>&2; }} ) && java -cp {tmp}/classes {file}'''
+snippet_file = "examples/acc_{id}.java"
+# one program of the target, for the runnable examples of a bridge (tak/phases/analyze/examples.py): the class is `Main`
+example_files = {}
+example_file = "Main.java"
+example_run = "cd {dir} && javac -encoding UTF-8 -nowarn -d out Main.java 1>&2 && java -cp out Main"
+# third-party dependencies (deps phase): a module from outside is a `requires` of a module-info.java that is not the
+# JDK's (java.*, jdk.*), or a jar in the tree. No Maven: no registry, no spike (a run that needs a library from Maven
+# Central cannot get one:  35)
+pkg_word = "Java module"
+# no crate_use_regex: a module's packages are not named after it
+# the items the code defines, as the JDK's own parser reads them (com.sun.source; tak/testing/target/symbols.py; the kit's
+# symbols/TakSymbols.java, run by the source launcher like the test runner): each method, constructor (named after
+# its class), field and enum constant with its class; nested classes with the class around them; tests and examples
+# too; syntax only, no type check, bodies not read
+symbols = { cmd = "java {target_dir}/symbols/TakSymbols.java -skip .tak-build,.tak-test .", parser = "tak_json" }
+gen_out_ext = "java"               # a code generator rewritten in java: `--emit java` writes <out>/<input>.java
+# how a module's build uses it: a build step before the compile, which writes into a folder the build compiles
+generator = { hook = "gets a build step before the compile that runs the generator ({gen_pkg}, a {unit} of this repo) on these inputs and writes each `{out}` into a generated-sources folder the build compiles", hook_file = "" }
+# the parser and lexer generators the build can run (cards: profiles/grammars/<tool>/tool.toml); a grammar file
+# of the source is rewritten for one of the same kind, the first one the default (tak/units/grammar.py)
+grammar_tools = []
+lockfile = ""
+# a run with config std_only (no package from outside the repo)
+std_only_rule = "Only the JDK: every module-info.java requires java.* and jdk.* modules only (java.base needs no line), no jar or jmod file is in the tree, no class comes from a library. What the JDK lacks for tests (assertions, a fixture) is a small class of the tests under src/test/java/, not JUnit."
+
+# the packages the code uses from outside: the kit's reader of jpms's files (packages/jpms.py, beside
+# this profile) prints them in the common form (tak/run/targetpkgs.py common_packages)
+[target.packages]
+reader = "json"
+files = ["module-info.java"]
+cmd = "python3 {target_dir}/packages/jpms.py --skip .tak-build .tak-test"
+
+# `tak verify target java` (tak/cli/targetcheck.py): a small module the kit's readers are tried on. A test's path
+# is its source file, its name the method's (`Class > method` for a nested class).
+# [sample]: a small program of this target. The recipe this profile drafts carries its files, bad file, tests,
+# program and package (tak/run/recipe.py draft_of: the recipe-writer starts from it); `tak verify target`
+# (tak/cli/targetcheck.py) tries the profile on it. Read by that check only: stub, defs, code, build_dirs,
+# example, hang, edit, bad.sibling, bad.message, a test's path, program.writes.
+[sample]
+example = '''public class Main { public static void main(String[] a) { System.out.println("ok"); } }
+'''     # a program that prints ok: example_run builds and runs it (tak verify target)
+code = ["src/main/java/module-info.java", "src/main/java/org/calc/Calc.java", "src/main/java/org/calc/Util.java", "examples/acc_probe_cwd.java"]
+build_dirs = [".tak-build/gen/G.java", ".tak-test/main/T.java"]
+bad = { file = "src/main/java/org/calc/Calc.java", sibling = "src/main/java/org/calc/Util.java", message = "undefinedThing", text = '''package org.calc;
+
+public final class Calc {
+    private Calc() {
+    }
+
+    public static int add(int a, int b) {
+        return a + b + undefinedThing;
+    }
+
+    public static void empty() {
+    }
+
+    public static int sub(int a, int b) {
+        String s = 1;
+        return a - b;
+    }
+}
+''' }
+tests = [
+  { path = "src/test/java/org/calc/CalcTest.java", name = "testAdd", status = "pass" },
+  { path = "src/test/java/org/calc/CalcTest.java", name = "testBad", status = "fail" },
+  { path = "src/test/java/org/calc/CalcTest.java", name = "testOther", status = "pass" },
+]
+stub = { fn_file = "src/main/java/org/calc/Stubs.java", string_file = "src/main/java/org/calc/StubStr.java", fn = '''package org.calc;
+
+final class Stubs {
+    int f() {
+        {marker}; // tak: todo
+    }
+}
+''', string = '''package org.calc;
+
+// {marker}
+final class StubStr {
+    String s = "{marker}";
+    String t = """
+        {marker};
+        """;
+}
+''' }
+package = { file = "src/main/java/module-info.java", name = "com.google.gson", text = '''module org.calc {
+    requires com.google.gson;
+    exports org.calc;
+}
+''' }
+# the sample program, run as an acceptance snippet in its case's folder: it reads the case's `in.txt`
+# and prints `prints`; (kit) it writes `writes` there, and leaves the target repo as it was
+program = { file = "examples/acc_probe_cwd.java", prints = "ok", files = { "in.txt" = "ok\n" }, writes = ["out.txt"] }
+defs = { "src/main/java/org/calc/Calc.java" = ["Calc", "add", "empty", "total"] }
+
+# a test that never ends fails alone (the runner's per-test limit, 600 s, is cut to 3 s for the probe)
+[sample.hang]
+files = { "src/test/java/org/calc/ZHangTest.java" = '''package org.calc;
+
+public class ZHangTest {
+    public void testHang() throws Exception {
+        Thread.sleep(Long.MAX_VALUE);
+    }
+}
+''' }
+test = { path = "src/test/java/org/calc/ZHangTest.java", name = "testHang" }
+timeout = { from = "--classes .tak-test/main", to = "--timeout 3 --classes .tak-test/main" }
+
+# a change to the program that the test command must see (it keeps the compiled program between two calls):
+# `from` becomes `to` in `file`, and the passing test `test` fails (tak verify target, check_cache)
+[sample.edit]
+file = "src/main/java/org/calc/Calc.java"
+from = "return a + b;"
+to = "return a - b;"
+test = "testAdd"
+
+[sample.files]
+"src/main/java/module-info.java" = '''module org.calc {
+    exports org.calc;
+}
+'''
+"src/main/java/org/calc/Calc.java" = '''package org.calc;
+
+public final class Calc {
+    private int n;
+
+    public static int add(int a, int b) {
+        return a + b;
+    }
+
+    public int total() {
+        return n;
+    }
+
+    public static void empty() {
+    }
+}
+'''
+"src/main/java/org/calc/Util.java" = '''package org.calc;
+
+final class Util {
+    private Util() {
+    }
+
+    static int one() {
+        return 1;
+    }
+}
+'''
+"src/test/java/org/calc/Check.java" = '''package org.calc;
+
+final class Check {
+    private Check() {
+    }
+
+    static void eq(int want, int got, String what) {
+        if (want != got) {
+            throw new AssertionError(what + ": want " + want + ", got " + got);
+        }
+    }
+}
+'''
+"src/test/java/org/calc/CalcTest.java" = '''package org.calc;
+
+public class CalcTest {
+    public void testAdd() {
+        Check.eq(3, Calc.add(1, 2), "1+2");
+    }
+
+    public void testBad() {
+        Check.eq(3, Calc.add(1, 1), "want 3");
+    }
+
+    public void testOther() {
+    }
+}
+'''
+"examples/acc_probe_cwd.java" = '''import java.nio.file.Files;
+import java.nio.file.Path;
+
+public class acc_probe_cwd {
+    public static void main(String[] a) throws Exception {
+        Files.writeString(Path.of("out.txt"), Files.readString(Path.of("in.txt")));
+        System.out.println("ok");
+    }
+}
+'''
+
+
+# Out faces: how code of another language calls code of this target. Keys: FACE_KEYS in
+# tak/profiles/profilecheck.py. A face whose `way` names a card (profiles/boundaries/<way>) is that card's target half; the
+# boundary-designer reads them as hints and writes its own build words in its answer. A source language's in faces
+# (lang.toml [[source.in_faces]]) with the same `way` match one of these.
+
+# jvm: callers that run on the JVM (Java, Kotlin, Scala) load the classes
+[[target.out_faces]]
+way = "jvm"
+summary = "the compiled classes on the callers' classpath (the build's `.tak-build/classes`, or a jar of them), with the old public packages, class names and method signatures"
+artifact = "classes"                         # relative to the build dir (.tak-build)

@@ -1,0 +1,11 @@
+How to review:
+- Show the user the lines above as given (the full page is the file named on the first line), then ask the user
+  plainly: "Say yes to approve, or tell me what to change." End your turn and wait for the reply.
+- The user asks for a change → edit only the files named in `decisions` as asked (the one place you may edit the
+  workspace; keep their schema), run `verify` (for deps: with the package you changed), then run
+  `tak review --text --ws {ws}` and show the new summary. Ask again. If `verify` fails, say why and fix it with the
+  user.
+- The user says yes → run `approve`. If it prints `"ok": false`, show the errors and go back to talking. If it lists
+  `blockers`, show them: the run will stop on them unless the user changes the decisions. Otherwise go on with the
+  run.
+- Never approve without the user's yes; never change a decision the user did not ask for.

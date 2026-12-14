@@ -1,0 +1,2 @@
+- Single test: `cargo test -p <crate> <test_name> -- --exact --nocapture` (ok to run directly).
+- No `unsafe` (outside the paths your brief allows), no stubs, no new crates beyond `.tak/deps/DEPS.md` and ROOT `extra_packages`.

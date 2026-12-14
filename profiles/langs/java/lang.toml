@@ -1,0 +1,171 @@
+# Java: source-language facts, no target in mind. Every field is documented in tak/profiles/pairs.py (Side).
+# Kotlin files are profiles/langs/kotlin's: a repo of both (one build, one package tree) is a repo of two languages.
+
+[source]
+lang = "java"
+exts = [".java"]
+# reserved words: never the name of a free function or a type of the code (a parse slip that reads `else if (` as a
+# function), so never a name the tests call; a member may take one (JS `map.delete()`) and is not filtered
+keywords = ["abstract", "assert", "boolean", "break", "byte", "case", "catch", "char", "class", "const", "continue",
+    "default", "do", "double", "else", "enum", "extends", "final", "finally", "float", "for", "goto", "if",
+    "implements", "import", "instanceof", "int", "interface", "long", "native", "new", "package", "private",
+    "protected", "public", "return", "short", "static", "strictfp", "super", "switch", "synchronized", "this",
+    "throw", "throws", "transient", "try", "void", "volatile", "while", "true", "false", "null"]
+# Java text blocks ("""..."""); Java does not nest /* */
+lexical = { line_comments = ["//"], block_comments = [["/*", "*/"]], strings = [{ open = '"""', close = '"""', multiline = true }, { open = '"', close = '"' }], chars = true }
+# Best-effort build of the source for differential testing; the harness-builder agent picks the repo's own way
+# (a Maven or Gradle wrapper, other tasks, profiles, an Ant or Bazel build).
+build = "if [ -f pom.xml ]; then if [ -x mvnw ]; then ./mvnw -q -B -DskipTests package; else mvn -q -B -DskipTests package; fi; elif [ -x gradlew ]; then ./gradlew -q assemble; else gradle -q assemble; fi"
+# Maven/Gradle test source sets (src/test, src/androidTest, src/commonTest, src/integrationTest, ...), older
+# src/ + test/ layouts, and test classes by Surefire/Failsafe's names
+tests = ["**/src/test/**/*", "**/src/*Test/**/*", "**/src/testFixtures/**/*", "test/**/*", "tests/**/*",
+         "**/*Test.java", "**/*Tests.java", "**/*TestCase.java", "**/*IT.java"]
+loc_exclude = ["**/vendor/**", "**/third_party/**", "**/generated/**", "**/generated-sources/**", "**/build/**",
+               "**/target/**"]
+# JUnit 4/5 @Test/@ParameterizedTest/@TestFactory, TestNG @Test
+# third-party dependencies
+import_scanner = "syntax"
+# build and project files of this language's code (the analysis lists them; make, cmake, meson, autotools: their
+# cards' in_repo)
+build_files = ["pom.xml", "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts"]
+# a call that writes a file (the analysis lists the code files a program of the repo writes)
+write_call = '\b(?:FileWriter|FileOutputStream)\b'
+# the repo's own packages: every `package x.y` of its Java and Kotlin files (an import of one is local: Java code
+# imports the Kotlin packages of the same repo too)
+local_names_from = []           # a file's `package`: the parser's @package (syntax.scm), in Kotlin files too
+# the JDK's packages and the Kotlin standard library. Not the JDK: javax.inject/servlet/persistence/annotation
+# (javax.annotation.processing is), javax.xml.bind/ws/soap (removed in Java 11), kotlinx.* and kotlin.test
+# (libraries). android.*/dalvik.* are the platform SDK (androidx.* are libraries).
+stdlib_regex = '''^(?:java|jdk|sun|kotlin(?!\.test\b)|android|dalvik|org\.(?:w3c\.dom|xml\.sax|ietf\.jgss)|com\.sun\.(?:net\.httpserver|management|source|tools\.javac|jdi|nio\.sctp|security\.auth|crypto\.provider|jndi)|javax\.(?:accessibility|annotation\.processing|crypto|imageio|lang\.model|management|naming|net|print|rmi|script|security(?!\.auth\.message)|smartcardio|sound|sql|swing|tools|transaction\.xa|xml(?!\.bind|\.ws|\.soap)))(?:\.|$)'''
+# A library's name, from its package: two parts under javax/jakarta/androidx/kotlinx (javax.inject, androidx.core,
+# kotlinx.coroutines) and kotlin.test, three parts of another reverse-domain name (com.google.gson,
+# org.junit.jupiter, org.apache.commons), else the first part (okhttp3, lombok). It joins the manifest entry when
+# the Maven group is that name (org.junit.jupiter, org.apache.commons, org.slf4j, androidx.core); others (gson's
+# group com.google.code.gson, guava's com.google.guava) stay two entries for the deps agent to join.
+package_regex = '^((?:javax|jakarta|androidx|kotlinx)\.[\w$]+|kotlin\.test|(?:com|org|net|io|dev|edu|gov|me|co|app|ai|info|biz|[a-z]{2})\.[\w$]+(?:\.[\w$]+)?|[\w$]+)'
+# package metadata (the materials step reads these root files)
+manifests = ["pom.xml", "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts", "gradle.properties"]
+# dependency scan: folders it does not read (installed packages, build output; dot folders are never read)
+skip_dirs = ["build", "target", "out"]
+# Declared libraries by Maven group: pom.xml <dependency> blocks (test scope = dev; ${...} groups are the repo's own
+# modules: skipped), Gradle dependency lines with a "group:artifact:version" string (test configurations = dev),
+# and version catalogs (gradle/libs.versions.toml: which ones are test-only is not written there).
+manifest_deps = [
+  { glob = "**/pom.xml", regex = '(?s)<dependency>(?!(?:(?!</dependency>).)*<scope>\s*test\s*</scope>)(?:(?!</dependency>).)*?<groupId>\s*([\w.-]+)\s*</groupId>', dev = false },
+  { glob = "**/pom.xml", regex = '(?s)<dependency>(?=(?:(?!</dependency>).)*<scope>\s*test\s*</scope>)(?:(?!</dependency>).)*?<groupId>\s*([\w.-]+)\s*</groupId>', dev = true },
+  { glob = "**/build.gradle*", regex = '''(?m)^\s*(?:implementation|api|compile|compileOnly|runtimeOnly|runtime|annotationProcessor|kapt|ksp|compileOnlyApi)\s*\(?\s*(?:platform\s*\(\s*)?["']([\w.-]+):[\w.-]+''', dev = false },
+  { glob = "**/build.gradle*", regex = '''(?m)^\s*(?:test\w*|androidTest\w*|\w+TestImplementation)\s*\(?\s*(?:platform\s*\(\s*)?["']([\w.-]+):[\w.-]+''', dev = true },
+  { glob = "**/libs.versions.toml", regex = '''(?m)^\s*[\w.-]+\s*=\s*["']([\w.-]+):[\w.-]+:''', dev = false },
+  { glob = "**/libs.versions.toml", regex = '''\bmodule\s*=\s*["']([\w.-]+):''', dev = false },
+  { glob = "**/libs.versions.toml", regex = '''\bgroup\s*=\s*["']([\w.-]+)["']''', dev = false },
+]
+# Build the copy and put its jars and its libraries' jars in {env}/lib, so a probe (one Java source file, run by
+# the JDK's source launcher) imports both. Maven copies the runtime libraries; a Gradle build has no standard task
+# for that, so its probes see the repo's own classes only (the deps agent adds a library jar by hand to {env}/lib).
+# (tak fills {env} {src} with str.format: no other braces here)
+env_setup = """mkdir -p {env}/lib && cd {src} \
+  && if [ -f pom.xml ]; then M=mvn; [ -x mvnw ] && M=./mvnw; \
+       $M -q -B -DskipTests package dependency:copy-dependencies -DincludeScope=runtime -DoutputDirectory={env}/lib; \
+     else G=gradle; [ -x gradlew ] && G=./gradlew; $G -q assemble; fi \
+  && find . \\( -path '*/target/*.jar' -o -path '*/build/libs/*.jar' \\) ! -name '*-sources.jar' ! -name '*-javadoc.jar' -print0 \
+     | xargs -0 -r cp -t {env}/lib"""
+probe_run = "java -cp '{env}/lib/*' {flags} {file}"
+# a failed source run whose output matches: it never reached its own code (a module or package not found or
+# not loaded, a snippet that did not compile): a broken setup, never an acceptance case's expected output
+setup_error = '\b(?:NoClassDefFoundError|ClassNotFoundException)\b|error: package [\w.]+ does not exist'
+# the source launcher compiles the probe in memory: it needs a JDK (javac), not only a JRE
+tools = ["java", "javac"]
+# acceptance of a library: repos that import its package. Code names a class by package + class name, which is its
+# path under the source root with dots (com/example/Calc.java -> com.example.Calc): dotted.
+dependents = "python3 {kit}/scripts/dependents_github.py {pkg} --gh-lang Java --query 'import {{pkg}}'"
+import_form = "dotted"
+# where the path of such a name starts: Maven's and Gradle's source root, a plain src/, or the repo root
+import_roots = ["src/main/java/", "src/"]
+import_exts = [".java"]
+entry_hints = [
+  { glob = "**/*.java", regex = 'public\s+static\s+void\s+main\s*\(', label = "main" },
+  { glob = "**/pom.xml", regex = '<mainClass>', label = "mainClass" },
+  { glob = "**/build.gradle*", regex = '\bapplication\b|mainClass', label = "application" },
+]
+# what the differential test reaches (tak/testing/diff/reach.py): hints for the harness-builder
+coverage = '''JaCoCo: start the JVM with `-javaagent:<jacocoagent.jar>=destfile={reach_dir}/jacoco.exec,append=true` (`JAVA_TOOL_OPTIONS` reaches every JVM a wrapper starts), then `java -jar <jacococli.jar> report {reach_dir}/jacoco.exec --classfiles <classes> --sourcefiles <src> --xml /dev/stdout`: per source file `<line nr= ci=>` (ci > 0: it ran) and per method `<method name= line=>` with its METHOD counter (a small reader script).'''
+error_kind = '''`e.getClass().getName()` (or getSimpleName()); a `catch` also catches subclasses: print the class the API documents (walk getSuperclass() to it); `getMessage()` is the message, and a wrapper's `getCause()` may be the kind a caller checks.'''
+idiom = '''Classes and records for data, an interface where callers need to swap an implementation, an `enum` for a fixed set of kinds, sealed types for a kind that carries data. Errors are exceptions (one class per kind a caller catches), not return codes. Collections of java.util (List, Map, ArrayDeque), `Optional` for an absent result, for-each loops or streams over index juggling. Private fields behind methods, packages split by role.'''
+
+# Program-wide decisions: questions the ROOT planner answers once for the whole program, with the
+# source and the spec as evidence (tak/units/decisions.py). `fact`: what this language itself says; `look`: what to
+# search for in the code. Every profile has the common ids (tak.units.decisions.COMMON); more may be added.
+
+[[decisions]]
+id = "text"
+ask = "Is the text this program reads, keeps and prints bytes or checked text, and what does it do with input that is not valid in the encoding (keep the bytes, replace them, reject, only when an option asks)?"
+fact = "A `String` is UTF-16 and may hold lone surrogates; bytes become text only through a Charset, whose decoder replaces bad input by default."
+look = "how input is read and decoded (open modes, decoders, encodings), what happens to invalid input, where output is written"
+
+[[decisions]]
+id = "alloc"
+ask = "Can a caller give the program its own allocator or memory hooks, and which allocations go through them (all, the big blocks, the returned buffers only, none)?"
+fact = "Memory is the JVM's (garbage collected); there is no allocator to give."
+look = "any API that takes an allocator, a pool or a buffer from the caller"
+
+[[decisions]]
+id = "ownership"
+ask = "Who owns each piece of memory or data that crosses the public interface (the caller, the callee, a parent object), and when is it freed?"
+fact = "The garbage collector frees; references alias objects; Closeable resources are closed by their owner (try-with-resources)."
+look = "what the public interface returns and keeps, close/dispose/free calls"
+
+[[decisions]]
+id = "errors"
+ask = "How are errors reported (return codes, a status the caller reads, exceptions, a message printed and an exit code), and which of them can the caller or the user see?"
+fact = "Exceptions (checked and unchecked); some APIs return null or Optional."
+look = "how errors reach the caller and the user (types raised or returned, messages, exit codes)"
+
+[[decisions]]
+id = "globals"
+ask = "What state is global or static (caches, settings, tables filled at start), who changes it, and when?"
+fact = "static fields and static initializer blocks, singletons."
+look = "module- or class-level state and when it is set"
+
+[[decisions]]
+id = "threads"
+ask = "Can the public interface be used from several threads, and which objects may move between threads or be used by two at once?"
+fact = "Threads run in parallel; synchronized, volatile and java.util.concurrent guard shared state."
+look = "threads, tasks, locks and the docs on thread safety"
+
+[[decisions]]
+id = "absent"
+ask = "Where a function of the program returns or keeps 'no value' (a None, null or NULL, a missing key, an unset field), what does the new code return there, and can a caller tell it from every real value (a zero value, an empty text, a root or default value)?"
+fact = "A reference may be null and Optional holds 'no value'; a primitive (int, boolean, char) has none, so a missing value is a boxed type, an Optional or a sentinel."
+look = "returns of None/null/NULL, get-style lookups and missing keys, optional fields, readers that answer only for some kinds of object"
+
+# What this language does, one text per heading of profiles/bridges/_template/RULES.md (facts, not rules:
+# the run composes a bridge from two cards when the kit has no hand-written one; tak/profiles/pairs.py)
+[semantics]
+memory = "Garbage collected; objects live on the heap and are reached through references that may be null. No pointers, no pointer arithmetic, no manual free; a reference to an array or object shares it. Primitives (int, long, byte...) are values; boxed types are objects. Arrays know their length and are bounds-checked."
+errors = "Exceptions: checked (declared in the method signature, the compiler forces handling) and unchecked (RuntimeException, Error). try/catch/finally and try-with-resources. Null dereference throws NullPointerException; array index out of range throws; integer divide by zero throws."
+numbers = "int is 32-bit, long 64-bit, short 16-bit, byte 8-bit, all signed (char is an unsigned 16-bit); overflow wraps silently. Math.*Exact methods throw on overflow. >> copies the sign bit, >>> shifts in zeros; shift counts are masked to the width. Integer division truncates toward zero. float and double follow IEEE 754; strictfp is the default since 17."
+strings = "String is an immutable sequence of UTF-16 code units; length counts units, not characters, so characters outside the basic plane take two. Bytes are byte[] (signed). Conversions between the two name a charset (StandardCharsets); the platform default differs between machines (UTF-8 default since 18)."
+collections = "java.util: ArrayList, LinkedList, HashMap (no set iteration order), LinkedHashMap (insertion order), TreeMap (sorted), HashSet, ArrayDeque, PriorityQueue. Generic collections hold objects only (boxed primitives). Sorting objects is stable; sorting primitive arrays is not specified as stable."
+generics = "Generics are erased at run time: List<String> and List<Integer> are the same class, no generic arrays, no primitives as type arguments. Interfaces, abstract classes, annotations, enums, records and sealed types. No macros and no preprocessor."
+concurrency = "Threads, synchronized, java.util.concurrent (executors, locks, atomics, concurrent collections), volatile with a defined memory model; virtual threads from 21. Shared mutable state needs explicit synchronisation."
+io = "java.io and java.nio: InputStream/OutputStream for bytes, Reader/Writer for text with a charset, Files and Path. System.out is a PrintStream and does not flush on exit by itself unless autoflush is on. String.format uses the default locale unless one is given. Exit status is System.exit (no finally blocks run) or 0 at the end of main."
+globals = "static fields belong to the class and are initialised once, when the class is first used, by static initialisers in text order; classes are loaded on demand, so the order between classes follows first use."
+structure = "Every public class lives in a file of its own name; packages mirror folders; imports name classes. Modules (module-info.java) group packages. Visibility is public, protected, package-private, private. main is public static void main(String[])."
+tests = "JUnit (4 or 5) with @Test methods; assertions from the framework; run by Maven or Gradle (surefire reports in XML); a test fails by throwing AssertionError or any exception."
+
+# In faces: how code of this language (a kept test suite, a module still in it) calls code of another language
+# A target's out face (target.toml [[target.out_faces]]) with the same `way` is a layer the
+# pair can use; the boundary-designer reads both as hints. Keys: way, summary.
+
+[[source.in_faces]]
+way = "jvm"
+summary = "imports classes of the old packages from the classpath"
+
+[[source.in_faces]]
+way = "c-abi"
+summary = "calls C symbols of a shared library through JNI `native` methods or the FFM API (java.lang.foreign)"
+
+# how the parser reads the code (tak/core/syntax.py): the grammar of tree-sitter-language-pack; the queries are
+# in syntax.scm next to this file
+[syntax]
+grammar = "java"

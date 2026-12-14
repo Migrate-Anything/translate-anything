@@ -1,0 +1,130 @@
+{
+ "rust-suites": {
+  "nx-probe": {
+   "binary-id": "nx-probe",
+   "binary-name": "nx_probe",
+   "kind": "lib",
+   "package-name": "nx-probe",
+   "testcases": {
+    "a::tests::fails": {
+     "filter-match": {
+      "status": "matches"
+     },
+     "ignored": false,
+     "kind": "test"
+    },
+    "a::tests::in_a": {
+     "filter-match": {
+      "status": "matches"
+     },
+     "ignored": false,
+     "kind": "test"
+    },
+    "a::tests::skipped": {
+     "filter-match": {
+      "reason": "ignored",
+      "status": "mismatch"
+     },
+     "ignored": true,
+     "kind": "test"
+    },
+    "top": {
+     "filter-match": {
+      "status": "matches"
+     },
+     "ignored": false,
+     "kind": "test"
+    }
+   }
+  },
+  "nx-probe::bin/tool": {
+   "binary-id": "nx-probe::bin/tool",
+   "binary-name": "tool",
+   "kind": "bin",
+   "package-name": "nx-probe",
+   "testcases": {
+    "in_tool": {
+     "filter-match": {
+      "status": "matches"
+     },
+     "ignored": false,
+     "kind": "test"
+    }
+   }
+  },
+  "nx-probe::example/ex": {
+   "binary-id": "nx-probe::example/ex",
+   "binary-name": "ex",
+   "kind": "example",
+   "package-name": "nx-probe",
+   "testcases": {
+    "in_ex": {
+     "filter-match": {
+      "status": "matches"
+     },
+     "ignored": false,
+     "kind": "test"
+    }
+   }
+  },
+  "nx-probe::it": {
+   "binary-id": "nx-probe::it",
+   "binary-name": "it",
+   "kind": "test",
+   "package-name": "nx-probe",
+   "testcases": {
+    "in_it": {
+     "filter-match": {
+      "status": "matches"
+     },
+     "ignored": false,
+     "kind": "test"
+    }
+   }
+  },
+  "same": {
+   "binary-id": "same",
+   "binary-name": "same",
+   "kind": "lib",
+   "package-name": "same",
+   "testcases": {
+    "tests::lib_own": {
+     "filter-match": {
+      "status": "matches"
+     },
+     "ignored": false,
+     "kind": "test"
+    },
+    "tests::shared": {
+     "filter-match": {
+      "status": "matches"
+     },
+     "ignored": false,
+     "kind": "test"
+    }
+   }
+  },
+  "same::bin/same": {
+   "binary-id": "same::bin/same",
+   "binary-name": "same",
+   "kind": "bin",
+   "package-name": "same",
+   "testcases": {
+    "tests::bin_own": {
+     "filter-match": {
+      "status": "matches"
+     },
+     "ignored": false,
+     "kind": "test"
+    },
+    "tests::shared": {
+     "filter-match": {
+      "status": "matches"
+     },
+     "ignored": false,
+     "kind": "test"
+    }
+   }
+  }
+ }
+}

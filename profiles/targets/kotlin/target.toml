@@ -1,0 +1,223 @@
+# Kotlin (JVM): target-language facts, the same for every source language. Fields: tak/profiles/pairs.py (Target).
+# What the language is, the same in both roles (lexical, idiom, coverage, error_kind, the [semantics] card, the
+# parser): profiles/langs/kotlin/lang.toml.
+# The compiler alone (kotlinc, with the JDK): no Gradle (it fetches its plugins from the network, and a std_only run
+# allows no library); the delivery's build (a build.gradle.kts) is the deliverer's. Sources under src/main/kotlin/
+# (another source root is compiled with them), tests under src/test/kotlin/, JUnit 3 style (classes *Test, methods
+# `fun testX()`), asserted with kotlin.test (kotlin-test.jar comes with the compiler), run by the kit's JVM runner
+# (profiles/targets/java/runner/TakTest.java: JDK only, JUnit XML out). Commands run from the target root.
+
+[target]
+lang = "kotlin"
+exts = [".kt"]
+manifest = "build.gradle.kts"
+manifest_metadata = false        # the kit's build does not read it; the deliverer's Gradle build does
+module_dir = false
+# every compile error of the program (every .kt outside the tests, examples/ and the build folders, in one kotlinc
+# run), then of the tests against it with kotlin-test.jar ($K: the lib/ folder of the kotlinc on PATH)
+check = '''K=$(dirname "$(readlink -f "$(command -v kotlinc)")")/../lib && mkdir -p .tak-build && find . \( -path ./.git -o -path ./.tak-build -o -path ./.tak-test -o -path ./src/test -o -path ./examples -o -path ./build \) -prune -o -name '*.kt' -print | sed 's|^\./||' | LC_ALL=C sort > .tak-build/main.txt && rm -rf .tak-build/classes .tak-build/test-classes && mkdir -p .tak-build/classes && { [ ! -s .tak-build/main.txt ] || kotlinc -nowarn -d .tak-build/classes @.tak-build/main.txt; } && { [ ! -d src/test/kotlin ] || { find src/test/kotlin -name '*.kt' | LC_ALL=C sort > .tak-build/tests.txt; [ ! -s .tak-build/tests.txt ] || kotlinc -nowarn -cp ".tak-build/classes:$K/kotlin-test.jar" -d .tak-build/test-classes @.tak-build/tests.txt; }; }'''
+diagnostics = "regex"
+# `src/main/kotlin/org/x/A.kt:12:5: error: unresolved reference 'foo'.`
+diag_regex = '^(?P<file>[^\s:][^:\n]*\.kts?):(?P<line>\d+):\d+: (?P<level>error|warning): (?P<text>.*)$'
+build = '''mkdir -p .tak-build && find . \( -path ./.git -o -path ./.tak-build -o -path ./.tak-test -o -path ./src/test -o -path ./examples -o -path ./build \) -prune -o -name '*.kt' -print | sed 's|^\./||' | LC_ALL=C sort > .tak-build/main.txt && rm -rf .tak-build/classes && mkdir -p .tak-build/classes && { [ ! -s .tak-build/main.txt ] || kotlinc -nowarn -d .tak-build/classes @.tak-build/main.txt; }'''
+# compile the program (its errors to stderr: the check reports them), then the JVM runner compiles each test file
+# with kotlinc (one that does not compile is reported alone, the others still run) and runs the tests: JUnit XML on
+# stdout. A test that hangs fails alone after 10 minutes.
+# The compiled program is kept in .tak-test/main and compiled again only when its files, the compiler or its flags
+# change (runner/tak_once.py; a test round, TAK_FRESH=1, always compiles it again): each agent that translates a test
+# file lists it, one at a time behind the build lock, and a kotlinc of the whole program per list made each wait for
+# all the others' builds.
+test = '''K=$(dirname "$(readlink -f "$(command -v kotlinc)")")/../lib && mkdir -p .tak-test && rm -rf .tak-test/tests && find . \( -path ./.git -o -path ./.tak-build -o -path ./.tak-test -o -path ./src/test -o -path ./examples -o -path ./build \) -prune -o -name '*.kt' -print | sed 's|^\./||' | LC_ALL=C sort | python3 {target_dir}/runner/tak_once.py --out .tak-test/main --files - --empty-ok --tool java --env JAVA_HOME --env JAVA_OPTS -- kotlinc -nowarn -d @out@ @@list@ 1>&2 && java {target_dir}/runner/TakTest.java --ext .kt --compile 'kotlinc -nowarn -cp @cp@ -d @out@ @files@' --cp "$K/kotlin-stdlib.jar:$K/kotlin-test.jar" --classes .tak-test/main --tests src/test/kotlin --out .tak-test/tests {filter}'''
+test_parser = "junit"
+test_path = []                   # the runner reports each test's source file, relative to the target root
+test_filter = { one = "{path}#{name}", join = ",", arg = "--only {qexpr}" }
+test_env = {}
+stub_markers = ["TODO()"]        # the scaffold's stub body: `TODO() // tak: todo` (it returns Nothing: any return type)
+forbidden = []
+forbidden_raw = []
+red_flags = { suppress = '@Suppress\b', unsafe = '\bsun\.misc\.Unsafe\b', reflection = '\.isAccessible[ \t]*=[ \t]*true|\.setAccessible[ \t]*\(', nonnull = '!!' }
+loc_exclude = []
+test_globs = ["src/test/kotlin/**/*.kt"]
+# the tests the runner sees, without running them: the program compiled as the `test` command does, then the
+# runner in its list mode.
+# The command names $TAK_SLOT, so tak runs the agents' lists side by side, each with a number of its own
+# (tak/testing/translated/testmap.py): a call writes only in .tak-test/list.<slot>, and with a slot its tak_once.py step builds
+# nothing (exit 75: tak runs the list again alone). The program's file list goes to tak_once.py on stdin, in both
+# commands: no list file in the tree that two calls would write, and one key for the test and the list.
+test_list = { targets = "", cmd = '''K=$(dirname "$(readlink -f "$(command -v kotlinc)")")/../lib && mkdir -p .tak-test && rm -rf .tak-test/list.${TAK_SLOT:-0} && find . \( -path ./.git -o -path ./.tak-build -o -path ./.tak-test -o -path ./src/test -o -path ./examples -o -path ./build \) -prune -o -name '*.kt' -print | sed 's|^\./||' | LC_ALL=C sort | python3 {target_dir}/runner/tak_once.py --out .tak-test/main --files - --empty-ok --tool java --env JAVA_HOME --env JAVA_OPTS -- kotlinc -nowarn -d @out@ @@list@ 1>&2 && java {target_dir}/runner/TakTest.java --list {scope} --ext .kt --compile 'kotlinc -nowarn -cp @cp@ -d @out@ @files@' --cp "$K/kotlin-stdlib.jar:$K/kotlin-test.jar" --classes .tak-test/main --tests src/test/kotlin --out .tak-test/list.${TAK_SLOT:-0}''', parser = "junit_list" }
+gitignore = ["/.tak-build", "/.tak-test", "/build", "/.gradle"]
+binaries = ""
+out_dir = ".tak-build"
+skip_dirs = [".tak-build", ".tak-test", "build"]
+tools = ["kotlinc", "java"]
+fmt_fix = ""                     # no formatter comes with the compiler (ktlint, ktfmt are separate)
+# acceptance snippets: one .kt file each (a top-level `fun main()`), compiled with the program into the case's
+# scratch folder (the build in a subshell, in the target) and run with `kotlin` in the case's folder (cwd {tmp})
+snippet_run = '''( cd {target} && mkdir -p {tmp}/classes && find . \( -path ./.git -o -path ./.tak-build -o -path ./.tak-test -o -path ./src/test -o -path ./examples -o -path ./build \) -prune -o -name '*.kt' -print | sed 's|^\./||' | LC_ALL=C sort > {tmp}/main.txt && kotlinc -nowarn -d {tmp}/classes @{tmp}/main.txt {file} 1>&2 ) && kotlin -cp {tmp}/classes "$(basename {file} .kt | sed -E 's/^(.)/\U\1/')Kt"'''
+snippet_file = "examples/acc_{id}.kt"
+# one program of the target, for the runnable examples of a bridge (tak/phases/analyze/examples.py)
+example_files = {}
+example_file = "Main.kt"
+example_run = "cd {dir} && kotlinc -nowarn Main.kt -include-runtime -d main.jar 1>&2 && java -jar main.jar"
+# third-party dependencies: Maven coordinates in build.gradle(.kts) dependency lines and jars in the tree (the kit
+# reads no Gradle model: no network); printed in the recipe's common form
+pkg_word = "Maven library"
+symbols = {}
+gen_out_ext = "kt"
+generator = { hook = "gets a build step before the compile that runs the generator ({gen_pkg}, a {unit} of this repo) on these inputs and writes each `{out}` into a generated-sources folder the build compiles", hook_file = "" }
+grammar_tools = []
+lockfile = ""
+std_only_rule = "Only the Kotlin standard library and the JDK: build.gradle.kts declares no dependency besides kotlin(\"stdlib\") and kotlin(\"test\") (for tests), no jar is in the tree, no class comes from a library (kotlinx.* are libraries). The tests assert with kotlin.test (kotlin-test.jar comes with the compiler) and run with the kit's runner, not JUnit."
+
+# the packages the code uses ('s recipe command): Maven coordinates of build.gradle(.kts) dependency lines and
+# the jars in the tree, in the common form
+[target.packages]
+reader = "json"
+files = ["build.gradle.kts", "build.gradle"]
+cmd = '''python3 -c 'import json, pathlib, re
+out = []
+skip = {"build", ".tak-build", ".tak-test", ".gradle", ".git"}
+for f in sorted(pathlib.Path(".").rglob("build.gradle*")):
+    if skip & set(f.parts[:-1]):
+        continue
+    for m in re.finditer(r"(?m)^\s*\w+\s*\(\s*[\x22\x27]([\w.-]+):([\w.-]+)(?::([\w.+-]+))?[\x22\x27]", f.read_text()):
+        out.append({"name": m.group(1) + ":" + m.group(2), "version": m.group(3) or "", "file": str(f)})
+for f in sorted(pathlib.Path(".").rglob("*.jar")):
+    if not skip & set(f.parts[:-1]):
+        out.append({"name": f.stem, "file": str(f)})
+print(json.dumps({"packages": out}))' '''
+
+# `tak verify target kotlin` (tak/cli/targetcheck.py): a small program the kit's readers are tried on. A test's
+# path is its source file, its name the method's.
+# [sample]: a small program of this target. The recipe this profile drafts carries its files, bad file, tests,
+# program and package (tak/run/recipe.py draft_of: the recipe-writer starts from it); `tak verify target`
+# (tak/cli/targetcheck.py) tries the profile on it. Read by that check only: stub, defs, code, build_dirs,
+# example, hang, edit, bad.sibling, bad.message, a test's path, program.writes.
+[sample]
+example = '''fun main() {
+    println("ok")
+}
+'''
+code = ["src/main/kotlin/org/calc/Calc.kt", "src/main/kotlin/org/calc/Util.kt", "examples/acc_probe_cwd.kt"]
+build_dirs = [".tak-build/gen/G.kt", ".tak-test/main/T.kt", "build/gen/B.kt"]
+bad = { file = "src/main/kotlin/org/calc/Calc.kt", sibling = "src/main/kotlin/org/calc/Util.kt", message = "undefinedThing", text = '''package org.calc
+
+object Calc {
+    fun add(a: Int, b: Int): Int = a + b + undefinedThing
+
+    fun empty() {}
+
+    fun sub(a: Int, b: Int): Int {
+        val s: String = 1
+        return a - b
+    }
+}
+''' }
+tests = [
+  { path = "src/test/kotlin/org/calc/CalcTest.kt", name = "testAdd", status = "pass" },
+  { path = "src/test/kotlin/org/calc/CalcTest.kt", name = "testBad", status = "fail" },
+  { path = "src/test/kotlin/org/calc/CalcTest.kt", name = "testOther", status = "pass" },
+]
+stub = { fn_file = "src/main/kotlin/org/calc/Stubs.kt", string_file = "src/main/kotlin/org/calc/StubStr.kt", fn = '''package org.calc
+
+internal fun stubbed(): Int {
+    {marker} // tak: todo
+}
+''', string = '''package org.calc
+
+// {marker}
+internal val stubText = "{marker}" + """
+    {marker}
+"""
+''' }
+package = { file = "build.gradle.kts", name = "com.google.code.gson:gson", text = '''plugins {
+    kotlin("jvm") version "2.4.21"
+}
+
+dependencies {
+    implementation("com.google.code.gson:gson:2.11.0")
+}
+''' }
+# the sample program, run as an acceptance snippet in its case's folder: it reads the case's `in.txt`
+# and prints `prints`; (kit) it writes `writes` there, and leaves the target repo as it was
+program = { file = "examples/acc_probe_cwd.kt", prints = "ok", files = { "in.txt" = "ok\n" }, writes = ["out.txt"] }
+defs = { "src/main/kotlin/org/calc/Calc.kt" = ["Calc", "add", "empty", "total", "Counter"] }
+# a test that never ends fails alone (the runner's per-test limit, 600 s, is cut to 3 s for the probe)
+[sample.hang]
+files = { "src/test/kotlin/org/calc/ZHangTest.kt" = '''package org.calc
+
+class ZHangTest {
+    fun testHang() {
+        Thread.sleep(Long.MAX_VALUE)
+    }
+}
+''' }
+test = { path = "src/test/kotlin/org/calc/ZHangTest.kt", name = "testHang" }
+timeout = { from = "--classes .tak-test/main --tests", to = "--timeout 3 --classes .tak-test/main --tests" }
+
+# a change to the program that the test command must see (it keeps the compiled program between two calls):
+# `from` becomes `to` in `file`, and the passing test `test` fails (tak verify target, check_cache)
+[sample.edit]
+file = "src/main/kotlin/org/calc/Calc.kt"
+from = "Int = a + b"
+to = "Int = a - b"
+test = "testAdd"
+
+[sample.files]
+"build.gradle.kts" = '''plugins {
+    kotlin("jvm") version "2.4.21"
+}
+'''
+"src/main/kotlin/org/calc/Calc.kt" = '''package org.calc
+
+object Calc {
+    fun add(a: Int, b: Int): Int = a + b
+
+    fun empty() {}
+}
+
+class Counter {
+    private var n = 0
+
+    fun total(): Int = n
+}
+'''
+"src/main/kotlin/org/calc/Util.kt" = '''package org.calc
+
+fun one(): Int = 1
+'''
+"src/test/kotlin/org/calc/CalcTest.kt" = '''package org.calc
+
+import kotlin.test.assertEquals
+
+class CalcTest {
+    fun testAdd() {
+        assertEquals(3, Calc.add(1, 2), "1+2")
+    }
+
+    fun testBad() {
+        assertEquals(3, Calc.add(1, 1), "want 3")
+    }
+
+    fun testOther() {
+        assertEquals(1, one())
+    }
+}
+'''
+"examples/acc_probe_cwd.kt" = '''import java.io.File
+
+fun main() {
+    File("out.txt").writeText(File("in.txt").readText())
+    println("ok")
+}
+'''
+
+
+# Out faces: how code of another language calls code of this target. Keys: FACE_KEYS in
+# tak/profiles/profilecheck.py.
+
+# jvm: callers that run on the JVM (Java, Kotlin, Scala) load the classes (with kotlin-stdlib.jar on their classpath)
+[[target.out_faces]]
+way = "jvm"
+summary = "the compiled classes on the callers' classpath (the build's `.tak-build/classes`, or a jar of them, with kotlin-stdlib.jar), with the old public packages, class names and method signatures (top-level functions sit in a `<File>Kt` class; `@file:JvmName` and `@JvmStatic` give Java callers the old names)"
+artifact = "classes"

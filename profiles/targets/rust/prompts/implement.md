@@ -1,0 +1,3 @@
+- Remove every `todo!()`/`unimplemented!()` in your files; `unsafe` is forbidden outside the paths your brief allows.
+- Keep public signatures from the contract; add private helpers freely.
+- Remove any `#![allow(dead_code, unused_variables)]` the scaffolder added once your code is real.

@@ -1,0 +1,203 @@
+# Scala 3 (JVM): target-language facts, the same for every source language. Fields: tak/profiles/pairs.py (Target).
+# What the language is, the same in both roles (lexical, idiom, coverage, error_kind, the [semantics] card, the
+# parser): profiles/langs/scala/lang.toml.
+# The compiler alone (scalac of the `scala` launcher, with the JDK): no sbt or Mill (they fetch plugins from the
+# network, and a std_only run allows no library); the delivery's build (build.sbt) is the deliverer's. Sources under
+# src/main/scala/ (another source root is compiled with them), tests under src/test/scala/, JUnit 3 style (classes
+# *Test, methods `def testX(): Unit`), asserted with `assert` and helpers of the tests, run by the kit's JVM runner
+# (profiles/targets/java/runner/TakTest.java) with the Scala library the launcher prints ($L). Commands run from the
+# target root.
+
+[target]
+lang = "scala"
+exts = [".scala"]
+manifest = "build.sbt"
+manifest_metadata = false        # the kit's build does not read it; the deliverer's sbt build does
+module_dir = false
+# every compile error of the program (every .scala outside the tests, examples/ and the build folders, in one scalac
+# run), then of the tests against it; scalac's `4 |` lines are indented by one space so they read as the lines of
+# their error
+check = '''mkdir -p .tak-build && find . \( -path ./.git -o -path ./.tak-build -o -path ./.tak-test -o -path ./src/test -o -path ./examples -o -path ./target -o -path ./.scala-build \) -prune -o -name '*.scala' -print | sed 's|^\./||' | LC_ALL=C sort > .tak-build/main.txt && rm -rf .tak-build/classes .tak-build/test-classes && mkdir -p .tak-build/classes .tak-build/test-classes && s=0 && { [ ! -s .tak-build/main.txt ] || { scalac -color:never -nowarn -d .tak-build/classes $(cat .tak-build/main.txt) > .tak-build/scalac.txt 2>&1 || s=1; sed -E 's/^([0-9]+ *\|)/ \1/' .tak-build/scalac.txt; }; } && [ $s = 0 ] && { [ ! -d src/test/scala ] || { find src/test/scala -name '*.scala' | LC_ALL=C sort > .tak-build/tests.txt; [ ! -s .tak-build/tests.txt ] || { scalac -color:never -nowarn -cp .tak-build/classes -d .tak-build/test-classes $(cat .tak-build/tests.txt) > .tak-build/scalac.txt 2>&1 || s=1; sed -E 's/^([0-9]+ *\|)/ \1/' .tak-build/scalac.txt; }; }; } && [ $s = 0 ]'''
+diagnostics = "regex"
+# `-- [E006] Not Found Error: src/main/scala/org/x/A.scala:12:5 ----`, then the indented lines of the error
+diag_regex = '^-- (?:\[E\d+\] )?(?P<text>[^:\n]*?(?P<level>Error|Warning)): (?P<file>[^\s:][^:\n]*\.scala):(?P<line>\d+):\d+'
+build = '''mkdir -p .tak-build && find . \( -path ./.git -o -path ./.tak-build -o -path ./.tak-test -o -path ./src/test -o -path ./examples -o -path ./target -o -path ./.scala-build \) -prune -o -name '*.scala' -print | sed 's|^\./||' | LC_ALL=C sort > .tak-build/main.txt && rm -rf .tak-build/classes && mkdir -p .tak-build/classes && { [ ! -s .tak-build/main.txt ] || scalac -color:never -nowarn -d .tak-build/classes $(cat .tak-build/main.txt); }'''
+# compile the program (its errors to stderr: the check reports them), ask the launcher for its Scala library (a
+# scala-cli compile of an empty object: offline once its jars are cached), then the JVM runner compiles each test
+# file with scalac (one that does not compile is reported alone) and runs the tests: JUnit XML on stdout. A test that
+# hangs fails alone after 10 minutes.
+# The library's class path and the compiled program are kept in .tak-test/ and made again only when the program's
+# files, the compiler or its flags change (runner/tak_once.py; a test round, TAK_FRESH=1, always makes them again).
+# Each agent that translates a test file lists it, one at a time behind the build lock: in a ts→scala run its 121
+# lists each wiped .tak-test, started the launcher and compiled the whole program again, and ended one after the
+# other, 17 s to 26 min apart.
+test = '''mkdir -p .tak-test && rm -rf .tak-test/tests && python3 {target_dir}/runner/tak_once.py --out .tak-test/lib --tool scala --tool java -- sh -c 'cd "$TAK_ONCE_OUT" && printf "object TakEmpty\n" > e.scala && scala --power compile --server=false --print-class-path e.scala 2>/dev/null | tr ":" "\n" | grep -v "\.scala-build" | paste -sd: - > cp.txt; test -s cp.txt || { echo "the scala launcher printed no class path for its library (scala --power compile --print-class-path)" >&2; exit 1; }' && L=$(cat .tak-test/lib/cp.txt) && find . \( -path ./.git -o -path ./.tak-build -o -path ./.tak-test -o -path ./src/test -o -path ./examples -o -path ./target -o -path ./.scala-build \) -prune -o -name '*.scala' -print | sed 's|^\./||' | LC_ALL=C sort | python3 {target_dir}/runner/tak_once.py --out .tak-test/main --files - --empty-ok --tool java --env JAVA_HOME --env JAVA_OPTS -- scalac -color:never -nowarn -d @out@ @@list@ 1>&2 && java {target_dir}/runner/TakTest.java --ext .scala --compile 'scalac -color:never -nowarn -cp @cp@ -d @out@ @files@' --cp "$L" --classes .tak-test/main --tests src/test/scala --out .tak-test/tests {filter}'''
+test_parser = "junit"
+test_path = []
+test_filter = { one = "{path}#{name}", join = ",", arg = "--only {qexpr}" }
+test_env = {}
+stub_markers = ["???"]           # the scaffold's stub body: `??? // tak: todo` (Predef's: throws NotImplementedError)
+forbidden = []
+forbidden_raw = []
+red_flags = { unchecked = '@unchecked\b', instanceof = '\.asInstanceOf\[', nulls = '\bnull\b' }
+loc_exclude = []
+test_globs = ["src/test/scala/**/*.scala"]
+# The list command names $TAK_SLOT, so tak runs the agents' lists side by side, each with a number of its own
+# (tak/testing/translated/testmap.py): a call writes only in .tak-test/list.<slot>, and with a slot its tak_once.py steps build
+# nothing (exit 75: tak runs the list again alone). The program's file list goes to tak_once.py on stdin, in both
+# commands: no list file in the tree that two calls would write, and one key for the test and the list.
+test_list = { targets = "", cmd = '''mkdir -p .tak-test && rm -rf .tak-test/list.${TAK_SLOT:-0} && python3 {target_dir}/runner/tak_once.py --out .tak-test/lib --tool scala --tool java -- sh -c 'cd "$TAK_ONCE_OUT" && printf "object TakEmpty\n" > e.scala && scala --power compile --server=false --print-class-path e.scala 2>/dev/null | tr ":" "\n" | grep -v "\.scala-build" | paste -sd: - > cp.txt; test -s cp.txt || { echo "the scala launcher printed no class path for its library (scala --power compile --print-class-path)" >&2; exit 1; }' && L=$(cat .tak-test/lib/cp.txt) && find . \( -path ./.git -o -path ./.tak-build -o -path ./.tak-test -o -path ./src/test -o -path ./examples -o -path ./target -o -path ./.scala-build \) -prune -o -name '*.scala' -print | sed 's|^\./||' | LC_ALL=C sort | python3 {target_dir}/runner/tak_once.py --out .tak-test/main --files - --empty-ok --tool java --env JAVA_HOME --env JAVA_OPTS -- scalac -color:never -nowarn -d @out@ @@list@ 1>&2 && java {target_dir}/runner/TakTest.java --list {scope} --ext .scala --compile 'scalac -color:never -nowarn -cp @cp@ -d @out@ @files@' --cp "$L" --classes .tak-test/main --tests src/test/scala --out .tak-test/list.${TAK_SLOT:-0}''', parser = "junit_list" }
+gitignore = ["/.tak-build", "/.tak-test", "/target", "/.scala-build", "/.bsp"]
+binaries = ""
+out_dir = ".tak-build"
+skip_dirs = [".tak-build", ".tak-test", "target", ".scala-build"]
+tools = ["scalac", "scala", "java"]
+fmt_fix = ""
+# acceptance snippets: one .scala file each, an object named like its file with a `def main(args: Array[String])`,
+# compiled with the program into the case's scratch folder (in a subshell, in the target) and run by java in the
+# case's folder (cwd {tmp})
+snippet_run = '''( cd {target} && mkdir -p {tmp}/classes {tmp}/lib && find . \( -path ./.git -o -path ./.tak-build -o -path ./.tak-test -o -path ./src/test -o -path ./examples -o -path ./target -o -path ./.scala-build \) -prune -o -name '*.scala' -print | sed 's|^\./||' | LC_ALL=C sort > {tmp}/main.txt && scalac -color:never -nowarn -d {tmp}/classes $(cat {tmp}/main.txt) {file} 1>&2 ) && printf 'object TakEmpty\n' > {tmp}/lib/e.scala && java -cp "{tmp}/classes:$(cd {tmp}/lib && scala --power compile --server=false --print-class-path e.scala 2>/dev/null | tr ':' '\n' | grep -v '\.scala-build' | paste -sd: -)" "$(basename {file} .scala)"'''
+snippet_file = "examples/acc_{id}.scala"
+example_files = {}
+example_file = "Main.scala"
+example_run = "cd {dir} && scala run --server=false Main.scala"
+# third-party dependencies: sbt `"org" %% "name" % "version"` lines and jars in the tree (the kit reads no sbt
+# model: no network); printed in the recipe's common form
+pkg_word = "library"
+symbols = {}
+gen_out_ext = "scala"
+generator = { hook = "gets a build step before the compile that runs the generator ({gen_pkg}, a {unit} of this repo) on these inputs and writes each `{out}` into a generated-sources folder the build compiles", hook_file = "" }
+grammar_tools = []
+lockfile = ""
+std_only_rule = "Only the Scala standard library and the JDK: build.sbt declares no libraryDependencies, no jar is in the tree, no class comes from a library (cats, munit, scalatest are libraries). The tests assert with `assert` and small helpers of the tests, run by the kit's runner."
+
+[target.packages]
+reader = "json"
+files = ["build.sbt"]
+cmd = '''python3 -c 'import json, pathlib, re
+out = []
+skip = {"target", ".tak-build", ".tak-test", ".scala-build", ".bsp", ".git"}
+for f in sorted(pathlib.Path(".").rglob("*.sbt")):
+    if skip & set(f.parts[:-1]) or "addSbtPlugin" in f.read_text() and f.parent.name == "project":
+        continue
+    for m in re.finditer(r"\x22([\w.-]+)\x22\s*%%?%?\s*\x22([\w.-]+)\x22\s*%\s*\x22([^\x22]+)\x22", f.read_text()):
+        out.append({"name": m.group(1) + ":" + m.group(2), "version": m.group(3), "file": str(f)})
+for f in sorted(pathlib.Path(".").rglob("*.jar")):
+    if not skip & set(f.parts[:-1]):
+        out.append({"name": f.stem, "file": str(f)})
+print(json.dumps({"packages": out}))' '''
+
+# [sample]: a small program of this target. The recipe this profile drafts carries its files, bad file, tests,
+# program and package (tak/run/recipe.py draft_of: the recipe-writer starts from it); `tak verify target`
+# (tak/cli/targetcheck.py) tries the profile on it. Read by that check only: stub, defs, code, build_dirs,
+# example, hang, edit, bad.sibling, bad.message, a test's path, program.writes.
+[sample]
+example = '''@main def main(): Unit = println("ok")
+'''
+code = ["src/main/scala/org/calc/Calc.scala", "src/main/scala/org/calc/Util.scala", "examples/acc_probe_cwd.scala"]
+build_dirs = [".tak-build/gen/G.scala", ".tak-test/main/T.scala", "target/gen/B.scala"]
+bad = { file = "src/main/scala/org/calc/Calc.scala", sibling = "src/main/scala/org/calc/Util.scala", message = "undefinedThing", text = '''package org.calc
+
+object Calc:
+  def add(a: Int, b: Int): Int = a + b + undefinedThing
+
+  def empty(): Unit = {}
+
+  def sub(a: Int, b: Int): Int =
+    val s: String = 1
+    a - b
+''' }
+tests = [
+  { path = "src/test/scala/org/calc/CalcTest.scala", name = "testAdd", status = "pass" },
+  { path = "src/test/scala/org/calc/CalcTest.scala", name = "testBad", status = "fail" },
+  { path = "src/test/scala/org/calc/CalcTest.scala", name = "testOther", status = "pass" },
+]
+stub = { fn_file = "src/main/scala/org/calc/Stubs.scala", string_file = "src/main/scala/org/calc/StubStr.scala", fn = '''package org.calc
+
+object Stubs:
+  def stubbed(): Int = {
+    {marker} // tak: todo
+  }
+''', string = '''package org.calc
+
+// {marker}
+object StubStr:
+  val s = "{marker}" + """
+    {marker}
+  """
+''' }
+package = { file = "build.sbt", name = "com.lihaoyi:fansi", text = '''scalaVersion := "3.10.0"
+libraryDependencies += "com.lihaoyi" %% "fansi" % "0.5.0"
+''' }
+# the sample program, run as an acceptance snippet in its case's folder: it reads the case's `in.txt`
+# and prints `prints`; (kit) it writes `writes` there, and leaves the target repo as it was
+program = { file = "examples/acc_probe_cwd.scala", prints = "ok", files = { "in.txt" = "ok\n" }, writes = ["out.txt"] }
+defs = { "src/main/scala/org/calc/Calc.scala" = ["Calc", "add", "empty", "Counter", "total"] }
+[sample.hang]
+files = { "src/test/scala/org/calc/ZHangTest.scala" = '''package org.calc
+
+class ZHangTest:
+  def testHang(): Unit = Thread.sleep(Long.MaxValue)
+''' }
+test = { path = "src/test/scala/org/calc/ZHangTest.scala", name = "testHang" }
+timeout = { from = "--classes .tak-test/main --tests", to = "--timeout 3 --classes .tak-test/main --tests" }
+
+# a change to the program that the test command must see (it keeps the compiled program between two calls):
+# `from` becomes `to` in `file`, and the passing test `test` fails (tak verify target, check_cache)
+[sample.edit]
+file = "src/main/scala/org/calc/Calc.scala"
+from = "Int = a + b"
+to = "Int = a - b"
+test = "testAdd"
+
+[sample.files]
+"build.sbt" = '''scalaVersion := "3.10.0"
+'''
+"src/main/scala/org/calc/Calc.scala" = '''package org.calc
+
+object Calc:
+  def add(a: Int, b: Int): Int = a + b
+
+  def empty(): Unit = {}
+
+class Counter:
+  private var n = 0
+
+  def total(): Int = n
+'''
+"src/main/scala/org/calc/Util.scala" = '''package org.calc
+
+object Util:
+  def one(): Int = 1
+'''
+"src/test/scala/org/calc/Check.scala" = '''package org.calc
+
+object Check:
+  def eq[A](want: A, got: A, what: String): Unit =
+    if want != got then throw AssertionError(s"$what: want $want, got $got")
+'''
+"src/test/scala/org/calc/CalcTest.scala" = '''package org.calc
+
+class CalcTest:
+  def testAdd(): Unit = Check.eq(3, Calc.add(1, 2), "1+2")
+
+  def testBad(): Unit = Check.eq(3, Calc.add(1, 1), "want 3")
+
+  def testOther(): Unit = Check.eq(1, Util.one(), "one")
+'''
+"examples/acc_probe_cwd.scala" = '''import java.nio.file.{Files, Path}
+
+object acc_probe_cwd:
+  def main(args: Array[String]): Unit =
+    Files.writeString(Path.of("out.txt"), Files.readString(Path.of("in.txt")))
+    println("ok")
+'''
+
+
+# Out faces: how code of another language calls code of this target.
+
+# jvm: callers that run on the JVM (Java, Kotlin, Scala) load the classes (with the Scala library on their classpath)
+[[target.out_faces]]
+way = "jvm"
+summary = "the compiled classes on the callers' classpath (the build's `.tak-build/classes`, or a jar of them, with scala-library and scala3-library), with the old public packages, class names and method signatures (an object's methods are static forwarders of its class for Java callers)"
+artifact = "classes"

@@ -1,0 +1,14 @@
+# Optional: runnable examples of the bridge's rules (tak/phases/analyze/examples.py). A rule that has one ends its bullet in
+# RULES.md with `{ex: <id>}`; tak runs the two programs and they must print the same (stdout and exit code).
+# A rule with no example is allowed and counted as "not checked". Write one for a rule about numbers, strings, errors,
+# output format: whatever a program can show. The target program is the whole program of the target's example file
+# (Java: a class `Main`; Rust: `fn main`; Go: `package main`). `tak verify bridge-examples <pair>` runs them.
+#
+# [ex.some-id]
+# section = "numbers"            # the key of the rule's heading: memory errors numbers strings collections generics
+#                                #   concurrency io globals structure tests
+# claim = "one sentence: what the rule says"
+# stdin = ""                     # optional
+# normalize = []                 # optional [regex, replacement] pairs applied to both outputs
+# source = '''...a program in the source language that prints the result...'''
+# target = '''...the program in the target language that must print the same...'''

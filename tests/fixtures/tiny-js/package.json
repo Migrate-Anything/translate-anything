@@ -1,0 +1,10 @@
+{
+  "name": "@tiny/calc",
+  "version": "1.0.0",
+  "type": "module",
+  "main": "src/index.js",
+  "bin": { "tinycalc": "bin/cli.js" },
+  "dependencies": { "chalk": "^5.3.0" },
+  "devDependencies": { "vitest": "^1.6.0", "typescript": "^5.4.0" },
+  "author": { "name": "someone" }
+}

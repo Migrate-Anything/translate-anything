@@ -1,0 +1,4 @@
+{"type":"thread.started","thread_id":"01a1f96f-ecaa-7430-b41a-adbdbfca125a"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"I’ll run `sleep 120` now."}}
+{"type":"item.started","item":{"id":"item_1","type":"command_execution","command":"/bin/bash -lc 'sleep 120'","aggregated_output":"","exit_code":null,"status":"in_progress"}}

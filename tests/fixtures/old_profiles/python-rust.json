@@ -1,0 +1,94 @@
+{
+ "source": {
+  "build": "",
+  "codewiki_include": "",
+  "dependents": "python3 {kit}/scripts/dependents_github.py {pkg} --lang python",
+  "env_setup": "if command -v uv >/dev/null 2>&1; then uv venv -q {env} && I='uv pip install -q -p {env}/bin/python'; else python3 -m venv {env} && I='{env}/bin/pip install -q'; fi && ($I {src} || $I -r {src}/requirements.txt)",
+  "exts": [
+   ".py"
+  ],
+  "import_regex": "",
+  "import_scanner": "python_ast",
+  "lang": "python",
+  "loc_exclude": [
+   "**/vendor/**",
+   "**/third_party/**"
+  ],
+  "manifests": [
+   "pyproject.toml",
+   "requirements*.txt",
+   "requirements/*.txt",
+   "setup.cfg",
+   "Pipfile"
+  ],
+  "probe_run": "{env}/bin/python {file}",
+  "stdlib": [],
+  "tests": [
+   "tests/**/*.py",
+   "test/**/*.py",
+   "**/test_*.py",
+   "**/*_test.py"
+  ]
+ },
+ "target": {
+  "binaries": "target/release/*",
+  "build": "cargo build --workspace --release",
+  "check": "cargo check --workspace --all-targets --message-format=json",
+  "check_scope": "cargo check -p {scope} --all-targets --message-format=json",
+  "codewiki_include": "",
+  "comments": "c",
+  "crate_use_regex": "(?<![\\w:]){crate}::",
+  "dep_parser": "cargo",
+  "dependents": "",
+  "diagnostics": "cargo_json",
+  "env_setup": "",
+  "exts": [
+   ".rs"
+  ],
+  "forbidden": [
+   "\\bunsafe\\b"
+  ],
+  "gitignore": [
+   "/target",
+   "**/*.rs.bk"
+  ],
+  "import_regex": "",
+  "import_scanner": "",
+  "inline_test_marker": "#[cfg(test)]",
+  "lang": "rust",
+  "loc_exclude": [],
+  "manifest": "Cargo.toml",
+  "manifests": [],
+  "probe_run": "",
+  "red_flag_cmds": {},
+  "red_flags": {
+   "unsafe": "\\bunsafe\\b",
+   "unwrap": "\\.unwrap\\(\\)"
+  },
+  "registry_url": "https://crates.io/api/v1/crates/{name}",
+  "snippet_run": "cargo run -q --release --manifest-path {target}/Cargo.toml --example {name}",
+  "spike_env": {
+   "CARGO_TARGET_DIR": "{deps}/build/cargo-target"
+  },
+  "spike_main": "src/main.rs",
+  "spike_stub": "fn main() {}",
+  "spike_template": "[package]\nname = \"{name}\"\nversion = \"0.0.0\"\nedition = \"2021\"\npublish = false\n\n[workspace]\n\n[dependencies]\n{deps}\n",
+  "stdlib": [],
+  "stub_markers": [
+   "todo!(",
+   "unimplemented!("
+  ],
+  "test": "cargo nextest run --workspace --no-fail-fast --tool-config-file tak:{pair_dir}/nextest.toml --message-format libtest-json-plus",
+  "test_build": "cargo test --workspace --no-run --message-format=json",
+  "test_env": {
+   "NEXTEST_EXPERIMENTAL_LIBTEST_JSON": "1",
+   "RUST_BACKTRACE": "1"
+  },
+  "test_globs": [
+   "**/tests/**/*.rs"
+  ],
+  "test_marker": "#[test]",
+  "test_parser": "nextest_libtest_json",
+  "tests": []
+ }
+}

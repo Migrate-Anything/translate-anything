@@ -1,0 +1,1 @@
+- Decide ownership explicitly in the contract (who owns each buffer, what is borrowed).

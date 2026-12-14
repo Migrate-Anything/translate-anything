@@ -1,0 +1,146 @@
+# Rust: source-language facts, no target in mind. Every field is documented in tak/profiles/pairs.py (Side).
+# The [semantics] card is the same as profiles/targets/rust/target.toml's (one card for both roles).
+
+[source]
+lang = "rust"
+exts = [".rs"]
+# reserved words: never the name of a free function or a type of the code (a parse slip that reads `else if (` as a
+# function), so never a name the tests call; a member may take one (JS `map.delete()`) and is not filtered
+keywords = ["as", "async", "await", "break", "const", "continue", "crate", "dyn", "else", "enum", "extern", "false",
+    "fn", "for", "if", "impl", "in", "let", "loop", "match", "mod", "move", "mut", "pub", "ref", "return", "self",
+    "Self", "static", "struct", "super", "trait", "true", "type", "unsafe", "use", "where", "while"]
+# /* */ nests; raw strings r".." / r#".."# (any number of #), byte strings; 'x' a character (a lifetime 'a is not)
+lexical = { line_comments = ["//"], block_comments = [["/*", "*/"]], nested = true, strings = [{ open = 'r"', close = '"', hashes = true, escape = false, multiline = true }, { open = 'br"', close = '"', hashes = true, escape = false, multiline = true }, { open = '"', close = '"', multiline = true }], chars = true }
+# Best-effort build of the source for differential testing; the harness-builder agent picks the repo's own way
+# (features, a workspace member).
+build = "cargo build --release"
+# integration tests and benches (unit tests are `#[cfg(test)] mod tests` inside the code files: not listed here)
+tests = ["tests/**/*", "**/tests/**/*.rs", "benches/**/*"]
+loc_exclude = ["**/target/**", "**/vendor/**"]
+# dependency scan: folders it does not read (build output, vendored crates; dot folders are never read)
+skip_dirs = ["target", "vendor"]
+import_scanner = "syntax"
+# build and project files of this language's code (the analysis lists them)
+build_files = ["Cargo.toml", "Cargo.lock", "build.rs", "rust-toolchain.toml", "rust-toolchain", ".cargo/config.toml"]
+# a call that writes a file (the analysis lists the code files a program of the repo writes)
+write_call = '\b(?:fs::write|File::create|OpenOptions::new)\b'
+import_local = '^(?:crate|self|super)$'
+# the package's own crate names: Cargo.toml [package] and [lib] names (`-` is `_` in code: name_fold), and every
+# workspace member's. A crate's name stands for its library's root file (a `use` of it from the crate's tests or
+# from another member of the workspace)
+local_names_from = [
+  { file = "**/Cargo.toml", regex = '(?ms)^\[(?:package|lib)\][^\[]*?^name\s*=\s*"([^"]+)"', root = "src/lib.rs" },
+]
+name_fold = "-"
+stdlib = ["std", "core", "alloc", "proc_macro", "test"]
+package_regex = '^([A-Za-z_]\w*)'
+manifests = ["Cargo.toml", "Cargo.lock"]
+# declared crates: the keys of [dependencies] / [build-dependencies] (and target-specific ones) and of
+# [dev-dependencies] (dev), and [dependencies.<name>] tables
+manifest_deps = [
+  { glob = "**/Cargo.toml", block = '''(?m)^\[(?:target\.[^\]\n]*\.)?(?:build-)?dependencies\][ \t]*\n((?:(?!\[).*\n?)*)''', regex = '(?m)^([A-Za-z0-9_][\w-]*)[ \t]*=', dev = false },
+  { glob = "**/Cargo.toml", block = '''(?m)^\[(?:target\.[^\]\n]*\.)?dev-dependencies\][ \t]*\n((?:(?!\[).*\n?)*)''', regex = '(?m)^([A-Za-z0-9_][\w-]*)[ \t]*=', dev = true },
+  { glob = "**/Cargo.toml", regex = '(?m)^\[(?:target\.[^\]\n]*\.)?(?:build-)?dependencies\.([\w-]+)\]', dev = false },
+  { glob = "**/Cargo.toml", regex = '(?m)^\[(?:target\.[^\]\n]*\.)?dev-dependencies\.([\w-]+)\]', dev = true },
+]
+# build the scratch copy; a probe is an example of the package (examples/), so it uses the crate and its
+# dependencies; {env} points at the copy (tak fills {env} {src} {kit} with str.format: no other braces here)
+env_setup = "cd {src} && cargo build --release && ln -sfn {src} {env}"
+# the program runs in the case's folder (cwd {tmp}), where the case's files are
+probe_run = "n=tak_probe_$(basename {file} .rs) && mkdir -p {env}/examples && cp {file} {env}/examples/$n.rs && ( cd {env} && cargo build -q --release --example $n ) && {env}/target/release/examples/$n"
+# a failed source run whose output matches: it never reached its own code (a crate or item not found, a snippet that
+# did not compile): a broken setup, never an acceptance case's expected output
+setup_error = 'error\[E0432\]|error\[E0433\]|error\[E0463\]|error: could not compile'
+tools = ["cargo"]
+# acceptance of a library: repos that use its crate
+dependents = "python3 {kit}/scripts/dependents_github.py {pkg} --gh-lang Rust --query 'use {{pkg}}::'"
+import_form = "path"
+# where the path of such a name starts: at the repo root, or under src/
+import_roots = ["src/"]
+index_stem = "mod"
+# `crate::fmt::Thing` names src/fmt.rs: `::` joins the parts of a path, `crate` is the package's own root
+import_sep = "::"
+import_self = ["crate"]
+entry_hints = [
+  { glob = "**/src/main.rs", regex = '(?m)^\s*fn\s+main\s*\(', label = "main" },
+  { glob = "**/src/bin/*.rs", regex = '(?m)^\s*fn\s+main\s*\(', label = "bin" },
+  { glob = "**/Cargo.toml", regex = '(?m)^\[\[bin\]\]', label = "[[bin]]" },
+]
+# what the differential test reaches (tak/testing/diff/reach.py): hints for the harness-builder
+coverage = '''`RUSTFLAGS='-C instrument-coverage' cargo build --release` to the same paths, and `LLVM_PROFILE_FILE={reach_dir}/%p-%m.profraw` when it runs; then `llvm-profdata merge -sparse {reach_dir}/*.profraw -o {reach_dir}/all.profdata` and `llvm-cov export -format=lcov -instr-profile={reach_dir}/all.profdata <each binary>` (the rustup component llvm-tools-preview, or `cargo llvm-cov`): `SF:<file>` then `DA:<line>,<count>` lines (a small reader script), or `FNDA:<count>,<mangled name>` per function.'''
+error_kind = '''Print the variant of the error enum (a `match` naming each, or the `Debug` of a field-less kind) mapped to the source's name of it; `Display` (`{}`) is the message, not the kind; a `Box<dyn Error>` needs `downcast_ref` to each public error type.'''
+idiom = '''Data lives in owned types: `struct`s with plain fields, an `enum` with data for a tagged union or a kind, `Vec`, `String` and slices for buffers, `Option` for what may be absent, `Box` or indices into a `Vec` (an arena) for trees and graphs, not raw pointers. Errors are `Result` with an error enum and `?`, not status codes and out-parameters. Loops are iterators and `match`, not index arithmetic on pointers. Functions are methods of the type they work on, in modules split by role. `unsafe`, raw pointers and `#[repr(C)]` only in the layer C calls through.'''
+
+# Program-wide decisions: questions the ROOT planner answers once for the whole program, with the
+# source and the spec as evidence (tak/units/decisions.py). `fact`: what this language itself says; `look`: what to
+# search for in the code. Every profile has the common ids (tak.units.decisions.COMMON); more may be added.
+
+[[decisions]]
+id = "text"
+ask = "Is the text this program reads, keeps and prints bytes or checked text, and what does it do with input that is not valid in the encoding (keep the bytes, replace them, reject, only when an option asks)?"
+fact = "A `String`/`&str` is always valid UTF-8 (checked when made: `String::from_utf8` returns an error, `from_utf8_lossy` replaces with U+FFFD); bytes are `Vec<u8>`/`&[u8]`; `OsString` and paths may hold other bytes."
+look = "how input is read and decoded (open modes, decoders, encodings), what happens to invalid input, where output is written"
+
+[[decisions]]
+id = "alloc"
+ask = "Can a caller give the program its own allocator or memory hooks, and which allocations go through them (all, the big blocks, the returned buffers only, none)?"
+fact = "The global allocator serves every allocation (`#[global_allocator]` can replace it for the whole program); per-collection allocators are unstable, so a caller's allocator is passed only through an API of the program's own."
+look = "any API that takes an allocator, a pool or a buffer from the caller"
+
+[[decisions]]
+id = "ownership"
+ask = "Who owns each piece of memory or data that crosses the public interface (the caller, the callee, a parent object), and when is it freed?"
+fact = "Ownership is in the types: a value has one owner and is dropped when it goes out of scope; `&T`/`&mut T` borrow it for a lifetime the compiler checks; `Rc`/`Arc` share it, `Clone` copies it."
+look = "what the public interface returns and keeps, close/dispose/free calls"
+
+[[decisions]]
+id = "errors"
+ask = "How are errors reported (return codes, a status the caller reads, exceptions, a message printed and an exit code), and which of them can the caller or the user see?"
+fact = "`Result<T, E>` returned and passed up with `?`; `panic!` for bugs (unwinds or aborts); no exceptions."
+look = "how errors reach the caller and the user (types raised or returned, messages, exit codes)"
+
+[[decisions]]
+id = "globals"
+ask = "What state is global or static (caches, settings, tables filled at start), who changes it, and when?"
+fact = "`static` items (const-initialised; `static mut` needs unsafe), `OnceLock`/`LazyLock` for lazy ones, `thread_local!`."
+look = "module- or class-level state and when it is set"
+
+[[decisions]]
+id = "threads"
+ask = "Can the public interface be used from several threads, and which objects may move between threads or be used by two at once?"
+fact = "OS threads run in parallel; `Send`/`Sync` say what may cross threads or be shared, checked by the compiler; `Mutex`, `RwLock`, atomics and channels guard shared state."
+look = "threads, tasks, locks and the docs on thread safety"
+
+[[decisions]]
+id = "absent"
+ask = "Where a function of the program returns or keeps 'no value' (a None, null or NULL, a missing key, an unset field), what does the new code return there, and can a caller tell it from every real value (a zero value, an empty text, a root or default value)?"
+fact = "`Option<T>` (`None`) is 'no value', distinct from every `Some(x)`; there is no null (raw pointers aside); a plain value (0, an empty String) is always a real value."
+look = "returns of None/null/NULL, get-style lookups and missing keys, optional fields, readers that answer only for some kinds of object"
+
+# What this language does, one text per heading of profiles/bridges/_template/RULES.md (facts, not rules:
+# the run composes a bridge from two cards when the kit has no hand-written one; tak/profiles/pairs.py)
+[semantics]
+memory = "Ownership and borrowing checked at compile time; every value has one owner and is freed when it goes out of scope. References are borrowed (&T shared, &mut T exclusive, never both); lifetimes name how long. No null (Option), no dangling pointers in safe code. Raw pointers and unsafe exist, kept to small places. Box/Vec own heap data; Rc/Arc share it. Custom allocators on stable Rust are per global allocator, not per Vec."
+errors = "No exceptions. Recoverable failure is Result<T, E>, absence is Option<T>; ? passes errors up. panic! is for bugs and unwinds (or aborts); a panic across an FFI edge is undefined unless caught."
+numbers = "Fixed-width integers (i8..i128, u8..u128, isize, usize), no implicit conversions (as casts explicitly). Overflow panics in debug builds and wraps in release unless wrapping_*, checked_*, saturating_* or overflowing_* is used. Shifts past the width panic in debug. f32 and f64 follow IEEE 754."
+strings = "String and &str are always valid UTF-8; length is in bytes; indexing by position is not allowed on text, only slicing at char boundaries. Bytes are Vec<u8> and &[u8]. OsString/Path for the platform; CString for NUL-ended C strings. Display and Debug formatting have their own rules, not libc's."
+collections = "Vec, VecDeque, HashMap and HashSet (random iteration order), BTreeMap and BTreeSet (sorted), BinaryHeap. Slices are views with a length. Sorting by sort (stable) or sort_unstable. Graphs with cycles need indices, an arena, or Rc/RefCell."
+generics = "Generics with trait bounds, resolved at compile time per type. Traits give shared behaviour (also dyn Trait for dynamic dispatch). macro_rules! and procedural macros work on syntax, not text. Enums carry data (sum types); match must be exhaustive."
+concurrency = "std::thread, channels, Mutex/RwLock, atomics. Send and Sync traits are checked at compile time, so a data race in safe code does not compile. async/await needs a runtime crate. thread_local! gives per-thread storage."
+io = "std::io Read/Write on bytes; print!/println! write text to stdout through a line-buffered lock. Formatting uses format! specs ({:?}, {:>8.3}); float Display is the shortest round-trip string. A program's exit code is the return of main (Termination) or process::exit."
+globals = "static items are set at compile time or by a lazy initialiser (OnceLock, LazyLock); mutable global state needs a lock or an atomic, static mut is unsafe. Constants are const. There are no life-before-main initialisers."
+structure = "A package (Cargo.toml) holds crates; a crate is a tree of modules (mod, pub, use). Visibility is per item (private by default). A binary has main in src/main.rs or src/bin; a library has lib.rs. Tests live next to the code (#[cfg(test)]) or in tests/."
+tests = "cargo test with #[test] functions; assert!, assert_eq!; unit tests inside the module, integration tests in tests/*.rs; cargo-nextest as the runner here. A test fails by panicking."
+
+# In faces: how code of this language (a kept test suite, a module still in it) calls code of another language
+# A target's out face (target.toml [[target.out_faces]]) with the same `way` is a layer the
+# pair can use; the boundary-designer reads both as hints. Keys: way, summary.
+
+[[source.in_faces]]
+way = "c-abi"
+summary = "declares C functions in an `extern \"C\"` block and links the library (build.rs or #[link]); bindgen writes the declarations"
+
+# how the parser reads the code (tak/core/syntax.py): the grammar of tree-sitter-language-pack; the queries are
+# in syntax.scm next to this file
+[syntax]
+grammar = "rust"

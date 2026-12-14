@@ -1,0 +1,138 @@
+# Scala (2 and 3, on the JVM): source-language facts, no target in mind. Every field is documented in
+# tak/profiles/pairs.py (Side).
+
+[source]
+lang = "scala"
+exts = [".scala", ".sc"]
+# reserved words: never the name of a free function or a type of the code (a parse slip that reads `else if (` as a
+# function), so never a name the tests call; a member may take one (JS `map.delete()`) and is not filtered
+keywords = ["abstract", "case", "catch", "class", "def", "do", "else", "enum", "export", "extends", "false", "final",
+    "finally", "for", "given", "if", "implicit", "import", "lazy", "match", "new", "null", "object", "override",
+    "package", "private", "protected", "return", "sealed", "super", "then", "throw", "trait", "true", "try", "type",
+    "val", "var", "while", "with", "yield"]
+# /* */ nests in Scala; """...""" is a raw string (s"..", f"..": the same strings with a prefix); 'x' a character
+lexical = { line_comments = ["//"], block_comments = [["/*", "*/"]], nested = true, strings = [{ open = '"""', close = '"""', escape = false, multiline = true }, { open = '"', close = '"' }], chars = true }
+# Best-effort build of the source for differential testing; the harness-builder agent picks the repo's own way
+# (an sbt project of several modules, Mill, scala-cli).
+build = "if [ -f build.sbt ]; then sbt -batch compile; elif [ -f build.mill ] || [ -f build.sc ]; then ./mill __.compile; else scala-cli compile .; fi"
+# sbt/Mill test source sets (src/test, jvm/src/test, shared/src/test), test classes by name, scala-cli's .test.scala
+tests = ["**/src/test/**/*", "test/**/*", "tests/**/*", "**/*Suite.scala", "**/*Spec.scala", "**/*Test.scala",
+         "**/*Tests.scala", "**/*.test.scala"]
+loc_exclude = ["**/target/**", "**/generated/**", "**/out/**"]
+# dependency scan: folders it does not read (build output; dot folders are never read)
+skip_dirs = ["target", "out"]
+import_scanner = "syntax"
+# build and project files of this language's code (the analysis lists them)
+build_files = ["*.sbt", "project/build.properties", "project/*.scala", "build.mill", "build.sc", "project.scala"]
+# a call that writes a file (the analysis lists the code files a program of the repo writes)
+write_call = '\b(?:Files\.write(?:String)?|FileWriter|PrintWriter|FileOutputStream|BufferedWriter)\b'
+# the repo's own names: every `package x.y` clause of its files, and its top-level objects (an import is relative
+# to the enclosing package: `import OptionDef._` names the object OptionDef of the same package)
+local_names_from = []           # a file's packages and top-level objects: the parser's @package (syntax.scm)
+stdlib_regex = '^(?:scala|java|javax|jdk|sun)(?:\.|$)'
+# scala._ is in scope everywhere: its packages are imported by their short name too (`import collection.mutable`)
+stdlib = ["collection", "util", "concurrent", "math", "io", "annotation", "reflect", "sys", "compiletime", "quoted",
+          "language", "runtime", "jdk"]
+# a library's package: three parts of a reverse-domain name (com.lihaoyi.x is rare: most Scala libraries are one
+# word, cats, munit, fansi), else the first part
+package_regex = '^((?:com|org|net|io|dev)\.[\w$]+(?:\.[\w$]+)?|[\w$]+)'
+manifests = ["build.sbt", "project/build.properties", "project/plugins.sbt", "build.mill", "build.sc"]
+# declared libraries by artifact name (`"org" %% "name" % "1.0"`; `% Test` (or "test") = dev): the name a Scala
+# library's package usually has (munit, fansi, cats-core: cats)
+manifest_deps = [
+  { glob = "**/*.sbt", regex = '''(?<!addSbtPlugin\()"[\w.-]+"[ \t]*%%?%?[ \t]*"([\w.-]+)"[ \t]*%[ \t]*"[^"\n]+"(?![ \t]*%[ \t]*(?:Test|"test"|IntegrationTest|"it")\b)''', dev = false },
+  # an sbt plugin is a tool of the build, not a package of the code
+  { glob = "**/*.sbt", regex = '''addSbtPlugin\([ \t]*"[\w.-]+"[ \t]*%%?[ \t]*"([\w.-]+)"''', dev = true },
+  { glob = "**/*.sbt", regex = '''"[\w.-]+"[ \t]*%%?%?[ \t]*"([\w.-]+)"[ \t]*%[ \t]*"[^"\n]+"(?=[ \t]*%[ \t]*(?:Test|"test"|IntegrationTest|"it")\b)''', dev = true },
+]
+# No env_setup / probe_run: an sbt or Mill build resolves its libraries from Maven repositories (network); an
+# acceptance snippet is the harness-builder's to build (scala-cli with the classpath the repo's build prints)
+tools = ["java", "sbt"]
+# acceptance of a library: repos that import its package
+dependents = "python3 {kit}/scripts/dependents_github.py {pkg} --gh-lang Scala --query 'import {{pkg}}'"
+import_form = "dotted"
+import_exts = [".scala"]
+import_roots = ["src/main/scala/", "shared/src/main/scala/", "jvm/src/main/scala/", "src/"]
+entry_hints = [
+  { glob = "**/*.scala", regex = '(?m)^\s*@main\s+def\b', label = "@main" },
+  { glob = "**/*.scala", regex = 'def\s+main\s*\(\s*args\s*:\s*Array\[String\]', label = "main" },
+  { glob = "**/*.scala", regex = '\bextends\s+App\b', label = "App" },
+]
+# what the differential test reaches (tak/testing/diff/reach.py): hints for the harness-builder
+coverage = '''JaCoCo (Scala runs on the JVM): start the JVM with `-javaagent:<jacocoagent.jar>=destfile={reach_dir}/jacoco.exec,append=true` (`JAVA_TOOL_OPTIONS` reaches every JVM a wrapper starts), then `java -jar <jacococli.jar> report {reach_dir}/jacoco.exec --classfiles <classes> --sourcefiles <src> --xml /dev/stdout`: per source file `<line nr= ci=>` (ci > 0: it ran) and per method `<method name= line=>`. sbt-scoverage (`sbt coverage test coverageReport`) is the sbt way, for the tests only.'''
+error_kind = '''`e.getClass.getName` for a thrown exception (a `catch case _: X` also matches subclasses: print the class the API documents); `e.getMessage` is the message. An API that returns `Either`/`Try`/`Option` reports its kind as the value: print which side (`Left(...)`) and the error value's class.'''
+idiom = '''Case classes for data, sealed traits or `enum` for a kind with data, pattern matching over them, `object` for a module of functions. Immutable collections (List, Vector, Map) and expressions over loops. `Option` for absence, `Either`/`Try` (or exceptions where the source throws) for errors. Small methods, no `null`, no `var` unless the state needs it.'''
+
+# Program-wide decisions: questions the ROOT planner answers once for the whole program, with the
+# source and the spec as evidence (tak/units/decisions.py). `fact`: what this language itself says; `look`: what to
+# search for in the code. Every profile has the common ids (tak.units.decisions.COMMON); more may be added.
+
+[[decisions]]
+id = "text"
+ask = "Is the text this program reads, keeps and prints bytes or checked text, and what does it do with input that is not valid in the encoding (keep the bytes, replace them, reject, only when an option asks)?"
+fact = "A `String` is UTF-16 (the JVM's) and may hold lone surrogates; `scala.io.Source` and `new String(bytes, cs)` decode with a Charset that replaces bad input by default (Source can be told to report it)."
+look = "how input is read and decoded (open modes, decoders, encodings), what happens to invalid input, where output is written"
+
+[[decisions]]
+id = "alloc"
+ask = "Can a caller give the program its own allocator or memory hooks, and which allocations go through them (all, the big blocks, the returned buffers only, none)?"
+fact = "Memory is the JVM's (garbage collected); there is no allocator to give."
+look = "any API that takes an allocator, a pool or a buffer from the caller"
+
+[[decisions]]
+id = "ownership"
+ask = "Who owns each piece of memory or data that crosses the public interface (the caller, the callee, a parent object), and when is it freed?"
+fact = "The garbage collector frees; immutable collections are shared freely, mutable ones (scala.collection.mutable, arrays) alias; resources are closed by their owner (`Using`)."
+look = "what the public interface returns and keeps, close/dispose/free calls"
+
+[[decisions]]
+id = "errors"
+ask = "How are errors reported (return codes, a status the caller reads, exceptions, a message printed and an exit code), and which of them can the caller or the user see?"
+fact = "Exceptions (unchecked), or values: `Option`, `Either[E, A]`, `Try[A]`."
+look = "how errors reach the caller and the user (types raised or returned, messages, exit codes)"
+
+[[decisions]]
+id = "globals"
+ask = "What state is global or static (caches, settings, tables filled at start), who changes it, and when?"
+fact = "`object` members, initialised when the object is first used; `lazy val` on first read; given/implicit instances in scope."
+look = "module- or class-level state and when it is set"
+
+[[decisions]]
+id = "threads"
+ask = "Can the public interface be used from several threads, and which objects may move between threads or be used by two at once?"
+fact = "JVM threads; Futures on an ExecutionContext run in parallel; immutable values are safe to share, mutable state needs synchronisation (or an effect library's own model)."
+look = "threads, tasks, locks and the docs on thread safety"
+
+[[decisions]]
+id = "absent"
+ask = "Where a function of the program returns or keeps 'no value' (a None, null or NULL, a missing key, an unset field), what does the new code return there, and can a caller tell it from every real value (a zero value, an empty text, a root or default value)?"
+fact = "`Option[A]` (`None`) is 'no value' and differs from every `Some(x)`; `null` exists (Java interop) but idiomatic code avoids it; a primitive (Int, Boolean) has none."
+look = "returns of None/null/NULL, get-style lookups and missing keys, optional fields, readers that answer only for some kinds of object"
+
+# What this language does, one text per heading of profiles/bridges/_template/RULES.md (facts, not rules:
+# the run composes a bridge from two cards when the kit has no hand-written one; tak/profiles/pairs.py)
+[semantics]
+memory = "Garbage collected (the JVM). Objects behind references; null exists but idiomatic code uses Option. Int, Long, Double, Boolean are values boxed in generic containers. Case classes compare by value and copy with copy(). Arrays are Java arrays (mutable, bounds-checked)."
+errors = "Exceptions are unchecked; try/catch with pattern matching on the exception type, finally. Errors are often values: Option, Either (right-biased), Try (captures non-fatal exceptions). A failed match throws MatchError; an index out of range and division by zero throw."
+numbers = "Int is 32-bit, Long 64-bit, Short, Byte signed (JVM); overflow wraps silently. BigInt and BigDecimal are arbitrary precision. Integer division truncates toward zero; % keeps the dividend's sign. Double and Float follow IEEE 754. Numeric widening Int -> Long -> Double is implicit."
+strings = "String is java.lang.String (UTF-16 code units, immutable); interpolators s\"\", f\"\" (printf-style) and raw\"\" build strings; triple quotes need no escapes. Bytes are Array[Byte] (signed)."
+collections = "Immutable by default: List (linked), Vector, Map, Set (HashMap/HashSet: no stable order; ListMap and SortedMap keep one), with a large set of methods (map, filter, foldLeft, groupBy). Mutable ones live in scala.collection.mutable. sortBy/sorted are stable."
+generics = "Generics with variance annotations (+A, -A), bounds, type classes through given/using (Scala 3) or implicits (Scala 2), union and intersection types, opaque types, enums (Scala 3), traits with code and mixin order. Erased at run time except ClassTag. Macros and inline in Scala 3."
+concurrency = "JVM threads; Future and Promise on an ExecutionContext; effect libraries (cats-effect, ZIO) have fibers; actors (Akka/Pekko). Shared mutable state needs synchronisation or atomics."
+io = "scala.io.Source reads text, java.io/java.nio for the rest; println writes to Console.out (System.out). Exit status is sys.exit(n) (throws to unwind in some runners) or 0 at the end of main."
+globals = "An object is a lazily initialised singleton: its body runs on first use; lazy vals on first read; there are no static fields besides objects."
+structure = "Packages may span files and folders (the folder need not match); a file may hold several classes; companion objects carry what Java puts in statics. Visibility is public by default, private/protected with an optional scope (private[pkg]). sbt or Mill projects; main is @main def or def main(args: Array[String])."
+tests = "munit, ScalaTest (FunSuite test(\"..\"), FlatSpec \"..\" should, FunSpec it(\"..\")), specs2, ScalaCheck properties; run by sbt test (JUnit XML in target/test-reports); a test fails by throwing or by a failed assertion."
+
+# In faces: how code of this language (a kept test suite, a module still in it) calls code of another language
+# A target's out face (target.toml [[target.out_faces]]) with the same `way` is a layer the
+# pair can use; the boundary-designer reads both as hints. Keys: way, summary.
+
+[[source.in_faces]]
+way = "jvm"
+summary = "imports classes of the old packages from the classpath (Scala, Java or Kotlin compiled classes)"
+
+# how the parser reads the code (tak/core/syntax.py): the grammar of tree-sitter-language-pack; the queries are
+# in syntax.scm next to this file
+[syntax]
+grammar = "scala"

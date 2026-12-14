@@ -1,0 +1,10 @@
+# Build system meson: meson.build, set up into a build folder (meson-private/) and built by Ninja. Ninja refuses two
+# rules for one file, and meson names every output of a custom_target, so the parallel mistakes the make and cmake
+# checks look for cannot happen here: this profile has no check, only the deliverer's rules. Read by
+# tak/profiles/cards.py (load_build_system); RULES.md goes to the deliverer's brief.
+
+[build]
+summary = "meson: meson.build, set up into a build folder and built by Ninja"
+detect = ["meson-private/coredata.dat"]
+in_repo = ["meson.build"]
+mixed = "mixed.md"

@@ -1,0 +1,24 @@
+# Boundary kind binding: callers still in C++ use the module's C++ classes and C++ functions (names a linker sees
+# mangled: INIReader::Get), which no C symbol can stand for. The target keeps a core and adds a C++ facade: the
+# module's old headers rewritten with the same classes and signatures, whose bodies call the target's code through a
+# bridge. tak copies the facade headers over the old ones in every build of the callers, which are compiled again
+# unchanged and link the target's library. C names of the same edge cross as in c-abi. The target's half (its bridge
+# tool, crate types, unsafe paths, facade folder, library) is the out face `binding` of its target.toml
+# ([[target.out_faces]]; Rust: cxx); a target with no such face is not served by this card. Read by
+# tak/profiles/cards.py (load_boundary).
+
+[boundary]
+summary = "callers use C++ classes and functions: the target builds a C++ facade of the old headers (same classes and signatures) that calls its code, into its library"
+keep_globs = ["*.h", "*.hh", "*.hpp", "*.hxx", "*.h++", "*.inl", "*.def"]   # interface files stay in the mixed build;
+                                             # the ones that declare C++ names the callers use are the facade's
+export_check = "nm -gC -P --defined-only {artifact}"   # readable names: every C++ name the callers use, by its
+                                             # class (-P: one symbol a line, the name first: tak/boundary/objsyms.py)
+missing_symbol_regex = [                     # a build error naming what the crate must export (cls::name or name)
+  "undefined reference to [`'‘]([^'’]+)['’]",                       # GNU ld (it demangles)
+  "undefined symbol: ([^\\n]+)",                                                  # lld
+  "[`'‘](?:class |struct )?(?P<cls>[\\w:]+)['’] has no member named [`'‘](?P<name>\\w+)",   # g++
+  "no member named '(?P<name>\\w+)' in '(?:class |struct )?(?P<cls>[\\w:]+)'",                         # clang
+]
+caller_langs = ["cpp"]                       # C++ code (a module still in C++, a kept C++ suite, a native group)
+linkages = ["cpp", "c"]                      # C++ names, and the C names a C++ caller uses too
+# no link_defined / link_undefined / layout_dump: the c-abi kind reads the old build's link surface and layouts

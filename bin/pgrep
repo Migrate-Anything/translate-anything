@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# pgrep, pkill and pidwait as an agent of a run finds them (this folder is first on its PATH; `pkill` and `pidwait`
+# are links to this file): the system's own program, told to leave out the processes it runs under
+# (`--ignore-ancestors`). Every other argument, the output and the exit code are the system program's.
+#
+# Why: an agent that put a slow check in the background waits for it with a loop like
+#   while pgrep -f "tak verify harness source" > /dev/null; do sleep 15; done
+# The shell that runs the loop has those words in its own command line, so on Linux pgrep finds that shell and the
+# loop never ends: only the time limit of the command stops it, and the whole run stands waiting for that agent.
+# In the saved steps of 71 runs, 316 loops wait on `pgrep -f`; 80 of them (25%) ran to the command's time limit,
+# against 16 of 247 (6%) of the loops that wait on a process id. `pkill -f` has the same flaw the other way: it
+# ends the shell that asked (129 uses in those runs).
+# BSD's pgrep (macOS) leaves its ancestors out by itself; an older procps has no such flag: there the system
+# program runs as it is.
+name="$(basename "$0")"
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+real=""
+IFS=: read -ra dirs <<< "${PATH:-}"
+for d in "${dirs[@]}"; do
+  [[ -n $d && -x $d/$name && ! -d $d/$name ]] || continue
+  [[ "$(cd "$d" 2> /dev/null && pwd -P)" != "$here" ]] || continue
+  # another checkout of the kit on the PATH: its file is this one, and the two would start each other for ever
+  ! grep -qs 'tak: the system program without its ancestors' "$d/$name" || continue
+  real="$d/$name"
+  break
+done
+[[ -n $real ]] || { echo "$name: not found on PATH" >&2; exit 127; }
+if "$real" --help 2>&1 | grep -q -- '--ignore-ancestors'; then
+  exec "$real" --ignore-ancestors "$@"
+fi
+exec "$real" "$@"

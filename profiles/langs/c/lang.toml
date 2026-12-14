@@ -1,0 +1,161 @@
+# C: source-language facts (no target in mind). Every field is documented in tak/profiles/pairs.py (Side).
+
+[source]
+lang = "c"
+exts = [".c", ".h"]
+# reserved words: never the name of a free function or a type of the code (a parse slip that reads `else if (` as a
+# function), so never a name the tests call; a member may take one (JS `map.delete()`) and is not filtered
+keywords = ["auto", "break", "case", "char", "const", "continue", "default", "do", "double", "else", "enum",
+    "extern", "float", "for", "goto", "if", "inline", "int", "long", "register", "restrict", "return", "short",
+    "signed", "sizeof", "static", "struct", "switch", "typedef", "union", "unsigned", "void", "volatile", "while",
+    "_Alignas", "_Alignof", "_Atomic", "_Bool", "_Complex", "_Generic", "_Imaginary", "_Noreturn", "_Static_assert",
+    "_Thread_local"]
+# Best-effort build of the source for differential testing; the diff-harness-builder
+# agent may override it in .tak/difftest/config.json.
+build = "make"
+tests = ["tests/**/*.c", "tests/**/*.h", "test/**/*.c", "test/**/*.h", "**/*_test.c", "**/test_*.c"]
+# dependency scan: folders it does not read (installed packages, build output; dot folders are never read)
+skip_dirs = ["build", "dist"]
+loc_exclude = ["**/vendor/**", "**/third_party/**"]   # vendored / generated code left out of line counts
+# third-party dependencies: #include lines (and the manifests); probes are small C programs compiled with cc
+# what is a comment and a string (tak/core/lexical.py); a profile with none has nothing read as one
+lexical = { line_comments = ["//"], block_comments = [["/*", "*/"]], strings = [{ open = '"', close = '"' }], chars = true }
+import_scanner = "c_include"
+# build and project files of this language's code (the analysis lists them; make, cmake, meson, autotools: their
+# cards' in_repo)
+build_files = ["configure", "*.mk", "*.cmake", "SConstruct", "SConscript", "BUILD", "BUILD.bazel", "WORKSPACE", "MODULE.bazel",
+               "*.bzl", "*.gyp", "*.gypi", "*.gn", "*.gni", "moz.build", "library.json", "vcpkg.json", "conanfile.txt",
+               "conanfile.py", "justfile"]
+probe_run = "cc -o {tmp}/probe {file} {flags} && {tmp}/probe"
+# a failed source run whose output matches: it never reached its own code (a module or package not found or
+# not loaded, a snippet that did not compile): a broken setup, never an acceptance case's expected output
+setup_error = 'fatal error: [^:\n]+: No such file or directory|undefined reference to |cannot find -l\S+|error while loading shared libraries: '
+tools = ["cc"]
+native_build = "cc"     # code that stays C next to the target (role `boundary`): built by the crate `cc`
+linkage = "c"           # a linker sees a C name as it is (a boundary of kind c-abi carries it)
+# acceptance of a library: repos that include it; downstream code names the headers by file name
+dependents = "python3 {kit}/scripts/dependents_github.py {pkg} --gh-lang c --query 'include {{pkg}}'"
+import_form = "basename"
+# the standard and POSIX headers (never a file of the repo, never a package): an include of one links no two
+# modules, and system_decls reads the platform's names from them
+stdlib = [
+  "assert.h", "complex.h", "ctype.h", "errno.h", "fenv.h", "float.h", "inttypes.h", "iso646.h", "limits.h",
+  "locale.h", "math.h", "setjmp.h", "signal.h", "stdalign.h", "stdarg.h", "stdatomic.h", "stdbool.h", "stddef.h",
+  "stdint.h", "stdio.h", "stdlib.h", "stdnoreturn.h", "string.h", "tgmath.h", "threads.h", "time.h", "uchar.h",
+  "wchar.h", "wctype.h", "aio.h", "arpa/inet.h", "cpio.h", "dirent.h", "dlfcn.h", "fcntl.h", "fmtmsg.h", "fnmatch.h",
+  "ftw.h", "glob.h", "grp.h", "iconv.h", "langinfo.h", "libgen.h", "monetary.h", "mqueue.h", "ndbm.h", "net/if.h",
+  "netdb.h", "netinet/in.h", "netinet/tcp.h", "nl_types.h", "poll.h", "pthread.h", "pwd.h", "regex.h", "sched.h",
+  "search.h", "semaphore.h", "spawn.h", "strings.h", "stropts.h", "sys/ipc.h", "sys/mman.h", "sys/msg.h",
+  "sys/resource.h", "sys/select.h", "sys/sem.h", "sys/shm.h", "sys/socket.h", "sys/stat.h", "sys/statvfs.h",
+  "sys/time.h", "sys/times.h", "sys/types.h", "sys/uio.h", "sys/un.h", "sys/utsname.h", "sys/wait.h", "syslog.h",
+  "tar.h", "termios.h", "trace.h", "ulimit.h", "unistd.h", "utime.h", "utmpx.h", "wordexp.h", "sys/ioctl.h",
+  "sys/param.h", "sys/file.h", "getopt.h",
+]
+import_exts = [".h"]
+# the platform's own names (libc, POSIX): the standard headers that are here, through the C preprocessor (#defines
+# kept), read by the parser (syntax.scm). A repo file that declares one again (a Windows stand-in for getpid) does not make
+# it a link between modules.
+system_decls = '''for h in {headers}; do printf '#if __has_include(<%s>)\n#include <%s>\n#endif\n' "$h" "$h"; done | cc -E -dD -D_GNU_SOURCE -xc -'''
+# what the differential test reaches (tak/testing/diff/reach.py): hints for the harness-builder
+coverage = '''Build with `--coverage` (gcc or clang: -fprofile-arcs -ftest-coverage) and run with `GCOV_PREFIX={reach_dir}` (and GCOV_PREFIX_STRIP); then `gcovr --root . --object-directory {reach_dir} --json -` (or `gcov --json-format`) gives each file's lines with counts and each function's execution_count. Clang only: `-fprofile-instr-generate -fcoverage-mapping`, `LLVM_PROFILE_FILE={reach_dir}/%p.profraw`, then `llvm-profdata merge` and `llvm-cov export -format=lcov`.'''
+error_kind = '''C has no exception: the kind is what a caller tests, the return code, the library's status or error enum, or `errno` (print its name, `ENOENT`, from a table, not only `strerror`'s text).'''
+idiom = '''Structs with a clear owner (create and free functions in pairs), opaque types behind the public header, `static` for what a file keeps to itself. Errors are return codes or NULL, with details in an out-parameter or errno, checked by each caller. Arrays as a pointer plus a length, buffers that grow with realloc, an enum for kinds and a union with a tag field for a value of several kinds. Headers declare, .c files define.'''
+
+# Input files of a code generator that hold C code in their rules (grammar files): code to migrate, as C, when the
+# old build runs the tool; the target makes the same code with a tool of the same kind it lists (target.toml
+# grammar_tools; each tool's card: profiles/grammars/<tool>/tool.toml).
+# When the old build compiles the made file from git as it is (cmark's scanners.c), the made file is the code to
+# migrate and the input is material (tak checks it on the old build: analyze.base.remade). tool: the generator the
+# old build runs; detect: how its build rules name it (php-src's .l files run re2c, not flex: Zend/Makefile.frag).
+# A tool the kit has no card for (flex, dynasm) stops a `migrate` input; DynASM's .dasc (php-src's JIT)
+# stays C with the code around it (role `boundary`, a native group).
+[[source.embedded]]
+exts = [".re", ".l"]
+tool = "re2c"
+detect = 're2c'
+[[source.embedded]]
+exts = [".y"]
+tool = "bison"
+detect = 'bison|yacc'
+[[source.embedded]]
+exts = [".l"]
+tool = "flex"
+detect = '\bflex\b|\blex\b'
+[[source.embedded]]
+exts = [".dasc"]
+tool = "dynasm"
+detect = 'dynasm'
+
+# Program-wide decisions: questions the ROOT planner answers once for the whole program, with the
+# source and the spec as evidence (tak/units/decisions.py). `fact`: what this language itself says; `look`: what to
+# search for in the code. Every profile has the common ids (tak.units.decisions.COMMON); more may be added.
+
+[[decisions]]
+id = "text"
+ask = "Is the text this program reads, keeps and prints bytes or checked text, and what does it do with input that is not valid in the encoding (keep the bytes, replace them, reject, only when an option asks)?"
+fact = "A `char*` is bytes: nothing makes it UTF-8, and it ends at the first NUL unless a length goes with it (then it may hold NUL bytes). Code that checks UTF-8 does it on purpose: find where, and whether every path runs it."
+look = "UTF-8 checks and their options, where bytes are copied or printed as they are, NUL handling, length parameters next to char*"
+
+[[decisions]]
+id = "alloc"
+ask = "Can a caller give the program its own allocator or memory hooks, and which allocations go through them (all, the big blocks, the returned buffers only, none)?"
+fact = "A library may take a struct of function pointers (malloc/calloc/realloc/free) from the caller and allocate through it; a macro or a global hook may switch the allocator too."
+look = "structs of function pointers named like malloc/realloc/free, functions taking such a struct, allocator macros, the public header's allocator API"
+
+[[decisions]]
+id = "ownership"
+ask = "Who owns each piece of memory or data that crosses the public interface (the caller, the callee, a parent object), and when is it freed?"
+fact = "Ownership is a convention the code and its comments state: who calls free, which pointers are borrowed, which returned buffers the caller must free (and with which free)."
+look = "functions that free what they are given, returned pointers the docs say to free, *_free functions"
+
+[[decisions]]
+id = "errors"
+ask = "How are errors reported (return codes, a status the caller reads, exceptions, a message printed and an exit code), and which of them can the caller or the user see?"
+fact = "Errors are return codes or NULL, `errno`, an error field in a struct, or a message on stderr and an exit code; there are no exceptions."
+look = "return values checked by callers, errno, error fields, exit codes in main"
+
+[[decisions]]
+id = "globals"
+ask = "What state is global or static (caches, settings, tables filled at start), who changes it, and when?"
+fact = "`static` and file-level variables, tables filled once at start, and settings stored in globals."
+look = "static variables outside functions, init functions, tables"
+
+[[decisions]]
+id = "threads"
+ask = "Can the public interface be used from several threads, and which objects may move between threads or be used by two at once?"
+fact = "Nothing is thread safe unless the code locks; objects are plain memory any thread may touch."
+look = "pthread, locks, thread-local storage, the docs on thread safety"
+
+[[decisions]]
+id = "absent"
+ask = "Where a function of the program returns or keeps 'no value' (a None, null or NULL, a missing key, an unset field), what does the new code return there, and can a caller tell it from every real value (a zero value, an empty text, a root or default value)?"
+fact = "Only a pointer has a 'no value' (NULL); an int, an enum or a struct has none, so a missing value is a sentinel (-1, 0, an UNKNOWN member) or a separate flag, and 0 is often also a real value."
+look = "returns of None/null/NULL, get-style lookups and missing keys, optional fields, readers that answer only for some kinds of object"
+
+# What this language does, one text per heading of profiles/bridges/_template/RULES.md (facts, not rules:
+# the run composes a bridge from two cards when the kit has no hand-written one; tak/profiles/pairs.py)
+[semantics]
+memory = "Manual: the caller or callee mallocs and frees; ownership lives in documentation and naming, not in types. Pointers may alias, dangle, be NULL, or point into the middle of an array. A pointer plus a length is the usual array. Out-parameters return extra results. A library may let its caller give its own allocator."
+errors = "No exceptions. A function reports failure by a return code, a NULL pointer, or errno; callers may ignore it. Some code uses setjmp/longjmp for non-local exits."
+numbers = "int is at least 16 bits (32 in practice); char signedness varies by platform. Signed overflow is undefined behaviour; unsigned arithmetic wraps. Integer promotion and implicit conversions between widths and signs are silent. Shifts past the width are undefined. Floats follow the platform; printf %g/%e formats are libc's."
+strings = "A string is a char array ended by a NUL byte; C never promises any encoding. Text and binary data are the same type. Length is strlen (counts to the first NUL) or carried separately. Buffers are fixed-size and writes past the end are not checked."
+collections = "No built-in collections beyond fixed arrays and structs. Lists, trees, hash tables are hand-made with pointers, intrusive links, or indices. A union holds one of several types in the same memory. Order of anything is whatever the code builds."
+generics = "No generics. The preprocessor does textual substitution: #define constants, function-like macros, #ifdef feature switches, X-macros, token pasting. void* with a callback is the usual way to be generic."
+concurrency = "No threads in the language itself; POSIX threads, C11 threads or platform APIs are libraries. Plain memory is shared and unprotected unless the code adds locks or atomics. Signals interrupt code at any point."
+io = "stdio (printf family, fread, fwrite) and POSIX file descriptors. Output is bytes, with buffering the program may or may not flush. printf formats numbers by libc rules. Exit status is the return of main or exit()."
+globals = "File-level and static variables are common: tables filled once, counters, settings, caches. Initialisation order across files is not defined for runtime code; static data is set at load."
+structure = "Headers declare, .c files define; one translation unit per .c file; the linker joins them by symbol name. static hides a name inside a file. A public API is the set of functions declared in the public headers."
+tests = "No built-in test framework. Tests are programs with main that return a nonzero status on failure, or use a small framework by macros (assert, a vendored harness), built by make or cmake and run by the build system or a script."
+
+# In faces: how code of this language (a kept test suite, a module still in it) calls code of another language
+# A target's out face (target.toml [[target.out_faces]]) with the same `way` is a layer the
+# pair can use; the boundary-designer reads both as hints. Keys: way, summary.
+
+[[source.in_faces]]
+way = "c-abi"
+summary = "links C symbols declared in the old headers: the target's library in place of the old objects"
+
+# how the parser reads the code (tak/core/syntax.py): the grammar of tree-sitter-language-pack; the queries are
+# in syntax.scm next to this file
+[syntax]
+grammar = "c"

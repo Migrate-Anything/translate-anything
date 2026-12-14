@@ -1,0 +1,4 @@
+# GNU Bison (.y): an LALR(1) parser generator for C and C++.
+[tool]
+kind = "lr"
+summary = "GNU Bison, LALR(1) parser generator (C, C++)"

@@ -1,0 +1,126 @@
+# How tak starts one agent in Claude Code, as a process of its own with no person at the keyboard.
+# An agent program (a "harness": Claude Code, Codex, ...) has a card like this one, read by tak/driver/programs/harness.py;
+# what is particular to the program lives here, not in the kit's code. Only `program` and `args` are needed: a card
+# with no more starts an agent, and tak reads how it ended from the exit code alone.
+[harness]
+# the program's name on PATH (`tak doctor` looks for it), and the arguments that print its version
+program = "claude"
+version = ["--version"]
+# the name a session of the program has as a process (`/proc/<pid>/comm`, what `ps -o comm` prints; seen for a
+# person's session and for a `claude -p`). tak finds the session that drives a run by it: the nearest process of
+# this name above a `tak next` (tak/driver/dispatch.py driver_pid), so that two sessions on one run are told apart.
+# Read from this card alone: a driver is always a session of Claude Code. Left out: tak looks for no session
+process = "claude"
+# `tak doctor` only: the arguments that end with 0 when the program is logged in, and the version this card was tried
+# with (an older one on the machine is warned)
+login = ["auth", "status"]
+tested = "2.1.329"
+# the module of tak/driver/programs/ that reads what this program writes when an agent ends (its result, its cost);
+# left out: the exit code is all tak reads
+reader = "claude_code"
+# how a person talks a review over in a session of the program, which the runner (scripts/translate.sh) says when it
+# stops at one: {dir} the folder to start the session in, {args} the run's arguments. Left out: only how to review
+# by hand
+session = "cd {dir} && claude, then /translate-anything:translate {args}"
+# how the task reaches the agent: "arg" (the {prompt} hole of `args`) or "stdin"
+prompt = "arg"
+# The arguments that start one agent, in the order the program gets them. A {hole} is filled per agent:
+# {prompt} {model} {effort} {toolset} {budget} {kit} (the kit's folder) {ws} (the run's workspace) {cwd} (the folder
+# the agent starts in). An argument in brackets of its own is a group that is left out, whole, when one of its holes
+# has no value (a unit with no effort set gets no `--effort`).
+#   --plugin-dir: the kit as a plugin, for its agent files (`toolsets` below) and its guard hook
+#   --permission-mode bypassPermissions: nobody is there to answer a permission question
+#   --output-format stream-json --verbose: a line per event, so the log grows while the agent works (tak sees which
+#     agent stands still) and says when a usage limit it hit lifts; the result is the last line
+#   --disallowedTools: an agent that plans to wake up later never ends its turn, and the run waits on it
+args = ["-p", "{prompt}", ["--agent", "{toolset}"], ["--model", "{model}"], ["--effort", "{effort}"],
+        "--plugin-dir", "{kit}", "--permission-mode", "bypassPermissions", "--output-format", "stream-json", "--verbose",
+        ["--max-budget-usd", "{budget}"], "--disallowedTools", "ScheduleWakeup,CronCreate"]
+# One short question to the model (the same holes and groups): with no tools and no session kept, a few tokens.
+# tak asks it after a wait on the model's API, to see whether the API answers again.
+probe = ["-p", "{prompt}", "--output-format", "json", "--tools", "", "--no-session-persistence",
+         ["--model", "{model}"]]
+# the variable that says at how many tokens the program compacts a conversation: config `models.compact_window` is
+# set as it, for the driver and every agent. Left out: that config key does nothing for the program
+compact_window = "CLAUDE_CODE_AUTO_COMPACT_WINDOW"
+# variables unset for the driver and every agent while config `models.map` is set: each would undo the map (this
+# one gives every sub agent one model, whatever model the run set for it). Left out: none
+map_unset = ["CLAUDE_CODE_SUBAGENT_MODEL"]
+
+# The tool sets of the kit's agents (agents/*.md) -> the value of {toolset}. Claude Code names an agent file of
+# a plugin `<plugin>:<file>`; the plugin's name is the one of .claude-plugin/plugin.json, and workflows/swarm.js
+# starts the same files. A program that cannot limit an agent's tools has no such table.
+[harness.toolsets]
+unit-editor = "translate-anything:unit-editor"
+unit-writer = "translate-anything:unit-writer"
+unit-reader = "translate-anything:unit-reader"
+unit-master = "translate-anything:unit-master"
+
+# The kit's three tiers (tak/run/models.py TIERS) -> the value of {model}: the models a Claude Code run had when the
+# kit named them itself (tests/golden/models_claude_code.json keeps it so). The efforts need no table: Claude Code
+# takes the kit's five words (low, medium, high, xhigh, max) as they are.
+[harness.models]
+strong = "claude-opus-5-5"
+mid = "claude-sonnet-5-5"
+cheap = "claude-haiku-5-5"
+
+# The short names Claude Code takes for a model = the variable that says which model the name means. An agent gives
+# such a name to a sub agent it starts (the `model` argument of the Agent tool: opus, sonnet, haiku, fable), and tak
+# never sees that argument. For an agent that may start agents (the tool set unit-master), tak points each of these
+# variables at the agent's own model, so what it starts runs on the model the run set for it
+# (tak/driver/programs/harness.py own_model: what was seen and tried). Config `models.map` also goes by this table: the
+# variable of each short name it maps is pointed at the mapped model, for the driver and every agent (`models_env`).
+[harness.nicknames]
+opus = "ANTHROPIC_DEFAULT_OPUS_MODEL"
+sonnet = "ANTHROPIC_DEFAULT_SONNET_MODEL"
+haiku = "ANTHROPIC_DEFAULT_HAIKU_MODEL"
+fable = "ANTHROPIC_DEFAULT_FABLE_MODEL"
+
+# Set in the agent's environment. The driver of the Workflow route gets the first one only (scripts/lib.sh
+# runner_init): it waits long between its turns, so the 1-hour kind of prompt cache is the cheaper one for it, and
+# its own shell commands are short.
+#   CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS: without it, Claude Code stops what an agent left running in the background
+#     10 minutes after its last turn.
+#   CLAUDE_CODE_PROMPT_CACHE_TTL: the agent writes its prompt cache as the 5-minute kind (1.25 times the input price),
+#     as an agent of the Workflow route does. A `claude -p` is Claude Code's "main conversation", and an account on a
+#     plan gets the 1-hour kind for it (2 times the input price); an API key gets the 5-minute kind anyway, so there
+#     the line changes nothing. An agent of a run asks its model again within seconds, so 5 minutes hold; one that
+#     waits longer on a single command (a long build) writes its words again. Needs Claude Code 2.1.242; an older one
+#     does not read the variable and runs as before. The agents that own a whole job have their own value
+#     (`toolset_env` below).
+#     Measured on Claude Code 2.1.330, an account on a plan, on one scaffold unit of a small run, 10 tries each way:
+#     without the line every cache write was the 1-hour kind (408,180 tokens), with it every one the 5-minute kind
+#     (429,233 tokens); the same tokens cost 19% less, and the agents took as many turns (17.5 and 18 in the
+#     middle). And in the transcripts of 60 saved runs of the Workflow route, whose 9,360 agents wrote the
+#     5-minute kind: 5.5% of the agents wrote their words again after a wait, and the 5-minute kind still cost about
+#     10% less than the 1-hour kind would have. It cost more in 3 of the 60 (by 3.6% at most), each with a target
+#     whose builds take long: there up to 30% of the agents waited near 10 minutes on a command.
+#   BASH_MAX_TIMEOUT_MS: the longest one shell command of an agent may run when the agent asks for it (Claude Code's
+#     own ceiling is 10 minutes). The agent that owns a fix loop runs the whole measure in one command
+#     (`tak check run <n>`): in a C++ to C# translation one measure took 7 to 11 minutes, and a second try at it
+#     could not end either. An hour; the default of a command that asks for no time stays Claude Code's.
+[harness.env]
+CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS = "0"
+CLAUDE_CODE_PROMPT_CACHE_TTL = "5m"
+BASH_MAX_TIMEOUT_MS = "3600000"
+
+# Variables of the agents of one tool set alone (a key of `toolsets`), set over `env`. Left out: every agent gets
+# `env` as it is.
+#   unit-master, CLAUDE_CODE_PROMPT_CACHE_TTL: the agent that owns a whole job (the measure, a fix loop) writes its
+#     prompt cache as the 1-hour kind. It runs the whole measure in one command and waits on it, often over 5
+#     minutes, with all it has read so far behind it: each such wait lets a 5-minute cache go, and the next question
+#     writes the whole conversation again where it would have read it (25 times the price of a read). The agents it
+#     starts keep the 5-minute kind (Claude Code's own rule for a sub agent; this variable is the main
+#     conversation's).
+#     Counted in the transcripts of 7 runs (7 repos of 3,000 to 18,000 source lines, 7 pairs of languages, all
+#     running on one machine at once): the 22 agents of this tool set waited over 5 minutes 63 times and wrote 22.6
+#     million tokens of cache, 16.5 million of them a conversation written again. One of them waited 501 seconds on
+#     one check with 549,000 tokens behind it: the next question cost 27 times what a cache read would have. At the
+#     1-hour kind their cache writes cost about half (that half is 5.7% of what the 7 runs cost). For every other
+#     tool set of those runs the 5-minute kind stayed the cheaper one or as cheap, as the 60 saved runs above said.
+#     The same count on 6 runs of the kit's small test repo: cheaper in 4, dearer in the 2 whose agent waited once
+#     or never (by a third, and by 60%: 2 against 1.25 times the input price is the most it can lose).
+#     Tried on Claude Code 2.1.333, an account on a plan, one short question each way: "1h" wrote the 1-hour kind,
+#     "5m" the 5-minute kind, and a question of one kind read the cache the other had written.
+[harness.toolset_env.unit-master]
+CLAUDE_CODE_PROMPT_CACHE_TTL = "1h"

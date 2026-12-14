@@ -1,0 +1,177 @@
+# JavaScript (Node): target-language facts, the same for every source language. Fields: tak/profiles/pairs.py
+# What the language is, the same in both roles (lexical, idiom, coverage, error_kind, the [semantics] card, the
+# parser): profiles/langs/js/lang.toml.
+# (Target). One npm package at the target root (package.json); Node runs the code as it is (no compile step: the
+# check reads syntax, `node --check`). Tests are node:test files under test/ (*.test.js, .mjs, .cjs) run by Node with
+# JUnit on stdout. Commands run from the target root.
+
+[target]
+lang = "js"
+exts = [".js", ".mjs", ".cjs"]
+manifest = "package.json"
+module_dir = false
+# every syntax error of the code and the tests (`node --check` on each file; a wrong name is found when the line runs,
+# by the tests): one line `file:line: error: message` each
+check = '''node -e 'const { spawnSync } = require("child_process"), fs = require("fs"), path = require("path");
+const skip = new Set(["node_modules", "dist", "build", "coverage"]);
+let bad = 0;
+(function walk(d) {
+  for (const e of fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+    const p = path.join(d, e.name);
+    if (e.isDirectory()) { if (!skip.has(e.name) && !e.name.startsWith(".")) walk(p); continue; }
+    if (!/\.[cm]?js$/.test(e.name)) continue;
+    const r = spawnSync(process.execPath, ["--check", p], { encoding: "utf8" });
+    if (r.status === 0) continue;
+    bad = 1;
+    const t = r.stderr || "", at = t.match(/^.*:(\d+)$/m), why = t.match(/^\w*Error: .*$/m);
+    console.log(`${p}:${at ? at[1] : 1}: error: ${why ? why[0] : t.trim().split("\n").pop()}`);
+  }
+})(".");
+process.exit(bad);' '''
+diagnostics = "regex"
+diag_regex = '^(?P<file>[^\s:][^:\n]*\.[cm]?js):(?P<line>\d+): (?P<level>error|warning): (?P<text>.*)$'
+build = ""
+# Node's runner on the test files: JUnit XML on stdout (read), the spec report on stderr (why a file did not load:
+# JUnit drops it). A test that hangs fails alone after 10 minutes.
+test = "node --test --test-reporter=junit --test-reporter-destination=stdout --test-reporter=spec --test-reporter-destination=stderr --test-timeout=600000 {filter} 'test/**/*.test.*js'"
+test_parser = "junit"
+test_path = []
+test_filter = { one = "^{leaf_re}$", join = "|", arg = "--test-name-pattern={qexpr}" }
+test_env = {}
+stub_markers = ["throw null"]    # the scaffold's stub body: `throw null; // tak: todo` (string text is not read)
+forbidden = []
+forbidden_raw = []
+red_flags = { eval = '\beval[ \t]*\(|\bnew[ \t]+Function[ \t]*\(', with = '\bwith[ \t]*\(' }
+loc_exclude = ["**/*.min.js"]
+test_globs = ["test/**/*.test.js", "test/**/*.test.mjs", "test/**/*.test.cjs", "test/**/*.js", "test/**/*.mjs", "test/**/*.cjs"]
+# the tests the runner sees, without running them: each test file run alone by the kit's lister (runner/list.mjs,
+# the TS target's: node:test with every test body empty), its JUnit read like a round's
+test_list = { targets = "find test -name '*.test.*js' -not -path '*/node_modules/*' | LC_ALL=C sort", cmd = "node {target_dir}/runner/list.mjs {scope}", parser = "node_list_junit" }
+gitignore = ["/node_modules", "/.tak-test", "/dist", "/coverage"]
+binaries = ""
+out_dir = "dist"
+skip_dirs = ["node_modules", ".tak-test", "dist", "coverage"]
+tools = ["node"]
+fmt_fix = "prettier --write --log-level warn {files}"
+# acceptance snippets: one .js file each, run by Node in the case's folder (cwd {tmp}); it requires the program by a
+# path from its own folder (examples/ is in the target)
+snippet_run = "node {file}"
+snippet_file = "examples/acc_{id}.js"
+example_files = {}
+example_file = "main.js"
+example_run = "cd {dir} && node main.js"
+pkg_word = "npm package"
+spike_template = '''
+{{
+  "name": "tak-spike-{name}",
+  "private": true,
+  "dependencies": {{
+{deps}
+  }}
+}}
+'''
+spike_install = "npm install --no-audit --no-fund --ignore-scripts"
+symbols = {}
+gen_out_ext = "js"
+generator = { hook = "gets an npm script (`prebuild`, `pretest`) that runs the generator ({gen_pkg}, an {unit} of this repo) on these inputs and writes each `{out}` into its sources", hook_file = "package.json" }
+grammar_tools = []
+lockfile = "package-lock.json"
+std_only_rule = "No npm package at all: package.json has empty (or no) dependencies, devDependencies, peerDependencies and optionalDependencies, there is no lockfile that pins one and no node_modules/ folder. The code uses Node's own modules (node:fs, node:path...); the tests use node:test and node:assert."
+
+# the packages the code uses from outside: the kit's reader of npm's files (packages/npm.py, beside
+# this profile) prints them in the common form (tak/run/targetpkgs.py common_packages)
+[target.packages]
+reader = "json"
+files = ["package.json", "package-lock.json"]
+cmd = "python3 {target_dir}/packages/npm.py --skip node_modules .tak-test dist coverage"
+
+# [sample]: a small program of this target. The recipe this profile drafts carries its files, bad file, tests,
+# program and package (tak/run/recipe.py draft_of: the recipe-writer starts from it); `tak verify target`
+# (tak/cli/targetcheck.py) tries the profile on it. Read by that check only: stub, defs, code, build_dirs,
+# example, hang, bad.sibling, bad.message, a test's path, program.writes.
+[sample]
+example = '''console.log("ok");
+'''
+code = ["src/calc.js", "src/util.js", "examples/acc_probe_cwd.js"]
+build_dirs = ["node_modules/x/index.js", "dist/a.js", ".tak-test/t.js"]
+bad = { file = "src/calc.js", sibling = "src/util.js", message = "SyntaxError", text = '''function add(a, b) {
+  return a + b +;
+}
+
+function empty() {}
+
+module.exports = { add, empty };
+''' }
+tests = [
+  { path = "test/calc.test.js", name = "f is one", status = "pass" },
+  { path = "test/calc.test.js", name = "bad", status = "fail" },
+  { path = "test/calc.test.js", name = "grp > inner", status = "pass" },
+]
+stub = { fn_file = "src/stubs.js", string_file = "src/stub_str.js", fn = '''function f() {
+  {marker}; // tak: todo
+}
+
+module.exports = { f };
+''', string = '''// {marker}
+const s = "{marker}" + '{marker}' + `{marker}`;
+module.exports = { s };
+''' }
+package = { file = "package.json", name = "left-pad", text = '''{"name": "calc", "version": "1.0.0", "private": true, "dependencies": {"left-pad": "1.3.0"}}
+''' }
+# the sample program, run as an acceptance snippet in its case's folder: it reads the case's `in.txt`
+# and prints `prints`; (kit) it writes `writes` there, and leaves the target repo as it was
+program = { file = "examples/acc_probe_cwd.js", prints = "ok", files = { "in.txt" = "ok\n" }, writes = ["out.txt"] }
+defs = { "src/calc.js" = ["add", "Counter", "total", "empty"] }
+[sample.hang]
+files = { "test/zhang.test.js" = '''const { test } = require("node:test");
+
+test("hangs", () => new Promise(() => {}));
+''' }
+test = { path = "test/zhang.test.js", name = "hangs" }
+timeout = { from = "--test-timeout=600000", to = "--test-timeout=3000" }
+
+[sample.files]
+"package.json" = '''{"name": "calc", "version": "1.0.0", "private": true, "main": "src/calc.js"}
+'''
+"src/calc.js" = '''function add(a, b) {
+  return a + b;
+}
+
+class Counter {
+  #n = 0;
+  total() {
+    return this.#n;
+  }
+}
+
+function empty() {}
+
+module.exports = { add, Counter, empty };
+'''
+"src/util.js" = '''function f() {
+  return 1;
+}
+
+module.exports = { f };
+'''
+"test/calc.test.js" = '''const { test, describe, it } = require("node:test");
+const assert = require("node:assert/strict");
+const { f } = require("../src/util");
+
+test("f is one", () => { assert.equal(f(), 1); });
+test("bad", () => { assert.equal(f(), 2, "want 2"); });
+describe("grp", () => {
+  it("inner", () => {});
+});
+'''
+"examples/acc_probe_cwd.js" = '''const fs = require("fs");
+
+fs.writeFileSync("out.txt", fs.readFileSync("in.txt", "utf8"));
+console.log("ok");
+'''
+
+
+# node-module: callers in JavaScript or TypeScript require or import the module
+[[target.out_faces]]
+way = "node-module"
+summary = "the package's own files (package.json `main`/`exports`), which node callers `require` or `import` in place of the old module (the same entry file names and exports; CommonJS or ESM as the callers load it)"

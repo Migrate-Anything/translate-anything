@@ -1,0 +1,15 @@
+#!/bin/sh
+# Prints the kit's folder, the one above this file that holds bin/tak and scripts/translate.sh, for the Codex skill
+# beside it (SKILL.md). Codex does not put a plugin's bin/ on the session's PATH (Codex 0.170.0), and the skill's path
+# is all the session is given: the kit is copied under ~/.codex/plugins/cache/<marketplace>/<plugin>/<version>/, or
+# this folder is a link from a skills folder (readlink finds the kit behind it).
+d=$(dirname "$(readlink -f "$0")")
+while [ "$d" != / ]; do
+  if [ -x "$d/bin/tak" ] && [ -f "$d/scripts/translate.sh" ]; then
+    echo "$d"
+    exit 0
+  fi
+  d=$(dirname "$d")
+done
+echo "no kit (a folder with bin/tak and scripts/translate.sh) above $0: install the kit as a Codex plugin (README, Install)" >&2
+exit 1

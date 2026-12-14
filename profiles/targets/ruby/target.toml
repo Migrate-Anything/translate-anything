@@ -1,0 +1,176 @@
+# Ruby: target-language facts, the same for every source language. Fields: tak/profiles/pairs.py (Target). The
+# What the language is, the same in both roles (lexical, idiom, coverage, error_kind, the [semantics] card, the
+# parser): profiles/langs/ruby/lang.toml.
+# interpreter and its bundled gems (minitest): no `bundle install` in the kit's commands (a std_only run allows no
+# other gem; the delivery's Gemfile and gemspec are the deliverer's). The code is a gem layout, lib/<name>.rb and
+# lib/<name>/*.rb; tests under test/ (*_test.rb), minitest classes, run by the kit's runner (runner/tak_test.rb,
+# JUnit XML out). Commands run from the target root.
+
+[target]
+lang = "ruby"
+exts = [".rb"]
+manifest = "Gemfile"
+manifest_metadata = false        # a gemspec holds the gem's description, the Gemfile does not
+module_dir = false
+# every syntax error and warning of the code and the tests (`ruby -wc` on each file; Ruby has no compile step: a name
+# that does not exist is found when the line runs, by the tests); the `> 4 |` lines are indented so they read as the
+# lines of their error
+check = '''mkdir -p .tak-build && s=0 && for f in $(find . \( -path ./.git -o -path ./.tak-build -o -path ./.tak-test -o -path ./vendor -o -path ./pkg -o -path ./tmp \) -prune -o -name '*.rb' -print | sed 's|^\./||' | LC_ALL=C sort); do ruby -wc "$f" > /dev/null 2> .tak-build/rb.txt || s=1; sed 's/^>/ >/' .tak-build/rb.txt; done; exit $s'''
+diagnostics = "regex"
+# `ruby: lib/x.rb:4: syntax errors found (SyntaxError)` then its indented lines; `lib/x.rb:3: warning: ...`
+diag_regex = '^(?:ruby: )?(?P<file>[^\s:][^:\n]*\.rb):(?P<line>\d+): (?:(?P<level>warning): )?(?P<text>.*)$'
+build = ""
+# the kit's runner: each test file in a child process, JUnit XML on stdout, a line per failure on stderr. A test that
+# hangs fails alone after 10 minutes.
+test = "ruby {target_dir}/runner/tak_test.rb --tests test --timeout 600 {filter}"
+test_parser = "junit"
+test_path = []
+test_filter = { one = "{path}#{name}", join = ",", arg = "--only {qexpr}" }
+test_env = {}
+stub_markers = ["raise NotImplementedError"]   # the scaffold's stub body: `raise NotImplementedError # tak: todo`
+forbidden = []
+forbidden_raw = []
+red_flags = { eval = '\b(?:eval|instance_eval|class_eval)[ \t(]', send = '\.send[ \t]*\(', monkey = '^[ \t]*class[ \t]+(?:String|Integer|Array|Hash|Object|Kernel)\b' }
+loc_exclude = []
+test_globs = ["test/**/*_test.rb", "test/**/test_*.rb"]
+test_list = { targets = "", cmd = "ruby {target_dir}/runner/tak_test.rb --list {scope} --tests test", parser = "junit_list" }
+gitignore = ["/.tak-build", "/.tak-test", "/pkg", "/vendor/bundle", "/.bundle"]
+binaries = ""
+out_dir = "pkg"
+skip_dirs = [".tak-build", ".tak-test", "pkg", "vendor", "tmp"]
+tools = ["ruby"]
+fmt_fix = ""                     # no formatter comes with Ruby (rubocop is a gem)
+# acceptance snippets: one .rb file each, run with the target's lib/ on the load path, in the case's folder
+snippet_run = "ruby -I{target}/lib {file}"
+snippet_file = "examples/acc_{id}.rb"
+example_files = {}
+example_file = "main.rb"
+example_run = "cd {dir} && ruby main.rb"
+# third-party dependencies: the Gemfile's `gem` lines and the gemspecs' dependencies, printed in the recipe's form
+pkg_word = "gem"
+symbols = {}
+gen_out_ext = "rb"
+generator = { hook = "gets a Rake task run before the tests that runs the generator ({gen_pkg}, a {unit} of this repo) on these inputs and writes each `{out}` into lib/", hook_file = "Rakefile" }
+grammar_tools = []
+lockfile = "Gemfile.lock"
+std_only_rule = "Only Ruby and its default and bundled gems (json, set, minitest...): the Gemfile and the gemspec name no other gem, there is no vendor/bundle folder. The tests are minitest classes run by the kit's runner."
+
+[target.packages]
+reader = "json"
+files = ["Gemfile", "Gemfile.lock"]
+cmd = '''python3 -c 'import json, pathlib, re
+out = []
+for f in sorted(pathlib.Path(".").glob("Gemfile")) + sorted(pathlib.Path(".").glob("*.gemspec")):
+    for m in re.finditer(r"(?m)^\s*(?:gem|\w+\.add_(?:runtime_|development_)?dependency)\s*\(?\s*[\x22\x27]([\w.-]+)[\x22\x27](?:\s*,\s*[\x22\x27]([^\x22\x27]+)[\x22\x27])?", f.read_text()):
+        out.append({"name": m.group(1), "version": m.group(2) or "", "file": str(f)})
+print(json.dumps({"packages": out}))' '''
+
+# [sample]: a small program of this target. The recipe this profile drafts carries its files, bad file, tests,
+# program and package (tak/run/recipe.py draft_of: the recipe-writer starts from it); `tak verify target`
+# (tak/cli/targetcheck.py) tries the profile on it. Read by that check only: stub, defs, code, build_dirs,
+# example, hang, bad.sibling, bad.message, a test's path, program.writes.
+[sample]
+example = '''puts "ok"
+'''
+code = ["lib/calc.rb", "lib/calc/util.rb", "examples/acc_probe_cwd.rb"]
+build_dirs = ["pkg/x.rb", ".tak-test/t.rb", "vendor/bundle/g.rb"]
+bad = { file = "lib/calc.rb", sibling = "lib/calc/util.rb", message = "SyntaxError", text = '''require_relative "calc/util"
+
+module Calc
+  def self.add(a, b)
+    a + b +
+  end
+end
+''' }
+tests = [
+  { path = "test/calc_test.rb", name = "CalcTest > test_add", status = "pass" },
+  { path = "test/calc_test.rb", name = "CalcTest > test_bad", status = "fail" },
+  { path = "test/calc_test.rb", name = "CalcTest > test_other", status = "pass" },
+]
+stub = { fn_file = "lib/calc/stubs.rb", string_file = "lib/calc/stub_str.rb", fn = '''module Calc
+  def self.stubbed
+    {marker} # tak: todo
+  end
+end
+''', string = '''# {marker}
+module Calc
+  STUB_TEXT = "{marker}" + '{marker}'
+end
+''' }
+package = { file = "Gemfile", name = "rainbow", text = '''source "https://rubygems.org"
+
+gem "rainbow", "~> 3.1"
+''' }
+# the sample program, run as an acceptance snippet in its case's folder: it reads the case's `in.txt`
+# and prints `prints`; (kit) it writes `writes` there, and leaves the target repo as it was
+program = { file = "examples/acc_probe_cwd.rb", prints = "ok", files = { "in.txt" = "ok\n" }, writes = ["out.txt"] }
+defs = { "lib/calc.rb" = ["Calc", "add", "empty", "Counter", "total", "LIMIT"] }
+[sample.hang]
+files = { "test/zhang_test.rb" = '''require "minitest/autorun"
+
+class ZHangTest < Minitest::Test
+  def test_hang
+    sleep
+  end
+end
+''' }
+test = { path = "test/zhang_test.rb", name = "ZHangTest > test_hang" }
+timeout = { from = "--timeout 600", to = "--timeout 3" }
+
+[sample.files]
+"Gemfile" = '''source "https://rubygems.org"
+'''
+"lib/calc.rb" = '''require_relative "calc/util"
+
+module Calc
+  LIMIT = 3
+
+  def self.add(a, b)
+    a + b
+  end
+
+  def self.empty; end
+
+  class Counter
+    def initialize
+      @n = 0
+    end
+
+    def total
+      @n
+    end
+  end
+end
+'''
+"lib/calc/util.rb" = '''module Calc
+  module Util
+    def self.one
+      1
+    end
+  end
+end
+'''
+"test/calc_test.rb" = '''require "minitest/autorun"
+require "calc"
+
+class CalcTest < Minitest::Test
+  def test_add
+    assert_equal 3, Calc.add(1, 2)
+  end
+
+  def test_bad
+    assert_equal 3, Calc.add(1, 1), "want 3"
+  end
+
+  def test_other
+    assert_equal 1, Calc::Util.one
+  end
+end
+'''
+"examples/acc_probe_cwd.rb" = '''File.write("out.txt", File.read("in.txt"))
+puts "ok"
+'''
+
+
+# no out face: code of another language reaches a Ruby program through a program of it (the boundary-designer's
+# program way: one JSON request a line on stdin)

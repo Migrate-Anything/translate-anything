@@ -1,0 +1,324 @@
+# Rust: target-language facts, the same for every source language. Fields: tak/profiles/pairs.py (Target).
+# What the language is, the same in both roles (lexical, idiom, coverage, error_kind, the [semantics] card, the
+# parser): profiles/langs/rust/lang.toml.
+# A new target: copy this file and fill every field with the language's own commands, readers and regexes.
+
+[target]
+lang = "rust"
+exts = [".rs"]
+manifest = "Cargo.toml"
+module_dir = true                # src/a.rs keeps its submodules in src/a/ (so src/a/b.rs is under src/a.rs)
+check = "cargo check --workspace --all-targets --message-format=json"
+check_scope = "cargo check -p {scope} --all-targets --message-format=json"
+diagnostics = "cmd:python3 {target_dir}/runner/cargo.py build"
+build = "cargo build --workspace --release"
+test_build = "cargo test --workspace --no-run --message-format=json"
+test = "cargo nextest run --workspace --no-fail-fast --tool-config-file tak:{target_dir}/nextest.toml --message-format libtest-json-plus"
+test_parser = "cmd:python3 {target_dir}/runner/nextest.py results"   # the kit's reader of nextest (runner/)
+# some tests only: a nextest filterset by test name (a
+# binary_id() that matches no binary fails the whole filterset; a name in two binaries just runs both)
+test_filter = { one = "test(={name})", join = " | ", arg = "-E '{expr}'" }
+test_env = { NEXTEST_EXPERIMENTAL_LIBTEST_JSON = "1", RUST_BACKTRACE = "1" }
+# the programs these commands run (`cargo nextest` is the program cargo-nextest): what `tak doctor` lists and what
+# a yolo run's installer is asked for when the machine lacks one
+tools = ["cargo", "cargo-nextest"]
+stub_markers = ["todo!(", "unimplemented!("]
+# the code formatted the Rust way before each test round (tak/testing/target/fmt.py); the edition of the kit's manifests
+fmt_fix = "rustfmt --edition 2021 {files}"
+forbidden = ['\bunsafe\b']
+red_flags = { unsafe = '\bunsafe\b', unwrap = '\.unwrap\(\)' }   # counted in the run log (production code)
+loc_exclude = []             # extra globs left out of line counts (tests are left out already)
+test_globs = ["**/tests/**/*.rs"]
+# the tests the runner sees, without running them: each test binary's tests (a macro's too, not one in a comment);
+# `targets` says which file is the root of each binary, so a test's module path leads to its file
+test_list = { cmd = "cargo nextest list --message-format json $(python3 {target_dir}/runner/nextest.py scope {scope})", parser = "cmd:python3 {target_dir}/runner/nextest.py list" }
+gitignore = ["/target", "**/*.rs.bk"]
+binaries = "target/release/*"
+out_dir = "target"           # where builds write (never code to check); kept suites get it as $TAK_TARGET_DIR
+out_dir_env = "CARGO_TARGET_DIR"
+# a helper program with a crate of its own (a code generator rewritten in Rust, tak/units/gen.py)
+tool_build = "cargo build --release --manifest-path {dir}/Cargo.toml"
+tool_run = "{target_dir}/release/{name}"
+manifest_names = ["package.name", "lib.name"]   # each must be the module's name (tak links the library by it)
+manifest_name_fold = "-"          # Cargo turns - into _ in a crate's name
+gen_out_ext = "rs"               # what it writes for the modules: <out>/<input>.rs, from `--emit rust`
+generator = { hook = "gets a build.rs that calls the generator's library on these inputs and `include!`s each `{out}` it writes (a build-dependency on the generator {unit}, by path)", hook_file = "build.rs" }
+# the parser and lexer generators the build can run (cards: profiles/grammars/<tool>/tool.toml); a grammar file
+# of the source is rewritten for one of the same kind, the first one the default (tak/units/grammar.py)
+grammar_tools = ["re2c", "grmtools", "lalrpop"]
+tool_archive = "{target_dir}/release/build/{name}-*/out/*.a"   # what the crate `cc` builds from a native group
+# acceptance snippets: {target} {file} {name} {tmp}. tak runs it with cwd {tmp}, the case's folder, where the case's
+# files are: build in the target without changing folder (--manifest-path) or in a subshell `( cd {target} && ... )`,
+# never `cd {target} && <program>` (the program would read and write the target repo; tak verify target checks it)
+snippet_run = "cargo run -q --release --manifest-path {target}/Cargo.toml --example {name}"
+# where a snippet's code goes: {id} is the only name tak fills in it (a word like <crate> here was read as text tak
+# leaves, and dropped, by the recipe-writers of two runs). In a workspace with no root package the file goes in the
+# examples/ of a member crate: cargo's --example finds an example in any member.
+snippet_file = "examples/acc_{id}.rs"
+# one program of the target, for the runnable examples of a bridge (tak/phases/analyze/examples.py)
+example_files = { "Cargo.toml" = '''[package]
+name = "example"
+version = "0.0.0"
+edition = "2021"
+''' }
+example_file = "src/main.rs"
+example_run = "cd {dir} && cargo run -q --release"
+# third-party dependencies (deps phase)
+pkg_word = "crate"
+spike_template = '''
+[package]
+name = "{name}"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+{deps}
+'''
+spike_env = { CARGO_TARGET_DIR = "{deps}/build/cargo-target" }
+crate_use_regex = '(?<![\w:]){crate}::'
+# the items the code defines, as rustdoc sees them (tak/testing/target/symbols.py): a function a macro writes too, each method
+# with the type of its impl; private and hidden items too. rustdoc's JSON is unstable, RUSTC_BOOTSTRAP lets a stable
+# toolchain write it; its own build folder ({out}) keeps the usual build's. It does not read function bodies, so an
+# error inside one does not stop it; test code is not in it (the parser reads those files: langs/rust/syntax.scm)
+symbols = { cmd = "rm -f {out}/doc/*.json && RUSTC_BOOTSTRAP=1 CARGO_TARGET_DIR={out} RUSTDOCFLAGS='-Z unstable-options --output-format json --document-private-items --document-hidden-items' cargo doc --workspace --no-deps --quiet && python3 {target_dir}/symbols/rustdoc.py {out}", parser = "tak_json" }
+lockfile = "Cargo.lock"
+# a run with config std_only (no package from outside the workspace)
+std_only_rule = "Only Rust's standard library (std, core, alloc): no crate from crates.io or git, and no copy of a third-party crate in the repo. Manifests depend only on the workspace's own path crates; Cargo.lock lists workspace members only."
+std_only_native = "no crate: its build script runs the C compiler itself with std::process::Command (the CC environment variable, else `cc`) on each file into OUT_DIR, makes a static library of the objects with `ar crs` (AR, else `ar`) in OUT_DIR, and prints `cargo:rustc-link-search=native=<OUT_DIR>` and `cargo:rustc-link-lib=static=<name>`"
+
+
+# the packages the code uses from outside: the kit's reader of cargo's files (packages/cargo.py, beside
+# this profile) prints them in the common form (tak/run/targetpkgs.py common_packages)
+[target.packages]
+reader = "json"
+files = ["Cargo.toml", "Cargo.lock"]
+cmd = "python3 {target_dir}/packages/cargo.py --skip target"
+
+# The export layer of a module moved to Rust while C code still calls it (c-abi boundary): the #[repr(C)] types C reads
+# straight from memory live in src/ffi/, and tak drafts src/ffi/layout.rs there (the hint layout.draft, which the
+# scaffolder writes): asserts at compile time on each field's byte, the size and the alignment
+# (tak/boundary/layout.py). {path} is the type as layout.rs names it.
+[target.layout]
+export_dir = "src/ffi"
+file = "layout.rs"
+comment = "//"
+header = ["#![allow(unused_imports, clippy::all)]", "use ::core::mem::{align_of, offset_of, size_of};"]
+field = 'const _: () = assert!(offset_of!({path}, {field}) == {offset}, "{type}.{name}: C reads it at byte {offset}");'
+size = 'const _: () = assert!(size_of::<{path}>() == {size}, "{type}: C sees {size} bytes");'
+align = 'const _: () = assert!(align_of::<{path}>() == {align}, "{type}: C aligns it to {align} bytes");'
+enum_size = 'const _: () = assert!(size_of::<{path}>() == {size}, "{type}: C sees {size} bytes");'
+enumerator = 'const _: () = assert!({prefix}::{ident} as i64 == {value}, "{type}: {name} is {value} in C");'
+brief = """exports list each one with its file in the crate's {dir}/: a #[repr(C)] struct or union with the
+SAME type name and field names as C (r#type for a Rust keyword; a typedef name may be a type alias
+of the tag's struct), fields `pub`; an enum is a type alias of its integer with each value a
+`pub const` of the C enumerator's name, in the same file. The core works on these structs
+themselves (C reads the memory Rust writes), not on copies. Only these types keep C's names and
+layout: the code that works on them is still written the Rust way (methods on the struct, a safe
+handle, a match on the kind) and lives in the core, not in {dir}/, and a type C does not read
+(not in the table) is Rust's own design. List {dir}/{file} in ROOT's owned
+files: its scaffolder writes it from tak's draft (the hint layout.draft): compile-time checks of
+every size and offset, from the old build, so a field out of place fails the build."""
+path_prefix = "super"
+path_sep = "::"
+path_skip = ["mod"]
+mod_files = ["mod.rs", "../ffi.rs"]
+mod_decl = "mod layout; // tak: the C layout checks (layout.rs)"
+mod_regex = '^\s*(pub(\([^)]*\))?\s+)?mod\s+layout\s*;'
+raw_ident = "r#{name}"
+reserved = ["as", "break", "const", "continue", "else", "enum", "extern", "false", "fn", "for", "if", "impl", "in",
+            "let", "loop", "match", "mod", "move", "mut", "pub", "ref", "return", "static", "struct", "trait", "true",
+            "type", "unsafe", "use", "where", "while", "async", "await", "dyn", "abstract", "become", "box", "do",
+            "final", "macro", "override", "priv", "typeof", "unsized", "virtual", "yield", "try", "gen"]
+raw_never = ["self", "Self", "super", "crate", "_"]
+
+# `tak verify target rust` (tak/cli/targetcheck.py): a small crate the kit's readers are tried on. A test's path is
+# its test binary as the round reads it (package/binary name: `probe/t` for tests/t.rs, `probe/probe` for the lib),
+# its name the function's (with its module path: `tests::inner`).
+# [sample]: a small program of this target. The recipe this profile drafts carries its files, bad file, tests,
+# program and package (tak/run/recipe.py draft_of: the recipe-writer starts from it); `tak verify target`
+# (tak/cli/targetcheck.py) tries the profile on it. Read by that check only: stub, defs, code, build_dirs,
+# example, hang, bad.sibling, bad.message, a test's path, program.writes.
+[sample]
+example = '''fn main() { println!("ok"); }
+'''     # a program that prints ok: example_run builds and runs it (tak verify target)
+code = ["src/lib.rs", "src/util.rs", "examples/acc_probe_cwd.rs"]                    # the files read as production code (tests and target/ are not)
+build_dirs = ["target/debug/build/x/out/gen.rs"]        # build output: must not be read as code
+bad = { file = "src/lib.rs", sibling = "src/util.rs", message = "mismatched types", text = '''pub mod util;
+
+pub fn add(a: i32, b: i32) -> i32 {
+    let s: String = 1;
+    a + b
+}
+''' }
+tests = [
+  { path = "probe/t", name = "adds", status = "pass" },
+  { path = "probe/t", name = "fails", status = "fail" },
+  { path = "probe/t", name = "other", status = "pass" },
+  { path = "probe/probe", name = "tests::inner", status = "pass" },     # a lib's own test: its binary is named apart
+]
+stub = { fn_file = "src/stubs.rs", string_file = "src/stub_str.rs", fn = '''pub fn f() -> i32 {
+    {marker})
+}
+''', string = '''// {marker})
+pub const S: &str = "{marker})";
+pub const R: &str = r#"{marker})"#;
+''' }
+package = { file = "Cargo.toml", name = "serde", text = '''[package]
+name = "probe"
+version = "0.0.0"
+edition = "2021"
+
+[dependencies]
+serde = "1"
+''' }
+# the sample program, run as an acceptance snippet in its case's folder: it reads the case's `in.txt`
+# and prints `prints`; (kit) it writes `writes` there, and leaves the target repo as it was
+program = { file = "examples/acc_probe_cwd.rs", prints = "ok", files = { "in.txt" = "ok\n" }, writes = ["out.txt"] }
+defs = { "src/lib.rs" = ["add", "Counter", "total", "empty"] }
+
+# a test that never ends fails alone (the runner's time limit, nextest.toml, is cut to 2 s for the probe)
+[sample.hang]
+files = { "tests/zhang.rs" = '''#[test]
+fn hangs() {
+    loop {
+        std::thread::sleep(std::time::Duration::from_secs(1));
+    }
+}
+''' }
+test = { path = "probe/zhang", name = "hangs" }
+timeout = { file = "nextest.toml", from = 'period = "60s", terminate-after = 5', to = 'period = "1s", terminate-after = 2' }
+
+[sample.files]
+"Cargo.toml" = '''[package]
+name = "probe"
+version = "0.0.0"
+edition = "2021"
+
+[dependencies]
+'''
+"src/lib.rs" = '''//! A probe crate.
+pub mod util;
+
+/// Adds.
+pub fn add(a: i32, b: i32) -> i32 {
+    a + b
+}
+
+/// Keeps a total.
+pub struct Counter {
+    n: i32,
+}
+
+impl Counter {
+    /// Reads the total.
+    pub fn total(&self) -> i32 {
+        self.n
+    }
+}
+
+/// Does nothing.
+pub fn empty() {}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn inner() {
+        assert_eq!(super::add(2, 2), 4);
+    }
+}
+'''
+"src/util.rs" = '''/// One.
+pub fn one() -> i32 {
+    1
+}
+'''
+"tests/t.rs" = '''use probe::{add, util};
+
+#[test]
+fn adds() {
+    assert_eq!(add(1, 2), 3);
+}
+
+#[test]
+fn fails() {
+    assert_eq!(util::one(), 2, "want 2");
+}
+
+#[test]
+fn other() {}
+'''
+"examples/acc_probe_cwd.rs" = '''fn main() {
+    let s = std::fs::read_to_string("in.txt").expect("in.txt in the case's folder");
+    std::fs::write("out.txt", s).expect("out.txt");
+    println!("ok");
+}
+'''
+
+
+# Out faces: how code of another language calls code of this target. Keys: FACE_KEYS in
+# tak/profiles/profilecheck.py. A face whose `way` names a card (profiles/boundaries/<way>) is that card's target half; the
+# boundary-designer reads them as hints and writes its own build words in its answer. A source language's in faces
+# (lang.toml [[source.in_faces]]) with the same `way` match one of these.
+
+# c-abi: callers still in C or C++ link C symbols
+[[target.out_faces]]
+way = "c-abi"
+summary = "functions exported with C names (`#[no_mangle] pub extern \"C\" fn` in `src/ffi/`) in the crate's staticlib, linked by the old C build in place of the old code"
+build_types = ["rlib", "staticlib"]          # the module's crate builds both: Rust callers use the rlib
+unsafe_allowed_in = ["src/ffi/**"]           # the export layer only, relative to the module's crate
+artifact = "release/lib{package}.a"            # relative to the target's build dir (CARGO_TARGET_DIR)
+build_cmd = "cargo build --release -p {package}"
+link_libs = "-lpthread -ldl -lm"             # on Linux: what a Rust staticlib needs on the C link line
+drop_hint = "A layer with facade headers also has their build in the crate's build.rs and its bridge crates in the manifest: take them out with it."
+crates = ["libc"]                           # the export layer may use it besides the dependency lock
+rules = "export-c-rules.md"
+hybrid = "export-c-hybrid.md"
+std_only = "no `libc` crate: take the C types from `core::ffi` (`c_char`, `c_int`, `c_void`, `CStr`), and declare the C library functions the layer calls (`malloc`, `free`, ...) yourself in `src/ffi/` in an `extern \"C\"` block (the C library is linked anyway)"
+# C-library symbols required by the target runtime, unwinder, and startup code when linked with library_fix.
+library_imports_runtime = [
+    "malloc", "calloc", "realloc", "free", "posix_memalign",          # the allocator
+    "memcpy", "memmove", "memset", "memcmp", "bcmp", "strlen", "abort",   # what the compiler calls on its own
+    "pthread_*", "__tls_get_addr", "__cxa_thread_atexit_impl", "gettid", "syscall", "poll",   # threads, thread
+                                                                      # locals, locks (futex), std's start checks
+    "dl_iterate_phdr", "_dl_find_object",                             # the unwinder finds the code's frames
+    "write", "writev", "getenv", "__errno_location", "__xpg_strerror_r",   # a panic's message (RUST_BACKTRACE)
+    "open", "open64", "close", "read", "readlink", "realpath", "getcwd", "lseek", "lseek64", "stat", "stat64",
+    "fstat", "fstat64", "statx", "mmap", "mmap64", "munmap",          # a panic's backtrace reads the program file
+    "getrandom",                                                      # HashMap's random seed
+    "__cxa_finalize", "__gmon_start__", "_ITM_deregisterTMCloneTable", "_ITM_registerTMCloneTable",   # every
+]                                                                     # shared library cc links has these
+# names no reason lets in while the old library takes none of the same group: a library that runs other programs or
+# looks up functions at run time could be doing its work somewhere else (graders check both). With --gc-sections
+# none of the seven libraries above takes one; without it every one took execvp, fork, posix_spawn* and dlsym.
+library_imports_groups = { "runs other programs" = ["exec*", "fork", "vfork", "posix_spawn*", "pidfd_spawn*", "system", "popen"], "looks up functions at run time" = ["dlopen", "dlmopen", "dlsym", "dlvsym"] }
+library_fix = "build the shared library from the crate's staticlib with the C compiler, `cc -shared -o <lib> -Wl,--whole-archive lib<crate>.a -Wl,--no-whole-archive -Wl,--gc-sections -static-libgcc` (plus -Wl,-soname and the version script): the unwinder then sits inside, so it needs only the C library and the loader, and --gc-sections drops the parts of Rust's std no exported function reaches (without it the library takes execvp, fork, posix_spawn and dlsym from the C library, and names an older C library lacks). `ld -shared` alone leaves the unwinder's names (_Unwind_*) undefined, so dlopen fails, and a `cdylib` always needs libgcc_s"
+library_hide = "no #[no_mangle] / pub extern on internal items, or a version script"   # a delivered library exports more names than the old one
+
+# binding: callers still in C++ use the module's C++ classes (profiles/boundaries/binding)
+[[target.out_faces]]
+way = "binding"
+summary = "a cxx bridge (`src/ffi/mod.rs`) and a C++ facade of the old headers (same classes and signatures) compiled by build.rs into the crate's staticlib"
+build_types = ["rlib", "staticlib"]
+unsafe_allowed_in = ["src/ffi/**"]           # the bridge and the C names' export layer, relative to the crate
+facade_dir = "src/ffi/include"               # the facade headers, each at the old header's path under it
+artifact = "release/lib{package}.a"
+build_cmd = "cargo build --release -p {package}"
+link_libs = "-lstdc++ -lpthread -ldl -lm"    # the C++ standard library (the facade's code) and what a Rust staticlib needs
+crates = ["cxx", "cxx-build"]                # the crates the layer may use besides the dependency lock
+# no std_only: the bridge needs cxx, so in a std_only run the boundary-designer finds a way with no crate (check boundary.std_only)
+drop_hint = "A layer with facade headers also has their build in the crate's build.rs and its bridge crates in the manifest: take them out with it."
+rules = "binding-rules.md"
+hybrid = "binding-hybrid.md"
+
+# python-module: callers in Python import an extension module
+[[target.out_faces]]
+way = "python-module"
+summary = "a PyO3 extension module (crate-type cdylib, pyo3 with the extension-module feature) named as the module the callers import, or a private native module under a thin Python package that keeps the old module paths and names"
+build_types = ["cdylib"]
+unsafe_allowed_in = ["src/ffi/**", "src/py*.rs"]
+artifact = "release/lib{package}.so"           # renamed to <module>.so (or <module>.abi3.so) where the callers import it
+build_cmd = "cargo build --release -p {package}"
+crates = ["pyo3"]

@@ -1,0 +1,3 @@
+- One test, by hand (from the target root): `python3 <kit>/profiles/targets/csharp/runner/tak_dotnet.py --tests tests
+  --only '<test file>#<Class > TestName>'`.
+- No stubs left, no package beyond the base class library (std_only) or `.tak/deps/DEPS.md` and ROOT `extra_packages`.

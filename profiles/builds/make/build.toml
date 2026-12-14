@@ -1,0 +1,19 @@
+# Build system make: a makefile run by GNU make, hand-written or written by another build system (autotools'
+# configure, CMake's Makefiles generator: their folders are make's too, and this check reads them as well). Read by
+# tak/profiles/cards.py (load_build_system) and used by the delivery's check (tak/testing/deliver/install.py): each check runs
+# on every build folder of the source's build and of the delivered one; the delivered one may have no finding the
+# source's does not. A make build often runs in the repo's own folders, so every folder of the build's copy that holds
+# a makefile is read, used or not: an unused one is the same in both builds unless the delivery changes it.
+# RULES.md goes to the deliverer's brief.
+
+[build]
+summary = "make: a makefile run by GNU make (hand-written, or written by configure or CMake)"
+detect = ["GNUmakefile", "makefile", "Makefile"]
+in_repo = ["GNUmakefile", "makefile", "Makefile"]   # files of the repo that say its build is make's (the mixed build's brief)
+mixed = "mixed.md"             # how the build links a ready-made static library (the mixed build's brief); {build_cmd}, {artifact}, {link_flags} are the target's
+
+[[build.check]]
+name = "recipes"
+command = "python3 -I {dir}/recipes.py {folder}"
+what = "one rule names several files (`a b: deps`) with a recipe that does not name its target, so a parallel make (`make -j`) runs that same command once per file, at once"
+fix = "make the files with one run: grouped targets `a b &: deps` (GNU make 4.3 and later), or a stamp file (`gen.stamp: deps` runs the command and `touch $@`; `a b: gen.stamp ;` with an empty recipe)"

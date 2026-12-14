@@ -1,0 +1,74 @@
+{
+ "packages": [
+  {
+   "name": "same",
+   "targets": [
+    {
+     "crate_types": [
+      "lib"
+     ],
+     "kind": [
+      "lib"
+     ],
+     "name": "same",
+     "src_path": "@ROOT@/same/src/lib.rs"
+    },
+    {
+     "crate_types": [
+      "bin"
+     ],
+     "kind": [
+      "bin"
+     ],
+     "name": "same",
+     "src_path": "@ROOT@/same/src/main.rs"
+    }
+   ]
+  },
+  {
+   "name": "nx-probe",
+   "targets": [
+    {
+     "crate_types": [
+      "lib"
+     ],
+     "kind": [
+      "lib"
+     ],
+     "name": "nx_probe",
+     "src_path": "@ROOT@/nx-probe/src/lib.rs"
+    },
+    {
+     "crate_types": [
+      "bin"
+     ],
+     "kind": [
+      "bin"
+     ],
+     "name": "tool",
+     "src_path": "@ROOT@/nx-probe/src/bin/tool.rs"
+    },
+    {
+     "crate_types": [
+      "bin"
+     ],
+     "kind": [
+      "example"
+     ],
+     "name": "ex",
+     "src_path": "@ROOT@/nx-probe/examples/ex.rs"
+    },
+    {
+     "crate_types": [
+      "bin"
+     ],
+     "kind": [
+      "test"
+     ],
+     "name": "it",
+     "src_path": "@ROOT@/nx-probe/tests/it.rs"
+    }
+   ]
+  }
+ ]
+}

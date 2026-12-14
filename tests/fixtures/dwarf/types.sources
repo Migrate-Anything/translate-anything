@@ -1,0 +1,66 @@
+types.o:	file format elf64-x86-64
+
+.debug_info contents:
+0x00000000: Compile Unit: length = 0x0000017d, format = DWARF32, version = 0x0005, unit_type = DW_UT_compile, abbr_offset = 0x0000, addr_size = 0x08 (next unit at 0x00000181)
+
+0x0000000c: DW_TAG_compile_unit
+              DW_AT_producer	("GNU C23 15.2.0 -mtune=generic -march=x86-64 -g -fasynchronous-unwind-tables -fstack-protector-strong -fstack-clash-protection -fcf-protection -fzero-init-padding-bits=all")
+              DW_AT_language	(DW_LANG_C11)
+              DW_AT_unknown_90	(0x03)
+              DW_AT_unknown_91	(0x00031647)
+              DW_AT_name	("src/types.c")
+              DW_AT_comp_dir	("/build")
+              DW_AT_low_pc	(0x0000000000000000)
+              DW_AT_high_pc	(0x0000000000000025)
+              DW_AT_stmt_list	(0x00000000)
+
+.debug_line contents:
+debug_line[0x00000000]
+Line table prologue:
+    total_length: 0x00000064
+          format: DWARF32
+         version: 5
+    address_size: 8
+ seg_select_size: 0
+ prologue_length: 0x00000033
+ min_inst_length: 1
+max_ops_per_inst: 1
+ default_is_stmt: 1
+       line_base: -5
+      line_range: 14
+     opcode_base: 13
+standard_opcode_lengths[DW_LNS_copy] = 0
+standard_opcode_lengths[DW_LNS_advance_pc] = 1
+standard_opcode_lengths[DW_LNS_advance_line] = 1
+standard_opcode_lengths[DW_LNS_set_file] = 1
+standard_opcode_lengths[DW_LNS_set_column] = 1
+standard_opcode_lengths[DW_LNS_negate_stmt] = 0
+standard_opcode_lengths[DW_LNS_set_basic_block] = 0
+standard_opcode_lengths[DW_LNS_const_add_pc] = 0
+standard_opcode_lengths[DW_LNS_fixed_advance_pc] = 1
+standard_opcode_lengths[DW_LNS_set_prologue_end] = 0
+standard_opcode_lengths[DW_LNS_set_epilogue_begin] = 0
+standard_opcode_lengths[DW_LNS_set_isa] = 1
+include_directories[  0] = "/build"
+include_directories[  1] = "src"
+file_names[  0]:
+           name: "types.c"
+      dir_index: 1
+file_names[  1]:
+           name: "types.c"
+      dir_index: 1
+file_names[  2]:
+           name: "types.h"
+      dir_index: 1
+
+Address            Line   Column File   ISA Discriminator OpIndex Flags
+------------------ ------ ------ ------ --- ------------- ------- -------------
+0x0000000000000000      3     29      1   0             0       0  is_stmt
+0x000000000000000c      3     39      1   0             0       0  is_stmt
+0x0000000000000013      3     52      1   0             0       0  is_stmt
+0x0000000000000017      3     52      1   0             1       0 
+0x000000000000001c      3     52      1   0             0       0 
+0x000000000000001e      3     52      1   0             2       0 
+0x0000000000000023      3     60      1   0             0       0  is_stmt
+0x0000000000000025      3     60      1   0             0       0  is_stmt end_sequence
+

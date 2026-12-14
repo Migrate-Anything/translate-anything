@@ -1,0 +1,14 @@
+{
+  "name": "translate-anything-local",
+  "owner": {
+    "name": "nguyen.h.anh"
+  },
+  "description": "Marketplace of the TranslateAnything plugin, from a clone of its repository.",
+  "plugins": [
+    {
+      "name": "translate-anything",
+      "source": "./",
+      "description": "Translate a whole repository into another programming language with coding agents, using the repository's own docs as the map and its tests as the measure."
+    }
+  ]
+}

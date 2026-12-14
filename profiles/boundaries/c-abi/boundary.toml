@@ -1,0 +1,61 @@
+# Boundary kind c-abi, the callers' half: callers reach the module through C symbols (functions and types in a header).
+# While the callers are still in C (or C++, or any language with a C FFI), the module's package in the target exports
+# the same symbols as a static library, and the old build links it in place of the old code. The target's half (how
+# it builds and exports that library) is the out face `c-abi` of its target.toml ([[target.out_faces]]); a target
+# with no such face is not served by this card. Read by tak/profiles/cards.py (load_boundary).
+
+[boundary]
+summary = "callers link C symbols declared in a header: the target exports the same symbols as a static library"
+keep_globs = ["*.h", "*.hh", "*.hpp", "*.def"]   # interface files the callers include stay in the mixed build
+export_check = "nm -g -P --defined-only {artifact}"  # must list every surface name of the edge (-P: nm's
+                                                     # POSIX lines, read by tak/boundary/objsyms.py)
+missing_symbol_regex = "(?:undefined reference to [`']|undefined symbol: )([A-Za-z_]\\w*)"   # GNU ld, lld
+caller_langs = ["c", "cpp"]                 # a kept C or C++ test suite links the same symbols
+linkages = ["c"]                            # C names only: a C++ class or a mangled function cannot cross
+link_defined = "nm -g -P --defined-only {obj}"     # an object file of the old build: the names it defines ...
+link_undefined = "nm -g -P --undefined-only {obj}" # ... and the names it needs (a module's link surface)
+object_globs = ["*.o", "*.obj"]                    # the object files those read (tak/boundary/linksurface.py)
+object_side_dirs = [".libs"]                       # libtool's: ext/x/.libs/a.o is built from ext/x/a.c
+depfiles = ["{obj}.d", "{objdir}/{stem}.d", "{srcdir}/.deps/{stem}.Po", "{srcdir}/.deps/{stem}.Plo"]   # CMake's
+                                                   # a.c.o.d, -MD's a.d, automake's .deps/a.Po: an object's first
+                                                   # prerequisite is its source, when no debug info says
+compile_db = ["compile_commands.json", "*/compile_commands.json"]   # CMake (CMAKE_EXPORT_COMPILE_COMMANDS), Meson
+debug_hint = "build with `-g` (e.g. `CFLAGS=\"-g -O2\"` for make or configure, `-DCMAKE_BUILD_TYPE=RelWithDebInfo` for CMake)"
+debug_flags = "-g"                   # what gives that debug info when tak compiles a file itself (the probe below)
+snippet_build = "cc -o {tmp}/probe {file} {flags}"   # an acceptance snippet in C, the same file that ran on the old
+snippet_run = "{tmp}/probe"                          # library, linked to the target's staticlib (flags: the case's)
+snippet_compile = "cc -c {file} {flags}"            # the snippet not linked, run in {tmp} (flags: its own, on
+snippet_object = "{tmp}/{stem}.o"                   # the old build, which may add more source files): the
+                                                    # names its object needs (link_undefined) are the ones it
+                                                    # calls, each public name by some case (acceptance/calls.py)
+snippet_sanitize = "-fsanitize=address -fno-omit-frame-pointer -g"   # each such case runs once more under
+                                                    # AddressSanitizer (leaks too), on the old library and the new
+sanitize_report = "^==\\d+==ERROR: (?:AddressSanitizer|LeakSanitizer)"   # the first line of one of its reports
+thread_start = "\\b(?:pthread_create|thrd_create)\\s*\\("   # a two-thread case starts a thread
+layout_dump = "llvm-dwarfdump --debug-info --show-children {obj}"   # the old build's debug info (-g): the
+                                                                    # struct layouts C code reads (tak/boundary/layout.py)
+layout_reader = "cmd:python3 -I {dir}/dwarf.py layout"   # dwarf.py, beside this card, reads llvm-dwarfdump's text
+probe_reader = "cmd:python3 -I {dir}/dwarf.py probe"     # ... of the probe (the alignment of each basic type)
+object_info_reader = "cmd:python3 -I {dir}/dwarf.py sources"   # ... and object_info's (an object's source files)
+probe = "probe.c"                    # compiled once a run (snippet_compile, debug_flags) and read with layout_dump and
+                                     # link_defined: the alignment of each basic C type in a struct and the
+                                     # platform's symbol prefix, the compiler's own answers (tak/boundary/probe.py)
+object_info = "llvm-dwarfdump --debug-info -r 0 --debug-line {obj}"  # the same debug info, its compile unit and
+                                                                    # line table only: the source file each object was
+                                                                    # built from and the headers it included
+base_library = "the C library"                  # the library every program links: what a delivered library
+                                                 # takes names from and loads with (tak/testing/deliver/libraries.py)
+library_globs = ["lib*.so", "lib*.so.*", "lib*.dylib"]   # the shared libraries a build installs (symlinks left out)
+library_exports = "nm -D -P --defined-only {artifact}"   # the names one exports: the public API users link, kept
+                                                         # exactly by the delivered library (tak/boundary/publicapi.py)
+library_needs = '''readelf -d {artifact} | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p' '''   # the libraries one needs at run
+                                                         # time (DT_NEEDED), one a line: no more than the old one's
+library_always = ["ld-linux*", "ld64.so*", "ld-musl-*"]  # the dynamic loader: in every process that loads a shared
+                                                         # library, so needing it never stops a load (Rust's std
+                                                         # needs it for thread-local variables, __tls_get_addr)
+library_load = "cc -o {tmp}/load {dir}/load.c -ldl && {tmp}/load {artifact}"   # loads it as a program with only the
+                                                         # C library would (dlopen, RTLD_NOW): Python's ctypes, a
+                                                         # plugin host; exit 0, or the loader's error
+library_imports = "nm -D -P --undefined-only {artifact}"   # the names one takes from other libraries (a version
+                                                         # after `@` left out): the delivered one takes no name the old
+                                                         # one does not, except the runtime's below or with a reason

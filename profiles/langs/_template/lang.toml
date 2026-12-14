@@ -1,0 +1,174 @@
+# Template for a new source language. Copy to profiles/langs/<lang>/ and fill in.
+# Every field is documented in tak/profiles/pairs.py (Side). Only facts about the language and its tools go here:
+# how files and tests look, how the source builds, how its imports and packages are found.
+
+[source]
+lang = "x"
+exts = [".x"]
+# reserved words: never the name of a free function or a type of the code (a parse slip that reads `else if (` as a
+# function), so never a name the tests call; a member may take one (JS `map.delete()`) and is not filtered
+keywords = []                   # the language's reserved words (Python: keyword.kwlist; C: if, for, while, ...)
+build = ""                      # how to build the source for difftest (runs in a scratch copy)
+tests = ["tests/**/*"]          # globs of the source test suite
+# what is a comment and a string (tak/core/lexical.py): so a name in a comment or in a string is not read as code.
+# Fill it for the language: line_comments, block_comments (nested = true when /* /* */ */ is one), strings (each
+# form: open, close, escape, multiline, hashes), chars (true: 'x' is a character), regex_literals, templates.
+# Empty: nothing is read as a comment or a string (no hint).
+lexical = { line_comments = ["//"], block_comments = [["/*", "*/"]], strings = [{ open = '"', close = '"' }], chars = true }
+loc_exclude = []                # vendored / generated code left out of line counts (tests are left out already)
+codewiki_include = ""           # optional: `codewiki generate -i` value for the source
+# third-party dependencies (deps phase)
+manifests = []                  # globs of dependency manifests (pyproject.toml, requirements*.txt, ...): the materials step
+skip_dirs = []                  # folders (no dot: dot folders are never read) the scan does not read: installed packages, build output (node_modules, venv, build)
+dev_words = []                  # words in a manifest's file name that mark what it declares dev-only (requirements-dev.txt: dev, test, lint, doc)
+# import name = package name, where they differ, as a table after the [source] fields: [source.import_aliases]  yaml = "PyYAML"
+import_scanner = ""             # python_ast | c_include | syntax; empty: syntax (the parser: [syntax] below and
+                                # syntax.scm) when there is a grammar, else the imports are not read
+import_local = ''               # an import whose name it matches is the repo's own code (e.g. '^[./]')
+name_fold = ''                  # characters a local name (local_names_from) turns into `_` in imports (Rust: "-")
+import_roots = []               # folders a path-like import starts under (Python, Rust: "src/"; Ruby, Dart: "lib/"); empty: only the repo root
+build_files = []                # globs of this language's build and project files (Cargo.toml, *.gemspec, build.sbt)
+write_call = ''                 # regex of a call that writes a file (`.write_text(`, `os.Create(`): output files
+local_names_from = []           # [{ file = "go.mod", regex = '(?m)^module\s+(\S+)' }]: imports under these names are
+                                # local (a code file's own package: the parser's @package). `root = "lib"` in an
+                                # entry: the folder (or file) beside that manifest the name stands for, so
+                                # `<name>/x` is lib/x there ("." the manifest's own folder: go.mod, package.json);
+                                # leave it out where the name is itself a folder under import_roots (Python, Ruby)
+stdlib = []                     # the standard library's module/header names (C: stdio.h...); this or stdlib_regex
+stdlib_regex = ''               # an import whose name it matches is the standard library
+package_regex = ''              # one group = the package of an import's name (when no declared name fits)
+manifest_deps = []              # declared packages, e.g.
+                                # { glob = "package.json", json_keys = { dependencies = false, devDependencies = true } }
+                                # { glob = "go.mod", regex = '...one group per name...', dev = false }
+env_setup = ""                  # install the source's packages: {env} venv dir, {src} scratch copy of the source, {kit}
+installed = []                  # where env_setup puts the installed packages' own code: globs under {env} (Python:
+                                # "{env}/lib/python*/site-packages"); the deps phase reads a package's source there
+run_env = {}                    # the environment every command of this side runs with (Python: PYTHONHASHSEED = "0",
+                                # so a program prints the same twice)
+env_refresh = ""                # cheap: put back what env_setup made that a later install can undo; print a line if it did
+probe_run = ""                  # run one probe script: {env} {file} {tmp} {flags}. tak runs it in the case's folder
+                                # (cwd {tmp}, the case's files are there): install or build in a subshell
+                                # `( cd {env} && ... )`, never `cd` before the program itself
+setup_error = ''                # regex on a failed source run's output that means it never reached its own code: a
+                                # module/package not found or not loaded, a snippet that did not compile (JS: MODULE_NOT_FOUND)
+skip_words = []                 # optional (empty: skip, skipped, skipping, ignored, pending, xfail): words a runner prints when it skips a test
+                                # and still exits as a pass; a line with one that many passing cases print is asked about
+tools = []                      # commands the source side needs (tak doctor checks them; missing: --yolo has an agent install them, else the run stops)
+test_list = {}                  # optional: the source's runner lists the cases of test files without running them
+                                # (tak/testing/translated/sourcelist.py): {cmd ({env} {src} {kit} {files}), setup?, targets?,
+                                # only? (a regex of the files it is for), parser: node_list_junit, or cmd:<a reader
+                                # printing the common form, tak/run/recipe.py; a script beside the profile: {kit}/...>}.
+                                # Without it the parser's @test.name (syntax.scm, a hint) drafts the cases: the
+                                # draft the agent that translates the tests answers
+native_build = ""                # how code that stays in this language is built next to the target (role `boundary`):
+                                # "cc" (C, C++, asm); empty: such code stops the run
+# acceptance tests of a library source
+dependents = ""                 # print JSON lines {repo, url|path, stars} of repos using {pkg}, e.g. with
+                                # scripts/dependents_github.py {pkg} --gh-lang x --query 'import {{pkg}}'
+import_form = ""                # how other code names a repo file: dotted | basename | path | dir
+import_exts = []                # which files are named that way (default: exts)
+index_stem = ""                 # the file that stands for its folder (__init__, index)
+import_sep = ""                 # what joins the parts of a name of another file, where it is no `.` and no `/` (Rust "::")
+import_self = []                # first parts of such a name that stand for the package's own root (Rust ["crate"])
+entry_hints = []                # [{ glob, regex?, label? }]: files that show the repo ships programs
+system_decls = ""               # optional: a command printing the platform's own declarations as code the regexes
+                                # above read ({headers}: the standard headers tak knows); its names are never links
+                                # between modules (C: the libc headers through `cc -E -dD`). For a language that
+                                # links to the system library by name, where a repo file may declare one again
+# How a linker sees the names (tak/boundary/linkage.py): an edge between modules gets a boundary kind that carries every linkage
+# of its names. Only for a language that links by symbol (C, C++); leave empty otherwise.
+linkage = ""                    # c (a name as it is) | cpp (mangled); empty: none
+mangled_regex = ""              # an object file's symbol of this language's linkage (C++: '^(?:_Z|\?)')
+demangle = ""                   # reads symbols on stdin, prints them readable (C++: c++filt)
+# what the differential test reaches: hints for the harness-builder
+coverage = ""                    # how a program is built with the language's coverage tool and how the lines (or functions) that ran are printed: the difftest harness's "reach" (tak/testing/diff/reach.py, {reach_dir}: the folder tak gives it)
+error_kind = ""                  # how a driver prints the kind of an error (the class, type, variant or code a caller tells apart), not only its message
+idiom = ""                       # Idiomatic types, errors, collections, ownership, and low-level operations: hints for code in this language.
+caller_use = ""                  # what code that calls a library in this language does with the library's objects besides calling them (assign or delete a member, subclass a class, keep an object and expect the same one back): a hint for the difftest's source driver when code in this language still calls the new code; leave empty until a run of the language showed a driver that never asked
+# Input files of a code generator that hold code of this language in their rules (grammar files): code to migrate
+# when the old build runs the tool; when it compiles the made file from git as it is, the made file is the code
+# to migrate and the input is material (tak checks it on the old build).
+# [[source.embedded]]
+# exts = [".y"]                 # their endings
+# tool = "bison"                # the generator the old build runs (its card: profiles/grammars/<tool>/tool.toml)
+# detect = 'bison|yacc'         # how the old build's rules name it (tells two tools of one ending apart)
+
+# Program-wide decisions: questions the ROOT planner usually settles once for the whole program (a hint: ROOT
+# writes its own list), with the
+# source and the spec as evidence (tak/units/decisions.py). `fact`: what this language itself says; `look`: what to
+# search for in the code. Fill `fact` and `look` for each; every profile has the common ids (tak.units.decisions.COMMON); more may be added.
+
+[[decisions]]
+id = "text"
+ask = "Is the text this program reads, keeps and prints bytes or checked text, and what does it do with input that is not valid in the encoding (keep the bytes, replace them, reject, only when an option asks)?"
+fact = ""                       # what the language itself says on this
+look = ""                       # what to search for in the code
+
+[[decisions]]
+id = "alloc"
+ask = "Can a caller give the program its own allocator or memory hooks, and which allocations go through them (all, the big blocks, the returned buffers only, none)?"
+fact = ""                       # what the language itself says on this
+look = ""                       # what to search for in the code
+
+[[decisions]]
+id = "ownership"
+ask = "Who owns each piece of memory or data that crosses the public interface (the caller, the callee, a parent object), and when is it freed?"
+fact = ""                       # what the language itself says on this
+look = ""                       # what to search for in the code
+
+[[decisions]]
+id = "errors"
+ask = "How are errors reported (return codes, a status the caller reads, exceptions, a message printed and an exit code), and which of them can the caller or the user see?"
+fact = ""                       # what the language itself says on this
+look = ""                       # what to search for in the code
+
+[[decisions]]
+id = "globals"
+ask = "What state is global or static (caches, settings, tables filled at start), who changes it, and when?"
+fact = ""                       # what the language itself says on this
+look = ""                       # what to search for in the code
+
+[[decisions]]
+id = "threads"
+ask = "Can the public interface be used from several threads, and which objects may move between threads or be used by two at once?"
+fact = ""                       # what the language itself says on this
+look = ""                       # what to search for in the code
+
+[[decisions]]
+id = "absent"
+ask = "Where a function of the program returns or keeps 'no value' (a None, null or NULL, a missing key, an unset field), what does the new code return there, and can a caller tell it from every real value (a zero value, an empty text, a root or default value)?"
+fact = ""                       # what the language itself says on this
+look = ""                       # what to search for in the code
+
+# What the language does, one text per heading of profiles/bridges/_template/RULES.md (memory, errors, numbers,
+# strings, collections, generics, concurrency, io, globals, structure, tests). Facts about this language alone, not
+# rules for a translation: with the target's card, the run composes the bridge of a pair that has no hand-written
+# one (tak/profiles/pairs.py semantic_keys). A language with no card cannot be a source of a composed bridge.
+[semantics]
+memory = ""
+errors = ""
+numbers = ""
+strings = ""
+collections = ""
+generics = ""
+concurrency = ""
+io = ""
+globals = ""
+structure = ""
+tests = ""
+
+# In faces: how code of this language (a kept test suite, a module that stays in it) calls code of another language.
+# One table each; `way` is a word a target's out face (target.toml [[target.out_faces]]) uses too, so the pair's
+# layer is found by the same word: c-abi (C symbols in a library), binding (C++ classes through a facade),
+# python-module, node-module, jvm, ... or a new word both profiles use. A hint for the boundary-designer, which can
+# always fall back to running a program of the target (the process way of its brief). None: leave them out.
+# [[source.in_faces]]
+# way = "c-abi"
+# summary = "links C symbols declared in the old headers"   # how this language's code reaches code that way
+
+# how the parser reads the code (tak/core/syntax.py): grammar = its name in tree-sitter-language-pack (`python`,
+# `javascript`, `c_sharp`...); the queries are in syntax.scm next to this file (see the template there); by_ext = an
+# ending another grammar of the pack reads ({ ".tsx" = "tsx" }); regions = [{ exts = [".vue"], regex = ... }]: in a
+# file with one of these endings only group 1 of each match is code
+[syntax]
+grammar = ""

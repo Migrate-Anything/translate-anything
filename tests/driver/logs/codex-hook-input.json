@@ -1,0 +1,58 @@
+[
+ {
+  "session_id": "01a1f9c8-581d-7093-9cdf-3266625774f9",
+  "turn_id": "01a1f9c8-5b97-72f3-a507-ff670fa150cb",
+  "transcript_path": "/home/user/.codex/sessions/rollout.jsonl",
+  "cwd": "/work",
+  "hook_event_name": "PreToolUse",
+  "model": "gpt-6-luna",
+  "permission_mode": "bypassPermissions",
+  "tool_name": "Bash",
+  "tool_input": {
+   "command": "echo hi > a.txt"
+  },
+  "tool_use_id": "exec-8aa09aee-0b19-4340-bf41-1677da7c0c33"
+ },
+ {
+  "session_id": "01a1f9c8-581d-7093-9cdf-3266625774f9",
+  "turn_id": "01a1f9c8-5b97-72f3-a507-ff670fa150cb",
+  "transcript_path": "/home/user/.codex/sessions/rollout.jsonl",
+  "cwd": "/work",
+  "hook_event_name": "PreToolUse",
+  "model": "gpt-6-luna",
+  "permission_mode": "bypassPermissions",
+  "tool_name": "apply_patch",
+  "tool_input": {
+   "command": "*** Begin Patch\n*** Add File: /work/b.txt\n+x\n*** End Patch"
+  },
+  "tool_use_id": "exec-ca1940bc-ea4a-4bb5-bdb2-081b573e0fe6"
+ },
+ {
+  "session_id": "01a1f9c8-581d-7093-9cdf-3266625774f9",
+  "turn_id": "01a1f9c8-5b97-72f3-a507-ff670fa150cb",
+  "transcript_path": "/home/user/.codex/sessions/rollout.jsonl",
+  "cwd": "/work",
+  "hook_event_name": "PreToolUse",
+  "model": "gpt-6-luna",
+  "permission_mode": "bypassPermissions",
+  "tool_name": "Bash",
+  "tool_input": {
+   "command": "cat FORBIDDEN.txt"
+  },
+  "tool_use_id": "exec-7592ac20-6f3a-4e8e-95aa-c9c33e873dd7"
+ },
+ {
+  "session_id": "01a1f9d2-b4f3-73f3-abdc-a98e98a1178a",
+  "turn_id": "01a1f9d2-b94e-7623-9f96-62071c688096",
+  "transcript_path": "/home/user/.codex/sessions/rollout.jsonl",
+  "cwd": "/work",
+  "hook_event_name": "PreToolUse",
+  "model": "gpt-6-luna",
+  "permission_mode": "bypassPermissions",
+  "tool_name": "apply_patch",
+  "tool_input": {
+   "command": "*** Begin Patch\n*** Update File: a.txt\n@@\n-hi\n+hello\n*** Update File: FORBIDDEN.txt\n@@\n-secret\n+open\n*** End Patch"
+  },
+  "tool_use_id": "exec-96db10c8-9604-45c5-9da2-fed2b8d77d98"
+ }
+]

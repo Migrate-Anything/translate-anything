@@ -1,0 +1,228 @@
+# Zig: target-language facts, the same for every source language and every release from 0.14 (the run uses the
+# What the language is, the same in both roles (lexical, idiom, coverage, error_kind, the [semantics] card, the
+# parser): profiles/langs/zig/lang.toml.
+# `zig` it has; RULEBOOK.md says what changed between releases). Fields: tak/profiles/pairs.py (Target).
+# The compiler alone. The library is one module, src/root.zig, named by build.zig.zon's `.name` (the manifest);
+# programs are src/<name>.zig files with a `pub fn main`; tests are files tests/*_test.zig that import the library by
+# its name, compiled and run one test a process by the kit's runner (runner/tak_zig.py with runner/tak_runner.zig:
+# JUnit XML out). build.zig is the delivery's build (the deliverer's). Commands run from the target root.
+
+[target]
+lang = "zig"
+exts = [".zig"]
+manifest = "build.zig.zon"
+manifest_metadata = false
+module_dir = false
+# Compile the library and each test file separately, matching the test runner.
+# Compiling all tests as separate modules in one invocation can duplicate shared helper modules.
+check = '''python3 -c 'import pathlib, re, subprocess, sys
+root = pathlib.Path(".")
+zon = root / "build.zig.zon"
+m = re.search(r"(?m)^\s*\.name\s*=\s*\.@?\x22?([A-Za-z_]\w*)", zon.read_text()) if zon.is_file() else None
+name = m.group(1) if m else "lib"
+base = ["zig", "test", "--test-no-exec", "-fno-emit-bin"]
+rc = subprocess.run(base + ["src/root.zig"]).returncode
+for t in sorted(p.as_posix() for p in root.glob("tests/**/*_test.zig")):
+    rc = subprocess.run(base + ["--dep", name, "-Mroot=" + t, "-M%s=src/root.zig" % name]).returncode or rc
+sys.exit(rc)' '''
+diagnostics = "regex"
+# `src/root.zig:4:39: error: use of undeclared identifier 'undefinedThing'`, then its indented lines
+diag_regex = '^(?P<file>[^\s:][^:\n]*\.zig):(?P<line>\d+):\d+: (?P<level>error|warning|note): (?P<text>.*)$'
+build = ""
+# the kit's runner: each test file compiled alone, each test run in its own process (a hang fails alone after 10
+# minutes), JUnit XML on stdout
+test = "python3 {target_dir}/runner/tak_zig.py --tests tests --timeout 600 {filter}"
+test_parser = "junit"
+test_path = []
+test_filter = { one = "{path}#{name}", join = ",", arg = "--only {qexpr}" }
+test_env = {}
+# the scaffold's stub body: `@panic(""); // tak: todo` (noreturn: any return type). The text inside a string is not
+# read by the stub check, so the marker's own string is empty
+stub_markers = ["@panic(\"\")"]
+forbidden = []
+forbidden_raw = []
+red_flags = { ptrcast = '@ptrCast\b|@intFromPtr\b|@ptrFromInt\b', undefined = '=[ \t]*undefined\b', unreachable = '\bunreachable\b' }
+loc_exclude = []
+test_globs = ["tests/**/*_test.zig"]
+test_list = { targets = "", cmd = "python3 {target_dir}/runner/tak_zig.py --list {scope} --tests tests", parser = "junit_list" }
+gitignore = ["/.tak-build", "/.tak-test", "/zig-out", "/.zig-cache", "/zig-cache"]
+binaries = ""
+out_dir = "zig-out"
+skip_dirs = [".tak-build", ".tak-test", "zig-out", ".zig-cache", "zig-cache"]
+tools = ["zig", "python3"]
+fmt_fix = "zig fmt {files}"
+# acceptance snippets: one .zig file each with a `pub fn main`, compiled with the library as a module (its name from
+# build.zig.zon) into the case's scratch folder (in a subshell, in the target), run in the case's folder (cwd {tmp})
+snippet_run = '''( cd {target} && n=$(sed -n 's/^ *\.name *= *\.@\?"\?\([A-Za-z_][A-Za-z0-9_]*\).*/\1/p' build.zig.zon | head -1) && mkdir -p {tmp}/bin && zig build-exe -femit-bin={tmp}/bin/acc --dep "$n" -Mroot={file} -M"$n"=src/root.zig 1>&2 ) && {tmp}/bin/acc'''
+snippet_file = "examples/acc_{id}.zig"
+example_files = {}
+example_file = "main.zig"
+example_run = "cd {dir} && zig run main.zig"
+# third-party dependencies: build.zig.zon's `.dependencies` (name, url, hash), printed in the recipe's common form
+pkg_word = "Zig package"
+symbols = {}
+gen_out_ext = "zig"
+generator = { hook = "gets a step in build.zig that runs the generator ({gen_pkg}, a {unit} of this repo) on these inputs and writes each `{out}` into the module's sources", hook_file = "build.zig" }
+grammar_tools = []
+lockfile = ""
+std_only_rule = "Only Zig's standard library: build.zig.zon has an empty `.dependencies`, no package is vendored in the tree, no C library is linked (no @cImport). The tests use std.testing, run by the kit's runner."
+
+[target.packages]
+reader = "json"
+files = ["build.zig.zon"]
+cmd = '''python3 -c 'import json, pathlib, re
+out = []
+f = pathlib.Path("build.zig.zon")
+if f.is_file():
+    t = f.read_text()
+    m = re.search(r"\.dependencies\s*=\s*\.\{(.*?)\n\s*\},?\s*\n\s*\.paths", t, re.S) or re.search(r"\.dependencies\s*=\s*\.\{(.*)\}", t, re.S)
+    for d in re.finditer(r"(?m)^\s*\.@?\x22?([\w-]+)\x22?\s*=\s*\.\{", m.group(1) if m else ""):
+        out.append({"name": d.group(1), "file": str(f)})
+print(json.dumps({"packages": out}))' '''
+
+# [sample]: a small program of this target. The recipe this profile drafts carries its files, bad file, tests,
+# program and package (tak/run/recipe.py draft_of: the recipe-writer starts from it); `tak verify target`
+# (tak/cli/targetcheck.py) tries the profile on it. Read by that check only: stub, defs, code, build_dirs,
+# example, hang, bad.sibling, bad.message, a test's path, program.writes.
+[sample]
+# the sample's programs build with every Zig from 0.14 (std changes between releases: only the branch taken is compiled)
+example = '''const std = @import("std");
+
+pub const main = if (@hasDecl(std.process, "Init")) mainIo else mainPosix;
+
+fn mainIo(init: std.process.Init) !void {
+    try std.Io.File.stdout().writeStreamingAll(init.io, "ok\n");
+}
+
+fn mainPosix() !void {
+    _ = try std.posix.write(std.posix.STDOUT_FILENO, "ok\n");
+}
+'''
+code = ["src/root.zig", "src/util.zig", "examples/acc_probe_cwd.zig"]
+build_dirs = ["zig-out/x.zig", ".tak-test/t.zig", ".zig-cache/c.zig"]
+bad = { file = "src/root.zig", sibling = "src/util.zig", message = "undefinedThing", text = '''const std = @import("std");
+pub const util = @import("util.zig");
+
+pub fn add(a: i64, b: i64) i64 {
+    return a + b + undefinedThing;
+}
+
+pub fn empty() void {}
+''' }
+tests = [
+  { path = "tests/calc_test.zig", name = "add", status = "pass" },
+  { path = "tests/calc_test.zig", name = "bad", status = "fail" },
+  { path = "tests/calc_test.zig", name = "other", status = "pass" },
+]
+stub = { fn_file = "src/stubs.zig", string_file = "src/stub_str.zig", fn = '''pub fn stubbed() i64 {
+    {marker}; // tak: todo
+}
+''', string = '''// {marker}
+pub const text = "{marker}";
+''' }
+package = { file = "build.zig.zon", name = "clap", text = '''.{
+    .name = .calc,
+    .version = "0.1.0",
+    .fingerprint = 0x1c2a5e8d3b4f6a70,
+    .dependencies = .{
+        .clap = .{
+            .url = "https://example.invalid/clap.tar.gz",
+            .hash = "clap-0.0.0-AAAA",
+        },
+    },
+    .paths = .{""},
+}
+''' }
+# the sample program, run as an acceptance snippet in its case's folder: it reads the case's `in.txt`
+# and prints `prints`; (kit) it writes `writes` there, and leaves the target repo as it was
+program = { file = "examples/acc_probe_cwd.zig", prints = "ok", files = { "in.txt" = "ok\n" }, writes = ["out.txt"] }
+defs = { "src/root.zig" = ["add", "empty", "Counter", "total", "limit"] }
+[sample.hang]
+files = { "tests/zhang_test.zig" = '''const std = @import("std");
+
+test "hangs" {
+    while (true) {
+        std.atomic.spinLoopHint();
+    }
+}
+''' }
+test = { path = "tests/zhang_test.zig", name = "hangs" }
+timeout = { from = "--timeout 600", to = "--timeout 3" }
+
+[sample.files]
+"build.zig.zon" = '''.{
+    .name = .calc,
+    .version = "0.1.0",
+    .fingerprint = 0x1c2a5e8d3b4f6a70,
+    .dependencies = .{},
+    .paths = .{""},
+}
+'''
+"src/root.zig" = '''const std = @import("std");
+pub const util = @import("util.zig");
+
+pub const limit = 3;
+
+pub fn add(a: i64, b: i64) i64 {
+    return a + b;
+}
+
+pub fn empty() void {}
+
+pub const Counter = struct {
+    n: i64 = 0,
+
+    pub fn total(self: Counter) i64 {
+        return self.n;
+    }
+};
+'''
+"src/util.zig" = '''pub fn one() i64 {
+    return 1;
+}
+'''
+"tests/calc_test.zig" = '''const std = @import("std");
+const calc = @import("calc");
+
+test "add" {
+    try std.testing.expectEqual(@as(i64, 3), calc.add(1, 2));
+}
+
+test "bad" {
+    try std.testing.expectEqual(@as(i64, 3), calc.add(1, 1));
+}
+
+test "other" {
+    try std.testing.expectEqual(@as(i64, 1), calc.util.one());
+}
+'''
+"examples/acc_probe_cwd.zig" = '''const std = @import("std");
+
+pub const main = if (@hasDecl(std.process, "Init")) mainIo else mainFs;
+
+fn mainIo(init: std.process.Init) !void {
+    const io = init.io;
+    const dir = std.Io.Dir.cwd();
+    const text = try dir.readFileAlloc(io, "in.txt", init.gpa, .unlimited);
+    defer init.gpa.free(text);
+    try dir.writeFile(io, .{ .sub_path = "out.txt", .data = text });
+    try std.Io.File.stdout().writeStreamingAll(io, "ok\n");
+}
+
+fn mainFs() !void {
+    const gpa = std.heap.page_allocator;
+    const dir = std.fs.cwd();
+    const text = try dir.readFileAlloc(gpa, "in.txt", 1 << 20);
+    defer gpa.free(text);
+    try dir.writeFile(.{ .sub_path = "out.txt", .data = text });
+    _ = try std.posix.write(std.posix.STDOUT_FILENO, "ok\n");
+}
+'''
+
+
+# c-abi: callers in C (and every language with a C face) link the library's exported functions
+[[target.out_faces]]
+way = "c-abi"
+summary = "a shared or static library of `export fn` functions with C types (`callconv(.c)`, extern structs), built with `zig build-lib -dynamic` (or build.zig's addLibrary), and a C header of their declarations"
+artifact = "lib{package}.so"
+build_cmd = "zig build-lib -dynamic -O ReleaseSafe src/root.zig"

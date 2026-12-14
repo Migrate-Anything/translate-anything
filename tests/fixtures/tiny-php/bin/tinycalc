@@ -1,0 +1,19 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+require __DIR__ . '/../vendor/autoload.php';
+
+use Tiny\Calc\Calc;
+
+if ($argc < 2) {
+    fwrite(STDERR, "usage: tinycalc LIST\n");
+    exit(2);
+}
+try {
+    echo (new Calc())->show($argv[1]), "\n";
+} catch (InvalidArgumentException $e) {
+    fwrite(STDERR, 'error: ' . $e->getMessage() . "\n");
+    exit(1);
+}

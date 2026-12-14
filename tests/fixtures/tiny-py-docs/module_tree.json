@@ -1,0 +1,5 @@
+{
+ "Config": {"path": "tinypy", "components": ["tinypy/config.py::load", "tinypy/config.py::dump"], "children": {}},
+ "Util": {"path": "tinypy", "components": ["tinypy/util.py::merge"], "children": {}},
+ "CLI": {"path": "tinypy", "components": ["tinypy/cli.py::main"], "children": {}}
+}

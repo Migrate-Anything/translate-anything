@@ -1,0 +1,3 @@
+- One test, by hand (from the target root): `python3 <kit>/profiles/targets/python/runner/tak_unittest.py --tests tests
+  --only '<test file>#<test name>'` (`Class > method` for a unittest method).
+- No stubs left, no package beyond the standard library (std_only) or `.tak/deps/DEPS.md` and ROOT `extra_packages`.

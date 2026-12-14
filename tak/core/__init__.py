@@ -1,0 +1,1 @@
+"""The base every part of tak uses, which knows nothing of a run: small helpers (JSON, paths, processes, locks), git, the logs of what tak ran, the parser and the lexical tables, the names of the checks."""

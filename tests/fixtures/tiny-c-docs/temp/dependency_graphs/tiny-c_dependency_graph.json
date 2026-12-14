@@ -1,0 +1,72 @@
+{
+ "src/lexer.h::Token": {
+  "id": "src/lexer.h::Token",
+  "name": "Token",
+  "relative_path": "src/lexer.h",
+  "depends_on": "[]",
+  "source_code": "typedef struct { TokKind kind; double value; int pos; } Token;typedef struct { TokKind kind; double value; int pos; } Token;typedef struct { TokKind kind; double value; int pos; } Token;typedef struct { TokKind kind; double value; int pos; } Token;typedef struct { TokKind kind; double value; int pos; } Token;typedef struct { TokKind kind; double value; int pos; } Token;typedef struct { TokKind kind; double value; int pos; } Token;typedef struct { TokKind kind; double value; int pos; } Token;typedef struct { TokKind kind; double value; int pos; } Token;typedef struct { TokKind kind; double value; int pos; } Token;typedef struct { TokKind kind; double value; int pos; } Token;typedef struct { TokKind kind; double value; int pos; } Token;typedef struct { TokKind kind; double value; int pos; } Token;typedef struct { TokKind kind; double value; int pos; } Token;typedef struct { TokKind kind; double value; int pos; } Token;typedef struct { TokKind kind; double value; int pos; } Token;typedef struct { TokKind kind; double value; int pos; } Token;typedef struct { TokKind kind; double value; int pos; } Token;typedef struct { TokKind kind; double value; int pos; } Token;typedef struct { TokKind kind; double value; int pos; } Token;"
+ },
+ "src/lexer.c::lexer_init": {
+  "id": "src/lexer.c::lexer_init",
+  "name": "lexer_init",
+  "relative_path": "src/lexer.c",
+  "depends_on": "[]",
+  "source_code": "void lexer_init(Lexer *lx, const char *src) {...}void lexer_init(Lexer *lx, const char *src) {...}void lexer_init(Lexer *lx, const char *src) {...}void lexer_init(Lexer *lx, const char *src) {...}void lexer_init(Lexer *lx, const char *src) {...}void lexer_init(Lexer *lx, const char *src) {...}void lexer_init(Lexer *lx, const char *src) {...}void lexer_init(Lexer *lx, const char *src) {...}void lexer_init(Lexer *lx, const char *src) {...}void lexer_init(Lexer *lx, const char *src) {...}void lexer_init(Lexer *lx, const char *src) {...}void lexer_init(Lexer *lx, const char *src) {...}void lexer_init(Lexer *lx, const char *src) {...}void lexer_init(Lexer *lx, const char *src) {...}void lexer_init(Lexer *lx, const char *src) {...}void lexer_init(Lexer *lx, const char *src) {...}void lexer_init(Lexer *lx, const char *src) {...}void lexer_init(Lexer *lx, const char *src) {...}void lexer_init(Lexer *lx, const char *src) {...}void lexer_init(Lexer *lx, const char *src) {...}"
+ },
+ "src/lexer.c::lexer_next": {
+  "id": "src/lexer.c::lexer_next",
+  "name": "lexer_next",
+  "relative_path": "src/lexer.c",
+  "depends_on": "['src/lexer.h::Token']",
+  "source_code": "Token lexer_next(Lexer *lx) {... strtod ... switch ...}Token lexer_next(Lexer *lx) {... strtod ... switch ...}Token lexer_next(Lexer *lx) {... strtod ... switch ...}Token lexer_next(Lexer *lx) {... strtod ... switch ...}Token lexer_next(Lexer *lx) {... strtod ... switch ...}Token lexer_next(Lexer *lx) {... strtod ... switch ...}Token lexer_next(Lexer *lx) {... strtod ... switch ...}Token lexer_next(Lexer *lx) {... strtod ... switch ...}Token lexer_next(Lexer *lx) {... strtod ... switch ...}Token lexer_next(Lexer *lx) {... strtod ... switch ...}Token lexer_next(Lexer *lx) {... strtod ... switch ...}Token lexer_next(Lexer *lx) {... strtod ... switch ...}Token lexer_next(Lexer *lx) {... strtod ... switch ...}Token lexer_next(Lexer *lx) {... strtod ... switch ...}Token lexer_next(Lexer *lx) {... strtod ... switch ...}Token lexer_next(Lexer *lx) {... strtod ... switch ...}Token lexer_next(Lexer *lx) {... strtod ... switch ...}Token lexer_next(Lexer *lx) {... strtod ... switch ...}Token lexer_next(Lexer *lx) {... strtod ... switch ...}Token lexer_next(Lexer *lx) {... strtod ... switch ...}"
+ },
+ "src/parser.h::Node": {
+  "id": "src/parser.h::Node",
+  "name": "Node",
+  "relative_path": "src/parser.h",
+  "depends_on": "[]",
+  "source_code": "typedef struct Node {...} Node;typedef struct Node {...} Node;typedef struct Node {...} Node;typedef struct Node {...} Node;typedef struct Node {...} Node;typedef struct Node {...} Node;typedef struct Node {...} Node;typedef struct Node {...} Node;typedef struct Node {...} Node;typedef struct Node {...} Node;typedef struct Node {...} Node;typedef struct Node {...} Node;typedef struct Node {...} Node;typedef struct Node {...} Node;typedef struct Node {...} Node;typedef struct Node {...} Node;typedef struct Node {...} Node;typedef struct Node {...} Node;typedef struct Node {...} Node;typedef struct Node {...} Node;"
+ },
+ "src/parser.c::parse_expr": {
+  "id": "src/parser.c::parse_expr",
+  "name": "parse_expr",
+  "relative_path": "src/parser.c",
+  "depends_on": "['src/lexer.c::lexer_init', 'src/lexer.c::lexer_next', 'src/parser.c::expr']",
+  "source_code": "Node *parse_expr(const char *src, int *err_pos) {...}Node *parse_expr(const char *src, int *err_pos) {...}Node *parse_expr(const char *src, int *err_pos) {...}Node *parse_expr(const char *src, int *err_pos) {...}Node *parse_expr(const char *src, int *err_pos) {...}Node *parse_expr(const char *src, int *err_pos) {...}Node *parse_expr(const char *src, int *err_pos) {...}Node *parse_expr(const char *src, int *err_pos) {...}Node *parse_expr(const char *src, int *err_pos) {...}Node *parse_expr(const char *src, int *err_pos) {...}Node *parse_expr(const char *src, int *err_pos) {...}Node *parse_expr(const char *src, int *err_pos) {...}Node *parse_expr(const char *src, int *err_pos) {...}Node *parse_expr(const char *src, int *err_pos) {...}Node *parse_expr(const char *src, int *err_pos) {...}Node *parse_expr(const char *src, int *err_pos) {...}Node *parse_expr(const char *src, int *err_pos) {...}Node *parse_expr(const char *src, int *err_pos) {...}Node *parse_expr(const char *src, int *err_pos) {...}Node *parse_expr(const char *src, int *err_pos) {...}"
+ },
+ "src/parser.c::expr": {
+  "id": "src/parser.c::expr",
+  "name": "expr",
+  "relative_path": "src/parser.c",
+  "depends_on": "['src/parser.c::term']",
+  "source_code": "static Node *expr(P *p) {...}static Node *expr(P *p) {...}static Node *expr(P *p) {...}static Node *expr(P *p) {...}static Node *expr(P *p) {...}static Node *expr(P *p) {...}static Node *expr(P *p) {...}static Node *expr(P *p) {...}static Node *expr(P *p) {...}static Node *expr(P *p) {...}static Node *expr(P *p) {...}static Node *expr(P *p) {...}static Node *expr(P *p) {...}static Node *expr(P *p) {...}static Node *expr(P *p) {...}static Node *expr(P *p) {...}static Node *expr(P *p) {...}static Node *expr(P *p) {...}static Node *expr(P *p) {...}static Node *expr(P *p) {...}"
+ },
+ "src/parser.c::term": {
+  "id": "src/parser.c::term",
+  "name": "term",
+  "relative_path": "src/parser.c",
+  "depends_on": "[]",
+  "source_code": "static Node *term(P *p) {...}static Node *term(P *p) {...}static Node *term(P *p) {...}static Node *term(P *p) {...}static Node *term(P *p) {...}static Node *term(P *p) {...}static Node *term(P *p) {...}static Node *term(P *p) {...}static Node *term(P *p) {...}static Node *term(P *p) {...}static Node *term(P *p) {...}static Node *term(P *p) {...}static Node *term(P *p) {...}static Node *term(P *p) {...}static Node *term(P *p) {...}static Node *term(P *p) {...}static Node *term(P *p) {...}static Node *term(P *p) {...}static Node *term(P *p) {...}static Node *term(P *p) {...}"
+ },
+ "src/parser.c::node_free": {
+  "id": "src/parser.c::node_free",
+  "name": "node_free",
+  "relative_path": "src/parser.c",
+  "depends_on": "[]",
+  "source_code": "void node_free(Node *n) {...}void node_free(Node *n) {...}void node_free(Node *n) {...}void node_free(Node *n) {...}void node_free(Node *n) {...}void node_free(Node *n) {...}void node_free(Node *n) {...}void node_free(Node *n) {...}void node_free(Node *n) {...}void node_free(Node *n) {...}void node_free(Node *n) {...}void node_free(Node *n) {...}void node_free(Node *n) {...}void node_free(Node *n) {...}void node_free(Node *n) {...}void node_free(Node *n) {...}void node_free(Node *n) {...}void node_free(Node *n) {...}void node_free(Node *n) {...}void node_free(Node *n) {...}"
+ },
+ "src/eval.c::eval_node": {
+  "id": "src/eval.c::eval_node",
+  "name": "eval_node",
+  "relative_path": "src/eval.c",
+  "depends_on": "['src/parser.h::Node']",
+  "source_code": "int eval_node(const Node *n, double *out) {...}int eval_node(const Node *n, double *out) {...}int eval_node(const Node *n, double *out) {...}int eval_node(const Node *n, double *out) {...}int eval_node(const Node *n, double *out) {...}int eval_node(const Node *n, double *out) {...}int eval_node(const Node *n, double *out) {...}int eval_node(const Node *n, double *out) {...}int eval_node(const Node *n, double *out) {...}int eval_node(const Node *n, double *out) {...}int eval_node(const Node *n, double *out) {...}int eval_node(const Node *n, double *out) {...}int eval_node(const Node *n, double *out) {...}int eval_node(const Node *n, double *out) {...}int eval_node(const Node *n, double *out) {...}int eval_node(const Node *n, double *out) {...}int eval_node(const Node *n, double *out) {...}int eval_node(const Node *n, double *out) {...}int eval_node(const Node *n, double *out) {...}int eval_node(const Node *n, double *out) {...}"
+ },
+ "src/main.c::main": {
+  "id": "src/main.c::main",
+  "name": "main",
+  "relative_path": "src/main.c",
+  "depends_on": "['src/parser.c::parse_expr', 'src/eval.c::eval_node', 'src/parser.c::node_free']",
+  "source_code": "int main(int argc, char **argv) {...}int main(int argc, char **argv) {...}int main(int argc, char **argv) {...}int main(int argc, char **argv) {...}int main(int argc, char **argv) {...}int main(int argc, char **argv) {...}int main(int argc, char **argv) {...}int main(int argc, char **argv) {...}int main(int argc, char **argv) {...}int main(int argc, char **argv) {...}int main(int argc, char **argv) {...}int main(int argc, char **argv) {...}int main(int argc, char **argv) {...}int main(int argc, char **argv) {...}int main(int argc, char **argv) {...}int main(int argc, char **argv) {...}int main(int argc, char **argv) {...}int main(int argc, char **argv) {...}int main(int argc, char **argv) {...}int main(int argc, char **argv) {...}"
+ }
+}

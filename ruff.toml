@@ -1,0 +1,4 @@
+# tests/fixtures and dev/fixtures hold fake repos the kit reads as data (their line numbers, imports and style are the
+# test's input): a linter must not rewrite them.
+extend-exclude = ["tests/fixtures", "dev/fixtures"]
+line-length = 120

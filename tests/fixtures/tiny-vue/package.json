@@ -1,0 +1,9 @@
+{
+  "name": "tiny-calc-vue",
+  "version": "1.0.0",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": { "test": "vitest run" },
+  "dependencies": { "vue": "^3.5.0" },
+  "devDependencies": { "vitest": "^3.2.0" }
+}

@@ -1,0 +1,149 @@
+# Ruby: source-language facts, no target in mind. Every field is documented in tak/profiles/pairs.py (Side).
+
+[source]
+lang = "ruby"
+exts = [".rb", ".rake", ".gemspec"]
+# reserved words: never the name of a free function or a type of the code (a parse slip that reads `else if (` as a
+# function), so never a name the tests call; a member may take one (JS `map.delete()`) and is not filtered
+keywords = ["BEGIN", "END", "alias", "and", "begin", "break", "case", "class", "def", "defined?", "do", "else",
+    "elsif", "end", "ensure", "false", "for", "if", "in", "module", "next", "nil", "not", "or", "redo", "rescue",
+    "retry", "return", "self", "super", "then", "true", "undef", "unless", "until", "when", "while", "yield"]
+# # comments and =begin/=end blocks; "..", '..' (no #{} code read), %q() forms are not told apart
+lexical = { line_comments = ["#"], block_comments = [["\n=begin", "\n=end"]], strings = [{ open = '"', close = '"', multiline = true }, { open = "'", close = "'", multiline = true }] }
+# Best-effort build of the source for differential testing: install the gems (no compile step in Ruby); the
+# harness-builder agent picks the repo's own way (rake, a gemspec).
+build = "if [ -f Gemfile ]; then bundle install; fi"
+tests = ["test/**/*", "tests/**/*", "spec/**/*", "**/*_test.rb", "**/*_spec.rb", "**/test_*.rb"]
+loc_exclude = ["**/vendor/**", "**/pkg/**", "**/tmp/**"]
+# dependency scan: folders it does not read (installed gems, packages; dot folders are never read)
+skip_dirs = ["vendor", "pkg", "tmp", "coverage"]
+import_scanner = "syntax"
+# build and project files of this language's code (the analysis lists them)
+build_files = ["Gemfile", "*.gemspec", "Rakefile", "*.rake", ".ruby-version"]
+# a call that writes a file (the analysis lists the code files a program of the repo writes)
+write_call = '''\bFile\.(?:write|binwrite)\b|\bFile\.open\([^)\n]*,[ \t]*["']w'''
+import_local = '^\.'
+# the repo's own names: a gemspec's name (a `require "x/y"` under it is the gem's own: lib/x/y.rb through
+# import_roots, or a file its build makes; the name stands for no folder, so no `root`)
+local_names_from = [
+  { file = "**/*.gemspec", regex = '''\.name[ \t]*=[ \t]*['"]([\w-]+)['"]''' },
+]
+# the default and bundled gems of Ruby itself (standard library)
+stdlib = ["abbrev", "base64", "benchmark", "bigdecimal", "cgi", "coverage", "csv", "date", "delegate", "digest",
+          "drb", "English", "erb", "etc", "fcntl", "fiddle", "fileutils", "find", "forwardable", "getoptlong",
+          "io/console", "io/wait", "ipaddr", "irb", "json", "logger", "matrix", "minitest", "monitor", "mutex_m",
+          "net/http", "net/https", "nkf", "objspace", "observer", "open-uri", "open3", "openssl", "optparse",
+          "ostruct", "pathname", "pp", "prettyprint", "prime", "pstore", "psych", "racc", "rake", "rbconfig",
+          "readline", "reline", "resolv", "rinda", "ripper", "securerandom", "set", "shellwords", "singleton",
+          "socket", "stringio", "strscan", "syslog", "tempfile", "time", "timeout", "tmpdir", "tsort", "un", "uri",
+          "weakref", "yaml", "zlib"]
+stdlib_regex = '^(?:net|io|digest|json|rdoc|minitest|test/unit|ripper|cgi|uri|open-uri|psych|openssl|rubygems|bundler)(?:/|$)'
+# a gem's name: the first part of the path (`rainbow/ext/string`: rainbow)
+package_regex = '^([\w-]+)'
+manifests = ["Gemfile", "*.gemspec", "Gemfile.lock"]
+# declared gems: a gemspec's add_dependency / add_runtime_dependency, add_development_dependency (dev); a Gemfile's
+# top-level `gem` lines and those in a `group :development / :test do ... end` block or with `group:` (dev)
+manifest_deps = [
+  { glob = "**/*.gemspec", regex = '''\.add_(?:runtime_)?dependency[ \t]*\(?[ \t]*['"]([\w.-]+)['"]''', dev = false },
+  { glob = "**/*.gemspec", regex = '''\.add_development_dependency[ \t]*\(?[ \t]*['"]([\w.-]+)['"]''', dev = true },
+  { glob = "**/Gemfile", regex = '''(?m)^gem[ \t]+['"]([\w.-]+)['"](?![^\n]*\bgroups?:)''', dev = false },
+  { glob = "**/Gemfile", regex = '''(?m)^[ \t]*gem[ \t]+['"]([\w.-]+)['"][^\n]*\bgroups?:''', dev = true },
+  { glob = "**/Gemfile", block = '''(?ms)^group\b[^\n]*\bdo[ \t]*\n(.*?)^end\b''', regex = '''(?m)^[ \t]+gem[ \t]+['"]([\w.-]+)['"]''', dev = true },
+]
+# install the scratch copy's gems into it (bundler), and run a probe with the copy's lib/ and its gems; {env} points
+# at the copy (tak fills {env} {src} {kit} with str.format: no other braces here)
+env_setup = "cd {src} && if [ -f Gemfile ]; then bundle config set --local path vendor/bundle && bundle install; fi && ln -sfn {src} {env}"
+# the program runs in the case's folder (cwd {tmp}), where the case's files are
+probe_run = "if [ -f {env}/Gemfile ]; then BUNDLE_GEMFILE={env}/Gemfile ruby -I{env}/lib -rbundler/setup {file}; else ruby -I{env}/lib {file}; fi"
+# a failed source run whose output matches: it never reached its own code (a file or gem not found or not
+# loaded): a broken setup, never an acceptance case's expected output
+setup_error = 'cannot load such file -- |\(LoadError\)|Could not find gem |Bundler::GemNotFound'
+tools = ["ruby", "bundle"]
+# acceptance of a library: repos that require it
+dependents = "python3 {kit}/scripts/dependents_github.py {pkg} --gh-lang Ruby --query 'require \"{{pkg}}\"'"
+import_form = "path"
+# the load path: lib/ (the gem), and spec/ and test/ for the tests (RSpec and rake test put them on it:
+# `require "spec_helper"`)
+import_roots = ["lib/", "spec/", "test/"]
+entry_hints = [
+  { glob = "**/*.gemspec", regex = '\.executables\b|\.bindir\b', label = "executables" },
+  { glob = "**/*.rb", regex = '(?m)^if __FILE__ == \$0', label = "__FILE__ == $0" },
+]
+# what the differential test reaches (tak/testing/diff/reach.py): hints for the harness-builder
+coverage = '''Ruby's own `coverage` library: start the program with `ruby -rcoverage -e 'Coverage.start(lines: true, methods: true); at_exit { File.write(ENV["REACH"] + "/" + Process.pid.to_s + ".json", Marshal.dump(Coverage.result)) rescue nil }; load ARGV.shift' <program> ...` (or put the same in RUBYOPT with a small -r file) with REACH={reach_dir}; `Coverage.result` maps each file to `lines` (nil, 0 or a count per line) and `methods` (`[class, name, start line, ...] => count`). SimpleCov does the same for test suites.'''
+error_kind = '''`e.class.name` (a `rescue X` also catches subclasses: print the class the API documents, walking `e.class.ancestors` to it); `e.message` is the message.'''
+idiom = '''Modules as namespaces, classes with small methods, blocks and Enumerable (map, select, each_with_object) over index loops. Errors are raised exceptions of a class per kind a caller rescues (a subclass of StandardError). Hashes and arrays for data, Symbols for fixed names, `nil` for absence, keyword arguments for options, `?`/`!` method names.'''
+
+# Program-wide decisions: questions the ROOT planner answers once for the whole program, with the
+# source and the spec as evidence (tak/units/decisions.py). `fact`: what this language itself says; `look`: what to
+# search for in the code. Every profile has the common ids (tak.units.decisions.COMMON); more may be added.
+
+[[decisions]]
+id = "text"
+ask = "Is the text this program reads, keeps and prints bytes or checked text, and what does it do with input that is not valid in the encoding (keep the bytes, replace them, reject, only when an option asks)?"
+fact = "A String is bytes with an encoding tag (UTF-8 by default, BINARY for bytes); invalid bytes stay in it (`valid_encoding?` is false) until an operation needs characters and raises, or `scrub` replaces them."
+look = "how input is read and decoded (open modes, decoders, encodings), what happens to invalid input, where output is written"
+
+[[decisions]]
+id = "alloc"
+ask = "Can a caller give the program its own allocator or memory hooks, and which allocations go through them (all, the big blocks, the returned buffers only, none)?"
+fact = "Memory is the interpreter's (garbage collected); there is no allocator to give."
+look = "any API that takes an allocator, a pool or a buffer from the caller"
+
+[[decisions]]
+id = "ownership"
+ask = "Who owns each piece of memory or data that crosses the public interface (the caller, the callee, a parent object), and when is it freed?"
+fact = "The garbage collector frees; objects (strings too, unless frozen) are shared by reference and may be changed in place by any holder; `dup` copies, `freeze` forbids changes."
+look = "what the public interface returns and keeps, close/dispose/free calls"
+
+[[decisions]]
+id = "errors"
+ask = "How are errors reported (return codes, a status the caller reads, exceptions, a message printed and an exit code), and which of them can the caller or the user see?"
+fact = "Exceptions (raise/rescue); some APIs return nil or false instead; `abort`/`exit` end a program with a message and a status."
+look = "how errors reach the caller and the user (types raised or returned, messages, exit codes)"
+
+[[decisions]]
+id = "globals"
+ask = "What state is global or static (caches, settings, tables filled at start), who changes it, and when?"
+fact = "Constants (reassignable with a warning), class and module instance variables, `@@class` variables, `$globals`; all set when the file is loaded."
+look = "module- or class-level state and when it is set"
+
+[[decisions]]
+id = "threads"
+ask = "Can the public interface be used from several threads, and which objects may move between threads or be used by two at once?"
+fact = "Threads exist but the interpreter lock (GVL) runs one at a time; I/O releases it. Ractors run in parallel and share only frozen objects."
+look = "threads, tasks, locks and the docs on thread safety"
+
+[[decisions]]
+id = "absent"
+ask = "Where a function of the program returns or keeps 'no value' (a None, null or NULL, a missing key, an unset field), what does the new code return there, and can a caller tell it from every real value (a zero value, an empty text, a root or default value)?"
+fact = "`nil` is 'no value' (a missing Hash key, an unset instance variable, a method with no return); only nil and false are falsy, so 0 and \"\" are real values."
+look = "returns of None/null/NULL, get-style lookups and missing keys, optional fields, readers that answer only for some kinds of object"
+
+# What this language does, one text per heading of profiles/bridges/_template/RULES.md (facts, not rules:
+# the run composes a bridge from two cards when the kit has no hand-written one; tak/profiles/pairs.py)
+[semantics]
+memory = "Garbage collected; everything is an object reached by reference (small integers, nil, true, false and Symbols are immediate values). Strings are mutable unless frozen (a magic comment freezes literals). No pointers, no manual free; ObjectSpace and finalizers exist."
+errors = "Exceptions: raise, begin/rescue/else/ensure (rescue in a method body or a block), retry. A bare rescue catches StandardError, not every Exception. Calling a method on nil raises NoMethodError; Integer('x') raises ArgumentError; integer division by zero raises ZeroDivisionError (float gives Infinity). throw/catch is a non-error jump."
+numbers = "Integer is arbitrary precision (no overflow); Float is an IEEE 754 double; Rational and Complex exist. Integer division floors toward minus infinity (-7 / 2 == -4) and % takes the divisor's sign. `1 / 2` is 0; to_s of a Float prints the shortest form that reads back."
+strings = "A String is a mutable sequence of bytes with an encoding (UTF-8 by default); length counts characters, bytesize bytes. Symbols are immutable interned names. Interpolation \"#{x}\" calls to_s. String#== compares bytes and encodings."
+collections = "Array (dynamic, any types), Hash (keeps insertion order, any key; a default value or block), Set (in the standard library), Range. Enumerable gives map, select, reduce, each_slice, group_by; sort is not stable (sort_by with an index makes it so)."
+generics = "Dynamic and duck typed: no generics; methods are looked up at run time; open classes and refinements; modules mixed in (include, prepend, extend); method_missing and define_method; RBS or Sorbet add optional types. No macros."
+concurrency = "Threads with the GVL (one runs Ruby code at a time); Mutex, Queue, ConditionVariable; Ractors for parallelism with no shared mutable state; Fibers for cooperative code."
+io = "IO and File (read, write, each_line), $stdout/$stderr, puts and print, format/sprintf. STDOUT is buffered when not a TTY. Exit status is exit(n) (runs at_exit and ensure), exit! skips them, abort prints and exits 1; an uncaught exception exits 1."
+globals = "Code runs as each file is required (once per path); constants, class variables and module state are set then; $globals are shared by everything; ENV and ARGV are global."
+structure = "Files are loaded with require (a gem or a path on the load path) and require_relative; a gem has lib/<name>.rb and lib/<name>/*.rb; modules namespace classes; visibility is public, protected, private (per method). Bundler's Gemfile and a gemspec list gems."
+tests = "minitest (bundled: `def test_x` in a Minitest::Test, or spec style), RSpec (`describe`/`it`, `expect(..).to eq`), test-unit; run by rake test or rspec; a test fails by a failed assertion or any exception."
+
+# In faces: how code of this language (a kept test suite, a module still in it) calls code of another language
+# A target's out face (target.toml [[target.out_faces]]) with the same `way` is a layer the
+# pair can use; the boundary-designer reads both as hints. Keys: way, summary.
+
+[[source.in_faces]]
+way = "c-abi"
+summary = "calls C symbols of a shared library through Fiddle (standard library) or the ffi gem, or a C extension"
+
+# how the parser reads the code (tak/core/syntax.py): the grammar of tree-sitter-language-pack; the queries are
+# in syntax.scm next to this file
+[syntax]
+grammar = "ruby"

@@ -1,0 +1,3 @@
+- Never let `HashMap` order reach output or tests; sort as the Go code does (or use `BTreeMap`).
+- Keep Go's byte-level string handling where the source indexes bytes; do not switch to `char`s.
+- Match `fmt`/`strconv` number and quoting text through the shared helpers (bridge rules).

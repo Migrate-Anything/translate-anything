@@ -1,0 +1,13 @@
+#!/usr/bin/env ruby
+require "tiny_calc"
+
+if ARGV.empty?
+  warn "usage: tinycalc LIST"
+  exit 2
+end
+begin
+  puts TinyCalc.show(ARGV[0])
+rescue TinyCalc::BadNumber => e
+  warn "error: #{e.message}"
+  exit 1
+end

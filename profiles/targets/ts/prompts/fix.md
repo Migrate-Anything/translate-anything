@@ -1,0 +1,3 @@
+- One test, by hand: `rm -rf .tak-test && tsc -p tsconfig.test.json --rootDir . --outDir .tak-test --noEmit false
+  --noEmitOnError false; node --test --test-name-pattern='^the test name$' '.tak-test/**/*.test.js'`.
+- No stubs, no `any`, no `@ts-ignore`, no packages beyond `.tak/deps/DEPS.md` and ROOT `extra_packages`.

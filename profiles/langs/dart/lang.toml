@@ -1,0 +1,135 @@
+# Dart: source-language facts, no target in mind. Every field is documented in tak/profiles/pairs.py (Side).
+
+[source]
+lang = "dart"
+exts = [".dart"]
+# reserved words: never the name of a free function or a type of the code (a parse slip that reads `else if (` as a
+# function), so never a name the tests call; a member may take one (JS `map.delete()`) and is not filtered
+keywords = ["abstract", "as", "assert", "async", "await", "break", "case", "catch", "class", "const", "continue",
+    "default", "do", "dynamic", "else", "enum", "export", "extends", "extension", "external", "factory", "false",
+    "final", "finally", "for", "if", "implements", "import", "in", "is", "late", "library", "mixin", "new", "null",
+    "on", "operator", "part", "required", "rethrow", "return", "sealed", "static", "super", "switch", "this",
+    "throw", "true", "try", "typedef", "var", "void", "when", "while", "with", "yield"]
+# /* */ nests in Dart; '''..''' and """..""" span lines; r'..' raw strings are read as plain ones
+lexical = { line_comments = ["//"], block_comments = [["/*", "*/"]], nested = true, strings = [{ open = "'''", close = "'''", multiline = true }, { open = '"""', close = '"""', multiline = true }, { open = '"', close = '"' }, { open = "'", close = "'" }] }
+# Best-effort build of the source for differential testing (get the packages, compile a program under bin/); the
+# harness-builder agent picks the repo's own way.
+build = "dart pub get && for f in bin/*.dart; do [ -f \"$f\" ] && dart compile exe \"$f\" -o \"build/$(basename \"$f\" .dart)\"; done; true"
+tests = ["test/**/*", "integration_test/**/*", "**/*_test.dart"]
+loc_exclude = ["**/*.g.dart", "**/*.freezed.dart", "**/build/**", "**/.dart_tool/**"]
+# dependency scan: folders it does not read (build output; dot folders such as .dart_tool are never read)
+skip_dirs = ["build"]
+import_scanner = "syntax"
+# build and project files of this language's code (the analysis lists them)
+build_files = ["pubspec.yaml", "pubspec.lock", "analysis_options.yaml", "build.yaml"]
+# a call that writes a file (the analysis lists the code files a program of the repo writes)
+write_call = '\b(?:writeAsString|writeAsBytes|writeAsStringSync|writeAsBytesSync|openWrite)\b'
+import_local = '^\.'
+# the package's own name (pubspec.yaml `name:`): `package:<name>/...` is the repo's own, a path from the lib/
+# beside that pubspec
+local_names_from = [{ file = "**/pubspec.yaml", regex = '(?m)^name:[ \t]*([\w]+)', root = "lib" }]
+stdlib_regex = '^dart:'
+# a package's name: the first part of the path (`path/path.dart`: path)
+package_regex = '^([\w]+)'
+manifests = ["pubspec.yaml", "pubspec.lock"]
+# declared packages: the keys of pubspec.yaml's `dependencies:` (and dependency_overrides) and `dev_dependencies:`
+# mappings (the SDK's own `flutter`/`flutter_test` sdk entries too)
+manifest_deps = [
+  { glob = "**/pubspec.yaml", block = '(?m)^dependencies:[ \t]*\n((?:[ \t]+.*\n|[ \t]*\n)*)', regex = '(?m)^[ \t]{2}([\w]+):', dev = false },
+  { glob = "**/pubspec.yaml", block = '(?m)^dev_dependencies:[ \t]*\n((?:[ \t]+.*\n|[ \t]*\n)*)', regex = '(?m)^[ \t]{2}([\w]+):', dev = true },
+]
+# get the scratch copy's packages; a probe goes into the copy's tool/ folder so `package:<name>/...` and the
+# packages resolve; {env} points at the copy (tak fills {env} {src} {kit} with str.format: no other braces here)
+env_setup = "cd {src} && dart pub get && ln -sfn {src} {env}"
+# the program runs in the case's folder (cwd {tmp}), where the case's files are
+probe_run = "mkdir -p {env}/tool/tak_probe && cp {file} {env}/tool/tak_probe/ && dart run {env}/tool/tak_probe/$(basename {file})"
+# a failed source run whose output matches: it never reached its own code (a package or file not found, a snippet
+# that did not compile): a broken setup, never an acceptance case's expected output
+setup_error = '''Error: Couldn't resolve the package|Error: Not found: '|Error when reading '|Could not find a file named "pubspec.yaml"|Error: Compilation failed'''
+tools = ["dart"]
+# acceptance of a library: repos that import its package
+dependents = "python3 {kit}/scripts/dependents_github.py {pkg} --gh-lang Dart --query 'package:{{pkg}}/'"
+import_form = "path"
+import_roots = ["lib/"]
+entry_hints = [
+  { glob = "bin/*.dart", regex = '(?m)^\s*(?:Future<void>|void)?\s*main\s*\(', label = "bin main" },
+  { glob = "**/pubspec.yaml", regex = '(?m)^executables:', label = "executables" },
+]
+# what the differential test reaches (tak/testing/diff/reach.py): hints for the harness-builder
+coverage = '''Run the program with `dart run --pause-isolates-on-exit --disable-service-auth-codes --enable-vm-service=<port> <bin/x.dart>` and collect with package:coverage (`dart pub global run coverage:collect_coverage --uri=http://127.0.0.1:<port>/ -o {reach_dir}/<n>.json --resume-isolates`), then `format_coverage --lcov --in={reach_dir} --out=/dev/stdout --report-on=lib`: `SF:<file>`, `DA:<line>,<hits>` per line, `FN`/`FNDA` per function.'''
+error_kind = '''`e.runtimeType` names the class, but often a private one (`_TypeError`, `_Exception`): test the types the API documents with `is` (`e is FormatException`) in the order the source's handlers catch them and print that name; `e.toString()` (or `.message` on FormatException/ArgumentError) is the message.'''
+idiom = '''Libraries with a public API under lib/ and private parts under lib/src/; classes with final fields and const constructors, sealed classes and switch patterns for a kind with data, enums, extension methods. Sound null safety: `T?` for absence. Errors are thrown exceptions (FormatException, ArgumentError, StateError, a class per kind a caller catches). List, Map, Set literals, async/await with Future and Stream.'''
+
+# Program-wide decisions: questions the ROOT planner answers once for the whole program, with the
+# source and the spec as evidence (tak/units/decisions.py). `fact`: what this language itself says; `look`: what to
+# search for in the code. Every profile has the common ids (tak.units.decisions.COMMON); more may be added.
+
+[[decisions]]
+id = "text"
+ask = "Is the text this program reads, keeps and prints bytes or checked text, and what does it do with input that is not valid in the encoding (keep the bytes, replace them, reject, only when an option asks)?"
+fact = "A `String` is UTF-16 code units and may hold lone surrogates; bytes are `List<int>`/`Uint8List`; `utf8.decode` throws FormatException on invalid input unless `allowMalformed: true` (then U+FFFD)."
+look = "how input is read and decoded (open modes, decoders, encodings), what happens to invalid input, where output is written"
+
+[[decisions]]
+id = "alloc"
+ask = "Can a caller give the program its own allocator or memory hooks, and which allocations go through them (all, the big blocks, the returned buffers only, none)?"
+fact = "Memory is the VM's (garbage collected); there is no allocator to give (dart:ffi has its own Allocator for native memory only)."
+look = "any API that takes an allocator, a pool or a buffer from the caller"
+
+[[decisions]]
+id = "ownership"
+ask = "Who owns each piece of memory or data that crosses the public interface (the caller, the callee, a parent object), and when is it freed?"
+fact = "The garbage collector frees; objects and lists are shared by reference (`List.unmodifiable`, `const` make them read-only); streams and sinks are closed by their owner."
+look = "what the public interface returns and keeps, close/dispose/free calls"
+
+[[decisions]]
+id = "errors"
+ask = "How are errors reported (return codes, a status the caller reads, exceptions, a message printed and an exit code), and which of them can the caller or the user see?"
+fact = "Exceptions (any object can be thrown; Exception for expected failures, Error for bugs); a Future completes with an error; no checked exceptions."
+look = "how errors reach the caller and the user (types raised or returned, messages, exit codes)"
+
+[[decisions]]
+id = "globals"
+ask = "What state is global or static (caches, settings, tables filled at start), who changes it, and when?"
+fact = "Top-level and static variables, initialised lazily on first read (each isolate has its own copy)."
+look = "module- or class-level state and when it is set"
+
+[[decisions]]
+id = "threads"
+ask = "Can the public interface be used from several threads, and which objects may move between threads or be used by two at once?"
+fact = "One thread per isolate with an event loop; isolates run in parallel and share no memory (messages are copied)."
+look = "threads, tasks, locks and the docs on thread safety"
+
+[[decisions]]
+id = "absent"
+ask = "Where a function of the program returns or keeps 'no value' (a None, null or NULL, a missing key, an unset field), what does the new code return there, and can a caller tell it from every real value (a zero value, an empty text, a root or default value)?"
+fact = "`null` is 'no value', allowed only in a nullable type `T?` (sound null safety); a missing Map key reads as null, so `containsKey` tells a stored null apart."
+look = "returns of None/null/NULL, get-style lookups and missing keys, optional fields, readers that answer only for some kinds of object"
+
+# What this language does, one text per heading of profiles/bridges/_template/RULES.md (facts, not rules:
+# the run composes a bridge from two cards when the kit has no hand-written one; tak/profiles/pairs.py)
+[semantics]
+memory = "Garbage collected; every value is an object (int and double too), reached by reference; null only in nullable types (sound null safety). No pointers outside dart:ffi; typed data (Uint8List) for raw bytes. Each isolate has its own heap."
+errors = "throw any object; try/on Type/catch (e, st)/finally; rethrow. Exception for expected failures, Error (ArgumentError, RangeError, StateError, TypeError) for bugs. Futures complete with errors; an uncaught error in an isolate ends it. Integer division by zero throws (IntegerDivisionByZeroException / UnsupportedError); a null check `!` on null throws TypeError."
+numbers = "int is 64-bit signed on the VM (wraps on overflow) but a JS double when compiled to JavaScript; double is IEEE 754; num is their supertype. `/` always gives a double, `~/` truncating integer division, `%` is always non-negative for a positive divisor, remainder() keeps the dividend's sign. BigInt is separate."
+strings = "String is an immutable sequence of UTF-16 code units; length counts units; runes gives code points; interpolation '$x ${expr}'. Bytes are List<int>/Uint8List and need dart:convert (utf8, latin1) to become text."
+collections = "List (growable or fixed), Map (LinkedHashMap by default: insertion order), Set (LinkedHashSet), Iterable methods (map, where, fold; lazy); collection literals with if/for/spread. List.sort is not guaranteed stable (package:collection has mergeSort)."
+generics = "Reified generics (List<int> knows its type at run time), bounded type parameters, mixins, extension methods and types, sealed and base/final/interface class modifiers, records and patterns (Dart 3), typedefs. No macros (code generation with build_runner instead)."
+concurrency = "One event loop per isolate: async/await on Future and Stream, microtasks then events; isolates (Isolate.run) for parallel work, exchanging copied messages; no shared-memory threads."
+io = "dart:io (File, Directory, stdin/stdout/stderr, Process) on the VM; print writes a line to stdout; stdout.write for no newline. Exit status is exit(n) (stops at once) or exitCode = n then return from main."
+globals = "Top-level and static fields are lazily initialised on first access, once per isolate; const values are compile-time canonical; there is no static initialiser order to rely on."
+structure = "A package (pubspec.yaml) has lib/ (public libraries; lib/src/ private by convention), bin/ (programs), test/; a library is a file, `part` splits one; imports with package: URIs or relative paths; a leading `_` makes a name private to its library. main() is the entry."
+tests = "package:test: `test('name', () {...})` grouped by `group`, `expect(actual, matcher)`, setUp/tearDown; flutter_test adds testWidgets; run by `dart test` (or flutter test); a test fails by a failed expect or any exception."
+
+# In faces: how code of this language (a kept test suite, a module still in it) calls code of another language
+# A target's out face (target.toml [[target.out_faces]]) with the same `way` is a layer the
+# pair can use; the boundary-designer reads both as hints. Keys: way, summary.
+
+[[source.in_faces]]
+way = "c-abi"
+summary = "loads a shared library with dart:ffi (DynamicLibrary.open, lookupFunction) and calls its C symbols"
+
+# how the parser reads the code (tak/core/syntax.py): the grammar of tree-sitter-language-pack; the queries are
+# in syntax.scm next to this file
+[syntax]
+grammar = "dart"
