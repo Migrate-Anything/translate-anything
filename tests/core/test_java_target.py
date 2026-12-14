@@ -2,6 +2,7 @@
 
 import json
 import shutil
+import subprocess
 
 import pytest
 import tomllib
@@ -10,6 +11,10 @@ from helpers.flow import put
 
 JAVAC, JAVA = shutil.which("javac"), shutil.which("java")
 needs_java = pytest.mark.skipif(not (JAVAC and JAVA), reason="no JDK on PATH (source ~/.local/opt/toolchains.env)")
+# JDK 24 and later have no security manager: there the runner cannot turn a test's System.exit into a failure, and
+# the exit ends the round (profiles/targets/java/target.toml says so), so the exit test is only run where it can be
+EXIT_FAILS = bool(JAVA) and subprocess.run([JAVA, "-Djava.security.manager=allow", "-version"], capture_output=True,
+                                           check=False).returncode == 0
 
 MODULE = "module org.calc {\n    exports org.calc;\n}\n"
 CALC_BAD = """package org.calc;
@@ -129,22 +134,27 @@ def test_a_javac_error_belongs_to_its_file(jws):
 @needs_java
 def test_a_runner_round_reads_each_test_and_a_file_that_does_not_compile(jws):
     from tak.testing.translated.tests import run_tests
+    exit_test = "    public void testExit() {\n        System.exit(3);\n    }\n\n"
+    assert exit_test in CALC_TEST
     put(jws, {"src/main/java/module-info.java": MODULE, MAIN + "Calc.java": CALC_OK,
-              TESTS + "Check.java": CHECK, TESTS + "CalcTest.java": CALC_TEST})
+              TESTS + "Check.java": CHECK, TESTS + "CalcTest.java": CALC_TEST if EXIT_FAILS else
+              CALC_TEST.replace(exit_test, "")})
     (jws.tak / "tests").mkdir(parents=True, exist_ok=True)
     d = run_tests(jws, 0)
     got = {t["name"]: t for t in d["tests"]}
-    assert set(got) == {"testAdd", "testSecret", "testBad", "testBoom", "testExit", "EdgeTest > testZero"}
+    exits = {"testExit"} if EXIT_FAILS else set()
+    assert set(got) == {"testAdd", "testSecret", "testBad", "testBoom", "EdgeTest > testZero"} | exits
     assert {t["path"] for t in d["tests"]} == {TESTS + "CalcTest.java"}      # the file the agents edit
     assert sorted(n for n, t in got.items() if t["status"] == "pass") == ["EdgeTest > testZero", "testAdd",
                                                                         "testSecret"]
     assert "want 3" in got["testBad"]["stdout"] and "boom" in got["testBoom"]["stdout"]
-    assert got["testExit"]["status"] == "fail"           # System.exit fails the test, the round goes on
-    assert (d["total"], d["passed"], d["failed"]) == (6, 3, 3) and "build_error" not in d
+    if EXIT_FAILS:
+        assert got["testExit"]["status"] == "fail"       # System.exit fails the test, the round goes on
+    assert (d["total"], d["passed"], d["failed"]) == (5 + len(exits), 3, 2 + len(exits)) and "build_error" not in d
     # a test file that does not compile: the round says so, the other file's tests still count
     put(jws, {TESTS + "BrokenTest.java": BROKEN_TEST})
     d = run_tests(jws, 1)
-    assert "BrokenTest.java" in d["build_error"] and "nothere" in d["build_error"] and d["total"] == 6
+    assert "BrokenTest.java" in d["build_error"] and "nothere" in d["build_error"] and d["total"] == 5 + len(exits)
     # the program does not compile: no test runs, the round has a build error
     put(jws, {MAIN + "Calc.java": CALC_BAD})
     d = run_tests(jws, 2)

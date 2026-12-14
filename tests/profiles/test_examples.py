@@ -1,21 +1,27 @@
 """Runnable examples in a bridge: tak runs a program of the source and one of the target and compares
 their output. The C -> Rust pair is real here (cc and cargo, no packages to fetch); a side that cannot run is skipped."""
-import shutil
 import subprocess
 
 import pytest
+import tomllib
 from test_semantics import KIT, bridge_text
 
 from tak.cli import main
 from tak.phases.analyze import drafts, examples
 from tak.profiles import folder, pairs
+from tak.run import env
 from tak.run.ws import Workspace
 
 C_OK = '#include <stdio.h>\nint main(void) { unsigned char b = 200; printf("%d\\n", b); return 0; }\n'
 RUST_OK = 'fn main() { let b: u8 = 200; println!("{}", b); }\n'
 RUST_SIGNED = 'fn main() { let b: u8 = 200; println!("{}", b as i8); }\n'     # the trap: a signed byte prints -56
 
-needs_tools = pytest.mark.skipif(not (shutil.which("cc") and shutil.which("cargo")), reason="needs cc and cargo")
+# what the two profiles say their commands run (the Rust side also needs cargo-nextest): a machine without one of
+# them has the example skipped, which is what tak does there, not what these tests look at
+NEEDS = [t for f in ("langs/c/lang.toml", "targets/rust/target.toml")
+         for part in tomllib.loads((KIT / f).read_text()).values() if isinstance(part, dict)
+         for t in part.get("tools", [])]
+needs_tools = pytest.mark.skipif(bool(env.absent(None, NEEDS)), reason=f"needs {', '.join(NEEDS)}")
 
 
 def toml_of(**ex):
