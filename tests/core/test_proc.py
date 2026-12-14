@@ -202,7 +202,9 @@ def test_a_case_killed_while_the_kernel_killed_for_memory_did_not_end(monkeypatc
 @needs_proc
 def test_a_case_and_its_children_are_the_kernels_first_pick_and_tak_is_not(fast_poll, tmp_path):
     from tak.core.util import run_case
-    r = run_case(["sh", "-c", "cat /proc/self/oom_score_adj; sleep 0.3; sh -c 'cat /proc/self/oom_score_adj'"],
+    # tak marks the case's process right after it starts, so the case reads its score after a pause: its first
+    # instant may still have the score it was born with (a runner whose own score is not 0 shows it)
+    r = run_case(["sh", "-c", "sleep 0.3; cat /proc/self/oom_score_adj; sleep 0.3; sh -c 'cat /proc/self/oom_score_adj'"],
                  cwd=tmp_path, timeout=30)
     assert r["stdout"] == "1000\n1000\n"
     mine = Path("/proc/self/oom_score_adj").read_text()
