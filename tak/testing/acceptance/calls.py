@@ -81,9 +81,8 @@ def case_calls(ws: Workspace, c: dict, cache: dict | None = None) -> dict:
                          cwd=tmp, timeout=300)
             obj = Path(b.snippet_object.format(tmp=tmp, stem=f.stem))
             if r.returncode != 0 or not obj.is_file():
-                out = {"hash": h, "error": f"`{b.snippet_compile}` failed (exit {r.returncode}): "
-                                          f"{logs.keep(ws, 'acceptance', 'acc:' + c['id'] + ':calls',
-                                                       (r.stderr + r.stdout).strip(), 400)}"}
+                said = logs.keep(ws, "acceptance", "acc:" + c["id"] + ":calls", (r.stderr + r.stdout).strip(), 400)
+                out = {"hash": h, "error": f"`{b.snippet_compile}` failed (exit {r.returncode}): {said}"}
             else:
                 out = {"hash": h, "names": sorted(listed_names(b.link_undefined.format(obj=shlex.quote(str(obj))),
                                                          probe.prefix(ws)))}
