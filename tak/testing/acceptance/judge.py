@@ -114,6 +114,7 @@ def failures(ws: Workspace, r: int, router: Router | None = None) -> list[dict]:
     tree = router.tree
     units = [u for u in build_units(ws, tree) if u.kind == "impl"]
     items = []
+    found: dict[str, str] | None = None     # a function the review found -> its unit: read once, at the first case
     for cid, x in sorted(bad.items()):
         key = f"acc:{cid}"
         out = read_json(acc_dir(ws) / f"round_{r}" / "out" / f"{slug(cid)}.json", default={})
@@ -136,8 +137,12 @@ def failures(ws: Workspace, r: int, router: Router | None = None) -> list[dict]:
         if isinstance(rev, dict) and rev.get("function") and not (miss or router.hinted(key)):
             # not at the top: tak.testing.target.review reaches this file through tak.testing.acceptance
             from tak.testing.target import review
-            own = next((f["unit"] for fs in review.case_findings(ws, tree).values() for f in fs
-                        if f["function"] == rev["function"]), None)
+            if found is None:
+                found = {}
+                for fs in review.case_findings(ws, tree).values():
+                    for f in fs:
+                        found.setdefault(f["function"], f["unit"])
+            own = found.get(rev["function"])
             if own in {u.id for u in units}:
                 cands.append({"unit": own, "score": 1.0, "review": rev["function"]})
         mem = x.get("step") == "memory"

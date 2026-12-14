@@ -27,9 +27,20 @@ from tak.units.plan import build_units
 OWNERS_MAX = 40         # failing cases of round 0 shown per unit in the hint of draft owners
 REVIEW_MAX = 40         # findings of the code review shown in the test loop's brief; the rest: .tak/review/
 REASON_MAX = 300        # characters of a reviewer's reason shown there; the whole of it: .tak/review/
-# A master's job is all of it (the fix loops' master and the build's, below)
+# A master's job is all of it: the build's master (below)
 IN_CHARGE = ("You are in charge of the whole job. You decide what to look at, what to fix, in what order, and when "
              "you are done. " + SUB_AGENTS)
+# The same for the master of a fix loop, whose job has an end it does not choose: every case. The agent that owned
+# the fix loop of a big program stopped with 63 cases failing and wrote of most of them that a part of the old
+# program (a file format's reader and writer) was not written in the new code yet: the words then said "you decide
+# ... when you are done", and its check asked only for a line per case left. So "and when you are done" is gone
+# here, and the brief says whose work an unwritten part is, and that sub agents are the way for a large one.
+# Seen in one run; not measured by tries (a try is a whole fix loop of a big program).
+ALL_OF_IT = ("You are in charge of the whole job. You decide what to look at, what to fix and in what order. "
+             + SUB_AGENTS
+             + "The job is every failing case. A case that fails because a part of the old program is not in the "
+             "new code yet is one of them: that part is yours to write, however large it is. When it is more than "
+             "you can write in one session, split it and have sub agents write the pieces.\n")
 
 
 def _job(ws: Workspace, phase: str = "testfix") -> str:
@@ -40,7 +51,7 @@ def _job(ws: Workspace, phase: str = "testfix") -> str:
         f"A program was rewritten in another language. The new code is in `{ws.target}`. The old code is in "
         f"`{ws.source}` (read-only). A measure compares the new code with the old code, and some of its cases fail. "
         "Make the new code pass the measure.\n\n"
-        + IN_CHARGE
+        + ALL_OF_IT
         # Added for the kit: the task every agent gets (tak/driver/task.py) says "only edit files you own" and "never
         # edit files owned by other units". In the trial the agent got no such task. So the brief says, in the task's
         # own word, that all of it is this unit's. No error behind it.
@@ -293,10 +304,14 @@ def _stop(ws: Workspace, phase: str) -> str:
     left, status = master.scratch_file(ws, phase, master.LEFT), master.scratch_file(ws, phase, master.STATUS)
     return (
         _as_you_work(status, "what you fixed, the last round you measured,")
-        # The trial's words, with the kit's way to hand in (the trial's agent only replied).
-        + f"Write `{left}`: one line for each case that still fails in the last round you measured, with its key and "
-        f"why it still fails. Then run `tak verify master {phase} --ws {ws.root}`, and hand in your result as your "
-        "task says.\n")
+        # The trial's words, with the kit's way to hand in (the trial's agent only replied). The first two sentences
+        # came later, with the words of the job above (the same run, not measured by tries): `left.md` was read as
+        # a place for the work not done yet.
+        + "You are done when every case passes. A case may be left only when nothing you may change makes it pass; "
+        "that its fix is large, or not written yet, is no such reason. "
+        f"Write `{left}`: one line for each case that still fails in the last round you measured, with its key and "
+        f"what keeps it from passing. Then run `tak verify master {phase} --ws {ws.root}`, and hand in your result "
+        "as your task says.\n")
 
 
 def _again(ws: Workspace, phase: str) -> str:

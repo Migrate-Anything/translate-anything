@@ -15,7 +15,8 @@ When you run the old or the new program yourself to look at a case, give it a ti
 ## Your job
 A program was rewritten in another language. The new code is in `<ws>/target`. The old code is in `<source>` (read-only). A measure compares the new code with the old code, and some of its cases fail. Make the new code pass the measure.
 
-You are in charge of the whole job. You decide what to look at, what to fix, in what order, and when you are done. You may start sub agents, if your program has a tool for that, as many as you want and in whatever way you choose.
+You are in charge of the whole job. You decide what to look at, what to fix and in what order. You may start sub agents, if your program has a tool for that, as many as you want and in whatever way you choose.
+The job is every failing case. A case that fails because a part of the old program is not in the new code yet is one of them: that part is yours to write, however large it is. When it is more than you can write in one session, split it and have sub agents write the pieces.
 
 The files you own: every file under `<ws>/target`, and the measure's own cases, commands and test files (below). No other unit works while you do.
 
@@ -46,7 +47,7 @@ For each one you leave as it is, write one line in `<ws>/.scratch/testfix.master
 Each time a group of work is done, write `<ws>/.scratch/testfix.master/status.md` again: what you fixed, the last round you measured, and what is half done. If your session is cut, the agent sent after you starts from that file.
 
 ## When you stop
-Write `<ws>/.scratch/testfix.master/left.md`: one line for each case that still fails in the last round you measured, with its key and why it still fails. Then run `tak verify master testfix --ws <ws>`, and hand in your result as your task says.
+You are done when every case passes. A case may be left only when nothing you may change makes it pass; that its fix is large, or not written yet, is no such reason. Write `<ws>/.scratch/testfix.master/left.md`: one line for each case that still fails in the last round you measured, with its key and what keeps it from passing. Then run `tak verify master testfix --ws <ws>`, and hand in your result as your task says.
 
 ## Where things are
 The kit (read only) is `<kit>`: every `tak/...` file this brief names is under it.

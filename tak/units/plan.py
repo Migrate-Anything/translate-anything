@@ -235,7 +235,8 @@ def outside_tree(ws: Workspace, tree: ModuleTree) -> list[str]:
 def file_tokens(ws: Workspace, tree: ModuleTree, files) -> dict[str, int]:
     """source file -> its size in tokens: its code in CodeWiki's graph, else its bytes / 4."""
     files = list(dict.fromkeys(files))
-    comps = [c for c in tree.graph if component_file(c) in set(files)]
+    want = set(files)
+    comps = [c for c in tree.graph if component_file(c) in want] if want else []
     out = tree.tokens_by_file(comps)
     for f in files:
         if not out.get(f):

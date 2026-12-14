@@ -309,10 +309,11 @@ def verify(ws: Workspace, bid: str) -> dict:
                                                "findings": found, **defs.receipt()})
 
 
-def findings(ws: Workspace, unit: str, tree: ModuleTree | None = None) -> list[dict]:
-    """The findings of a unit's batches: functions found hollow or missing, layer items that work."""
+def findings(ws: Workspace, unit: str, tree: ModuleTree | None = None, bs: list[dict] | None = None) -> list[dict]:
+    """The findings of a unit's batches: functions found hollow or missing, layer items that work. `bs`: the
+    batches, for a caller that asks unit after unit (making them reads every unit's files against the whole graph)."""
     out = []
-    for b in batches(ws, tree):
+    for b in batches(ws, tree) if bs is None else bs:
         if b["unit"] == unit and (r := ws.receipt(PHASE, b["id"])) and r.get("ok"):
             out += r.get("findings") or []
     return out
@@ -325,12 +326,13 @@ def case_findings(ws: Workspace, tree: ModuleTree | None = None) -> dict[str, li
         return {}
     try:
         tree = tree or moduletree.tree(ws)
-        units = sorted({b["unit"] for b in batches(ws, tree)})
+        bs = batches(ws, tree)
+        units = sorted({b["unit"] for b in bs})
     except TakError:
         return {}
     out = {}
     for uid in units:
-        fs = [f for f in findings(ws, uid, tree) if f.get("input")]
+        fs = [f for f in findings(ws, uid, tree, bs) if f.get("input")]
         if fs:
             out[f"{REVIEW}{slug(uid)}"] = [{**f, "unit": uid} for f in fs]
     return out
