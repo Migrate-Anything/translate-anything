@@ -1,9 +1,9 @@
 {
-  "name": "translate-anything-local",
+  "name": "translate-anything",
   "owner": {
-    "name": "nguyen.h.anh"
+    "name": "Migrate-Anything"
   },
-  "description": "Marketplace of the TranslateAnything plugin, from a clone of its repository.",
+  "description": "Marketplace for the TranslateAnything Kit (TAK) plugin.",
   "plugins": [
     {
       "name": "translate-anything",
