@@ -1,24 +1,21 @@
 <div align="center">
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/brand/logo-dark.png" />
+  <source media="(prefers-color-scheme: light)" srcset="assets/brand/logo.png" />
+  <img src="assets/brand/logo.png" alt="TranslateAnything Kit (TAK)" width="140" />
+</picture>
+
 # TranslateAnything Kit (TAK)
 
 **Any-to-Any Repository Code Translation via Documentation as Intermediate Representation (Doc-IR)**
 
 [![Paper](https://img.shields.io/badge/arXiv-2605.14634-b31b1b.svg)](https://arxiv.org/pdf/2605.14634)
-[![Demo](https://img.shields.io/badge/YouTube-5--min%20Demo-FF0000.svg?logo=youtube&logoColor=white)](https://youtu.be/nlfDG5Aewso)
 [![Claude Code](https://img.shields.io/badge/Plugin-Claude%20Code-D97757.svg)](https://github.com/Migrate-Anything/translate-anything#quick-start)
 [![Codex](https://img.shields.io/badge/Plugin-Codex-10A37F.svg)](https://github.com/Migrate-Anything/translate-anything#quick-start)
 [![License](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 
-[Demo](https://youtu.be/nlfDG5Aewso) · [Why TAK](#why-tak) · [Results](#benchmark--case-study) · [How It Works](#how-it-works) · [Quick Start](#quick-start) · [Documentation](#documentation) · [Citation](#citation)
-
-<br/>
-
-<a href="https://youtu.be/nlfDG5Aewso">
-  <img src="assets/demo-banner.jpg" alt="TranslateAnything Kit — Watch 5-min Demo on YouTube" width="92%" />
-</a>
-
-<sub>Watch TAK migrate <b>CodeWiki</b> (35k LOC Python → Rust): 1,774/1,774 tests · 157/157 oracle matches · 9.7× faster local analysis.</sub>
+[Why TAK](#why-tak) · [Results](#benchmark--case-study) · [How It Works](#how-it-works) · [Quick Start](#quick-start) · [Documentation](#documentation) · [Citation](#citation)
 
 </div>
 
@@ -87,7 +84,7 @@ TAK uses [CodeWiki](https://github.com/FSoft-AI4Code/CodeWiki) to extract initia
   </tr>
 </table>
 
-<sub>On TinyDB local code analysis (launch to first dependency graph, identical 144 nodes / 94 edges): median time dropped from <b>3.46 s → 358 ms (9.7× faster)</b> and peak RSS from <b>151.6 MiB → 52.2 MiB (−66%)</b>. These timings measure local analysis only (mostly startup savings) and do not predict end-to-end LLM wiki generation speed. See the <a href="https://youtu.be/nlfDG5Aewso">5-minute walkthrough</a> for the full trace.</sub>
+<sub>On TinyDB local code analysis (launch to first dependency graph, identical 144 nodes / 94 edges): median time dropped from <b>3.46 s → 358 ms (9.7× faster)</b> and peak RSS from <b>151.6 MiB → 52.2 MiB (−66%)</b>. These timings measure local analysis only (mostly startup savings) and do not predict end-to-end LLM wiki generation speed.</sub>
 
 ---
 
