@@ -322,9 +322,10 @@ class Target(Language):
 def fill_readers(prof) -> None:
     """A reader or runner the kit ships beside a profile (profiles/targets/<t>/runner/ and packages/,
     profiles/langs/<l>/runner/) is named in it with {target_dir} or {kit}: in a reader (cmd:<command>), the packages
-    command, a spike's fetch, and the test and list commands. Filled here, once, so every place that runs one, and
-    the recipe drafted from the profile, has the script's path: the recipe-writer reads no name only the profile
-    knows. The test and list commands get the folder shell-quoted, as tak/testing/translated/testcmd.py test_command fills it."""
+    command, a spike's fetch, the build commands, a snippet's run, and the test and list commands. Filled here, once,
+    so every place that runs one, and the recipe drafted from the profile, has the script's path: the recipe-writer
+    reads no name only the profile knows. The commands a shell runs whole (build, test, list, a snippet's run) get
+    the folder shell-quoted, as tak/testing/translated/testcmd.py test_command fills it."""
     vals = {"kit": str(PLUGIN_ROOT), "target_dir": str(prof.target_dir)}
     quoted = {"kit": shlex.quote(str(PLUGIN_ROOT)), "target_dir": shlex.quote(str(prof.target_dir))}
     t = prof.target
@@ -343,6 +344,7 @@ def fill_readers(prof) -> None:
         prof.target = dataclasses.replace(
             t, test_parser=folder.filled(t.test_parser, vals), diagnostics=folder.filled(t.diagnostics, vals),
             test=plain(t.test, quoted) if isinstance(t.test, str) else t.test,
+            check=plain(t.check, quoted), build=plain(t.build, quoted), snippet_run=plain(t.snippet_run, quoted),
             test_list=tl if t.test_list else t.test_list, packages=pk, spike_install=plain(t.spike_install))
 
     def with_kit(s):

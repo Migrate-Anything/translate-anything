@@ -54,8 +54,10 @@ def _snippet(tmp_path: Path, name: str, lib: dict[str, str], prog: str) -> None:
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text(prog)
     before = _listing(target)
-    # as tak/testing/acceptance/run.py _snippet_cmd fills it
-    cmd = t["snippet_run"].format(target=shlex.quote(str(target)), file=shlex.quote(str(f)), name=f.stem, tmp=case)
+    # as tak/testing/acceptance/run.py _snippet_cmd fills it, after the profile's own folder (a script the kit ships
+    # beside it), filled when a profile is loaded (tak/profiles/pairs.py fill_readers)
+    tpl = t["snippet_run"].replace("{target_dir}", shlex.quote(str(PROFILES / "targets" / name)))
+    cmd = tpl.format(target=shlex.quote(str(target)), file=shlex.quote(str(f)), name=f.stem, tmp=case)
     _check(_run(cmd, case), case, before, target)
 
 

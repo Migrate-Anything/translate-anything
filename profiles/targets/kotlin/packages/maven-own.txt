@@ -1,0 +1,3 @@
+# What kotlinc brings itself (packages/maven.py): named in a build file for Gradle or Maven, never fetched or listed.
+org.jetbrains.kotlin:kotlin-stdlib*
+org.jetbrains.kotlin:kotlin-test*

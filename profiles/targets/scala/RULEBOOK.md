@@ -35,7 +35,8 @@ way; every unit follows it.
 - Sources under `src/main/scala/<package path>/`; programs may live in their own source root
   (`src/<name>/scala/`): the kit compiles every `.scala` outside `src/test/`, `examples/` and the build folders
   together. Names keep the source's (the plan's `api` table): types `UpperCamel`, members `lowerCamel`.
-- `build.sbt` is the delivery's build (the deliverer writes it): the kit itself compiles with scalac.
+- `build.sbt` is the delivery's build (the deliverer writes it): the kit itself compiles with scalac, with the
+  libraries its `"org" %% "name" % "version"` lines name on the class path.
 
 ## Tests
 - Test translation writes JUnit 3 style classes the kit's runner runs: a class `<Name>Test` with a no-argument

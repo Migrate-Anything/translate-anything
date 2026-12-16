@@ -24,8 +24,8 @@ A build reader is text, {"regex", "levels"?} or {"cmd"} printing [{"file", "line
 A list reader (list_tests) is a name or {"cmd"} printing the common form, each test with its `file` (status `skip`
 for a test the runner would skip, else left out), and `"failed_files": {file: why}` for files that did not load.
 A reader the kit ships for a tool (profiles/<side>/<lang>/runner/, a target's packages/) is named in a profile as
-cmd:<command> (the packages command: its cmd), and a runner in the test and list commands, with {target_dir} (the
-target profile's folder) or {kit} (the kit's root): filled when the profile is loaded
+cmd:<command> (the packages command: its cmd), and a runner or a script in the build, test, list and snippet
+commands, with {target_dir} (the target profile's folder) or {kit} (the kit's root): filled when the profile is loaded
 (tak/profiles/pairs.py fill_readers), so the recipe drafted from it names the script by its path.
 Inside a recipe, `{recipe}` is the folder of its own files (a reader script, a helper). Every place that reads a
 recipe's commands reads them through `resolved` (`{recipe}` filled), never the file as it is: the profile overlay, the

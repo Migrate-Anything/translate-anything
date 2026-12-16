@@ -1,8 +1,11 @@
 # Kotlin (JVM): target-language facts, the same for every source language. Fields: tak/profiles/pairs.py (Target).
 # What the language is, the same in both roles (lexical, idiom, coverage, error_kind, the [semantics] card, the
 # parser): profiles/langs/kotlin/lang.toml.
-# The compiler alone (kotlinc, with the JDK): no Gradle (it fetches its plugins from the network, and a std_only run
-# allows no library); the delivery's build (a build.gradle.kts) is the deliverer's. Sources under src/main/kotlin/
+# The compiler alone (kotlinc, with the JDK): no Gradle (it fetches its plugins from the network). The libraries a
+# build file names as Maven coordinates (build.gradle.kts dependency lines) are fetched by the kit's script
+# (packages/maven.py, the Java target's: Maven resolves them and all they need) and are on the class path of every
+# command ($CP; empty, with no tool run, when none is named: a std_only run). The delivery's build (a
+# build.gradle.kts) is the deliverer's. Sources under src/main/kotlin/
 # (another source root is compiled with them), tests under src/test/kotlin/, JUnit 3 style (classes *Test, methods
 # `fun testX()`), asserted with kotlin.test (kotlin-test.jar comes with the compiler), run by the kit's JVM runner
 # (profiles/targets/java/runner/TakTest.java: JDK only, JUnit XML out). Commands run from the target root.
@@ -15,11 +18,11 @@ manifest_metadata = false        # the kit's build does not read it; the deliver
 module_dir = false
 # every compile error of the program (every .kt outside the tests, examples/ and the build folders, in one kotlinc
 # run), then of the tests against it with kotlin-test.jar ($K: the lib/ folder of the kotlinc on PATH)
-check = '''K=$(dirname "$(readlink -f "$(command -v kotlinc)")")/../lib && mkdir -p .tak-build && find . \( -path ./.git -o -path ./.tak-build -o -path ./.tak-test -o -path ./src/test -o -path ./examples -o -path ./build \) -prune -o -name '*.kt' -print | sed 's|^\./||' | LC_ALL=C sort > .tak-build/main.txt && rm -rf .tak-build/classes .tak-build/test-classes && mkdir -p .tak-build/classes && { [ ! -s .tak-build/main.txt ] || kotlinc -nowarn -d .tak-build/classes @.tak-build/main.txt; } && { [ ! -d src/test/kotlin ] || { find src/test/kotlin -name '*.kt' | LC_ALL=C sort > .tak-build/tests.txt; [ ! -s .tak-build/tests.txt ] || kotlinc -nowarn -cp ".tak-build/classes:$K/kotlin-test.jar" -d .tak-build/test-classes @.tak-build/tests.txt; }; }'''
+check = '''K=$(dirname "$(readlink -f "$(command -v kotlinc)")")/../lib && CP=$(python3 {target_dir}/packages/maven.py classpath --skip .tak-build .tak-test build .gradle) && mkdir -p .tak-build && find . \( -path ./.git -o -path ./.tak-build -o -path ./.tak-test -o -path ./src/test -o -path ./examples -o -path ./build \) -prune -o -name '*.kt' -print | sed 's|^\./||' | LC_ALL=C sort > .tak-build/main.txt && rm -rf .tak-build/classes .tak-build/test-classes && mkdir -p .tak-build/classes && { [ ! -s .tak-build/main.txt ] || kotlinc -nowarn ${CP:+-cp "$CP"} -d .tak-build/classes @.tak-build/main.txt; } && { [ ! -d src/test/kotlin ] || { find src/test/kotlin -name '*.kt' | LC_ALL=C sort > .tak-build/tests.txt; [ ! -s .tak-build/tests.txt ] || kotlinc -nowarn -cp ".tak-build/classes:$K/kotlin-test.jar${CP:+:$CP}" -d .tak-build/test-classes @.tak-build/tests.txt; }; }'''
 diagnostics = "regex"
 # `src/main/kotlin/org/x/A.kt:12:5: error: unresolved reference 'foo'.`
 diag_regex = '^(?P<file>[^\s:][^:\n]*\.kts?):(?P<line>\d+):\d+: (?P<level>error|warning): (?P<text>.*)$'
-build = '''mkdir -p .tak-build && find . \( -path ./.git -o -path ./.tak-build -o -path ./.tak-test -o -path ./src/test -o -path ./examples -o -path ./build \) -prune -o -name '*.kt' -print | sed 's|^\./||' | LC_ALL=C sort > .tak-build/main.txt && rm -rf .tak-build/classes && mkdir -p .tak-build/classes && { [ ! -s .tak-build/main.txt ] || kotlinc -nowarn -d .tak-build/classes @.tak-build/main.txt; }'''
+build = '''CP=$(python3 {target_dir}/packages/maven.py classpath --skip .tak-build .tak-test build .gradle) && mkdir -p .tak-build && find . \( -path ./.git -o -path ./.tak-build -o -path ./.tak-test -o -path ./src/test -o -path ./examples -o -path ./build \) -prune -o -name '*.kt' -print | sed 's|^\./||' | LC_ALL=C sort > .tak-build/main.txt && rm -rf .tak-build/classes && mkdir -p .tak-build/classes && { [ ! -s .tak-build/main.txt ] || kotlinc -nowarn ${CP:+-cp "$CP"} -d .tak-build/classes @.tak-build/main.txt; }'''
 # compile the program (its errors to stderr: the check reports them), then the JVM runner compiles each test file
 # with kotlinc (one that does not compile is reported alone, the others still run) and runs the tests: JUnit XML on
 # stdout. A test that hangs fails alone after 10 minutes.
@@ -27,7 +30,7 @@ build = '''mkdir -p .tak-build && find . \( -path ./.git -o -path ./.tak-build -
 # change (runner/tak_once.py; a test round, TAK_FRESH=1, always compiles it again): each agent that translates a test
 # file lists it, one at a time behind the build lock, and a kotlinc of the whole program per list made each wait for
 # all the others' builds.
-test = '''K=$(dirname "$(readlink -f "$(command -v kotlinc)")")/../lib && mkdir -p .tak-test && rm -rf .tak-test/tests && find . \( -path ./.git -o -path ./.tak-build -o -path ./.tak-test -o -path ./src/test -o -path ./examples -o -path ./build \) -prune -o -name '*.kt' -print | sed 's|^\./||' | LC_ALL=C sort | python3 {target_dir}/runner/tak_once.py --out .tak-test/main --files - --empty-ok --tool java --env JAVA_HOME --env JAVA_OPTS -- kotlinc -nowarn -d @out@ @@list@ 1>&2 && java {target_dir}/runner/TakTest.java --ext .kt --compile 'kotlinc -nowarn -cp @cp@ -d @out@ @files@' --cp "$K/kotlin-stdlib.jar:$K/kotlin-test.jar" --classes .tak-test/main --tests src/test/kotlin --out .tak-test/tests {filter}'''
+test = '''K=$(dirname "$(readlink -f "$(command -v kotlinc)")")/../lib && CP=$(python3 {target_dir}/packages/maven.py classpath --skip .tak-build .tak-test build .gradle) && mkdir -p .tak-test && rm -rf .tak-test/tests && find . \( -path ./.git -o -path ./.tak-build -o -path ./.tak-test -o -path ./src/test -o -path ./examples -o -path ./build \) -prune -o -name '*.kt' -print | sed 's|^\./||' | LC_ALL=C sort | python3 {target_dir}/runner/tak_once.py --out .tak-test/main --files - --empty-ok --tool java --env JAVA_HOME --env JAVA_OPTS -- kotlinc -nowarn ${CP:+-cp "$CP"} -d @out@ @@list@ 1>&2 && java {target_dir}/runner/TakTest.java --ext .kt --compile 'kotlinc -nowarn -cp @cp@ -d @out@ @files@' --cp "$K/kotlin-stdlib.jar:$K/kotlin-test.jar${CP:+:$CP}" --classes .tak-test/main --tests src/test/kotlin --out .tak-test/tests {filter}'''
 test_parser = "junit"
 test_path = []                   # the runner reports each test's source file, relative to the target root
 test_filter = { one = "{path}#{name}", join = ",", arg = "--only {qexpr}" }
@@ -44,7 +47,7 @@ test_globs = ["src/test/kotlin/**/*.kt"]
 # (tak/testing/translated/testmap.py): a call writes only in .tak-test/list.<slot>, and with a slot its tak_once.py step builds
 # nothing (exit 75: tak runs the list again alone). The program's file list goes to tak_once.py on stdin, in both
 # commands: no list file in the tree that two calls would write, and one key for the test and the list.
-test_list = { targets = "", cmd = '''K=$(dirname "$(readlink -f "$(command -v kotlinc)")")/../lib && mkdir -p .tak-test && rm -rf .tak-test/list.${TAK_SLOT:-0} && find . \( -path ./.git -o -path ./.tak-build -o -path ./.tak-test -o -path ./src/test -o -path ./examples -o -path ./build \) -prune -o -name '*.kt' -print | sed 's|^\./||' | LC_ALL=C sort | python3 {target_dir}/runner/tak_once.py --out .tak-test/main --files - --empty-ok --tool java --env JAVA_HOME --env JAVA_OPTS -- kotlinc -nowarn -d @out@ @@list@ 1>&2 && java {target_dir}/runner/TakTest.java --list {scope} --ext .kt --compile 'kotlinc -nowarn -cp @cp@ -d @out@ @files@' --cp "$K/kotlin-stdlib.jar:$K/kotlin-test.jar" --classes .tak-test/main --tests src/test/kotlin --out .tak-test/list.${TAK_SLOT:-0}''', parser = "junit_list" }
+test_list = { targets = "", cmd = '''K=$(dirname "$(readlink -f "$(command -v kotlinc)")")/../lib && CP=$(python3 {target_dir}/packages/maven.py classpath --skip .tak-build .tak-test build .gradle) && mkdir -p .tak-test && rm -rf .tak-test/list.${TAK_SLOT:-0} && find . \( -path ./.git -o -path ./.tak-build -o -path ./.tak-test -o -path ./src/test -o -path ./examples -o -path ./build \) -prune -o -name '*.kt' -print | sed 's|^\./||' | LC_ALL=C sort | python3 {target_dir}/runner/tak_once.py --out .tak-test/main --files - --empty-ok --tool java --env JAVA_HOME --env JAVA_OPTS -- kotlinc -nowarn ${CP:+-cp "$CP"} -d @out@ @@list@ 1>&2 && java {target_dir}/runner/TakTest.java --list {scope} --ext .kt --compile 'kotlinc -nowarn -cp @cp@ -d @out@ @files@' --cp "$K/kotlin-stdlib.jar:$K/kotlin-test.jar${CP:+:$CP}" --classes .tak-test/main --tests src/test/kotlin --out .tak-test/list.${TAK_SLOT:-0}''', parser = "junit_list" }
 gitignore = ["/.tak-build", "/.tak-test", "/build", "/.gradle"]
 binaries = ""
 out_dir = ".tak-build"
@@ -52,16 +55,29 @@ skip_dirs = [".tak-build", ".tak-test", "build"]
 tools = ["kotlinc", "java"]
 fmt_fix = ""                     # no formatter comes with the compiler (ktlint, ktfmt are separate)
 # acceptance snippets: one .kt file each (a top-level `fun main()`), compiled with the program into the case's
-# scratch folder (the build in a subshell, in the target) and run with `kotlin` in the case's folder (cwd {tmp})
-snippet_run = '''( cd {target} && mkdir -p {tmp}/classes && find . \( -path ./.git -o -path ./.tak-build -o -path ./.tak-test -o -path ./src/test -o -path ./examples -o -path ./build \) -prune -o -name '*.kt' -print | sed 's|^\./||' | LC_ALL=C sort > {tmp}/main.txt && kotlinc -nowarn -d {tmp}/classes @{tmp}/main.txt {file} 1>&2 ) && kotlin -cp {tmp}/classes "$(basename {file} .kt | sed -E 's/^(.)/\U\1/')Kt"'''
+# scratch folder (the build in a subshell, in the target) and run with `kotlin` in the case's folder (cwd {tmp}),
+# with the target's libraries on the class path
+snippet_run = '''CP=$(cd {target} && python3 {target_dir}/packages/maven.py classpath --skip .tak-build .tak-test build .gradle) && ( cd {target} && mkdir -p {tmp}/classes && find . \( -path ./.git -o -path ./.tak-build -o -path ./.tak-test -o -path ./src/test -o -path ./examples -o -path ./build \) -prune -o -name '*.kt' -print | sed 's|^\./||' | LC_ALL=C sort > {tmp}/main.txt && kotlinc -nowarn ${{CP:+-cp "$CP"}} -d {tmp}/classes @{tmp}/main.txt {file} 1>&2 ) && kotlin -cp "{tmp}/classes${{CP:+:$CP}}" "$(basename {file} .kt | sed -E 's/^(.)/\U\1/')Kt"'''
 snippet_file = "examples/acc_{id}.kt"
 # one program of the target, for the runnable examples of a bridge (tak/phases/analyze/examples.py)
 example_files = {}
 example_file = "Main.kt"
 example_run = "cd {dir} && kotlinc -nowarn Main.kt -include-runtime -d main.jar 1>&2 && java -jar main.jar"
-# third-party dependencies: Maven coordinates in build.gradle(.kts) dependency lines and jars in the tree (the kit
-# reads no Gradle model: no network); printed in the recipe's common form
+# third-party dependencies: Maven coordinates in build.gradle(.kts) dependency lines (also a pom.xml's or an sbt
+# file's) and jars in the tree, printed in the recipe's common form (packages/maven.py; the kit reads no Gradle
+# model). A spike's fetch resolves the named libraries with Maven (its error for a name or version that does not
+# exist); the build after it reads the same answer.
 pkg_word = "Maven library"
+spike_template = '''
+plugins {{
+    kotlin("jvm") version "2.4.21"
+}}
+
+dependencies {{
+{deps}
+}}
+'''
+spike_install = "python3 {target_dir}/packages/maven.py fetch --skip .tak-build .tak-test build .gradle"
 symbols = {}
 gen_out_ext = "kt"
 generator = { hook = "gets a build step before the compile that runs the generator ({gen_pkg}, a {unit} of this repo) on these inputs and writes each `{out}` into a generated-sources folder the build compiles", hook_file = "" }
@@ -69,23 +85,12 @@ grammar_tools = []
 lockfile = ""
 std_only_rule = "Only the Kotlin standard library and the JDK: build.gradle.kts declares no dependency besides kotlin(\"stdlib\") and kotlin(\"test\") (for tests), no jar is in the tree, no class comes from a library (kotlinx.* are libraries). The tests assert with kotlin.test (kotlin-test.jar comes with the compiler) and run with the kit's runner, not JUnit."
 
-# the packages the code uses ('s recipe command): Maven coordinates of build.gradle(.kts) dependency lines and
-# the jars in the tree, in the common form
+# the packages the code uses: the Maven coordinates the build files name and the jars in the tree, in the common
+# form (the kit's reader, the Java target's packages/maven.py)
 [target.packages]
 reader = "json"
-files = ["build.gradle.kts", "build.gradle"]
-cmd = '''python3 -c 'import json, pathlib, re
-out = []
-skip = {"build", ".tak-build", ".tak-test", ".gradle", ".git"}
-for f in sorted(pathlib.Path(".").rglob("build.gradle*")):
-    if skip & set(f.parts[:-1]):
-        continue
-    for m in re.finditer(r"(?m)^\s*\w+\s*\(\s*[\x22\x27]([\w.-]+):([\w.-]+)(?::([\w.+-]+))?[\x22\x27]", f.read_text()):
-        out.append({"name": m.group(1) + ":" + m.group(2), "version": m.group(3) or "", "file": str(f)})
-for f in sorted(pathlib.Path(".").rglob("*.jar")):
-    if not skip & set(f.parts[:-1]):
-        out.append({"name": f.stem, "file": str(f)})
-print(json.dumps({"packages": out}))' '''
+files = ["build.gradle.kts", "build.gradle", "pom.xml", "*.sbt"]
+cmd = "python3 {target_dir}/packages/maven.py list --skip .tak-build .tak-test build .gradle"
 
 # `tak verify target kotlin` (tak/cli/targetcheck.py): a small program the kit's readers are tried on. A test's
 # path is its source file, its name the method's.

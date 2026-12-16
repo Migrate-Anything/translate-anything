@@ -17,8 +17,9 @@ which way; every unit follows it.
   language call the Java code).
 - No `@SuppressWarnings` to hide a real problem (an unchecked cast hides a wrong type). Generic types always carry
   their arguments (`List<Node>`, never a raw `List`).
-- Third-party libraries: only those in `.tak/deps/DEPS.md` plus the ROOT sidecar's `extra_packages`; a std_only run has
-  none: module-info.java requires `java.*` / `jdk.*` modules only, no jar or jmod file is in the tree.
+- Third-party libraries: only those in `.tak/deps/DEPS.md` plus the ROOT sidecar's `extra_packages`, each a
+  `<dependency>` of the root `pom.xml` (the kit puts them on the class path: no `requires` line for one); a std_only
+  run has none. module-info.java requires `java.*` / `jdk.*` modules only, no jar or jmod file is in the tree.
 - Exceptions: checked exceptions only where the plan's contracts declare them; never catch `Throwable` or `Error`, and
   never swallow an exception (an empty `catch` needs a comment that says why the source ignores the same failure).
 

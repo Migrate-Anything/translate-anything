@@ -40,7 +40,8 @@ says which way; every unit follows it.
 - Visibility: public for the plan's API, `internal` for what only the module uses (tests are compiled as another
   module: they reach public names only), `private` per file or class. Names keep the source's (the plan's `api`
   table): types `UpperCamel`, functions and properties `lowerCamel`, constants `UPPER_SNAKE` (`const val`).
-- `build.gradle.kts` is the delivery's build (the deliverer writes it): the kit itself compiles with kotlinc.
+- `build.gradle.kts` is the delivery's build (the deliverer writes it): the kit itself compiles with kotlinc, with
+  the libraries its `implementation("group:artifact:version")` lines name on the class path.
 
 ## Tests
 - Test translation writes JUnit 3 style classes the kit's runner runs: a class `<Name>Test` with a no-argument

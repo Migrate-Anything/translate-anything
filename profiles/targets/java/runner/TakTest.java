@@ -19,7 +19,8 @@
 // Another JVM language (Kotlin, Scala: their targets use this file too): --ext <its ending> (default .java),
 // --compile '<its compiler command>' with @out@ (the folder to write), @cp@ (the compiled program and --cp) and
 // @files@ (the test files, shell-quoted), run by sh in place of javax.tools; --cp <jars joined by ':'>: the
-// language's runtime (its standard library), on the classpath of the compile and of the tests. A test file holds
+// language's runtime (its standard library) and the libraries the program uses (Java's too), on the classpath of
+// the compile and of the tests. A test file holds
 // the test class of its own name (CalcTest.kt: class CalcTest) and those nested in it.
 //
 // --only takes `<file>#<name>` ids joined by commas (to run those tests only).
@@ -137,7 +138,7 @@ public final class TakTest {
         noExit();
         Map<String, String> broken = new LinkedHashMap<>();   // file -> why it did not compile
         Files.createDirectories(out);
-        Compiler cc = external == null ? (fs, o) -> javac(fs, tests, classes, o, release)
+        Compiler cc = external == null ? (fs, o) -> javac(fs, tests, classes, runtime, o, release)
                 : (fs, o) -> command(external, fs, classes, runtime, o);
         List<Path> good = compile(files, out, broken, cc);
         if (!good.isEmpty() && good.size() < files.size()) {   // the others again, without the broken files
@@ -263,16 +264,20 @@ public final class TakTest {
     }
 
     /** null when it compiled, else the errors. The test root is the source path, so tests may use each other. */
-    private static String javac(List<Path> files, Path root, Path classes, Path out, String release)
-            throws IOException {
+    private static String javac(List<Path> files, Path root, Path classes, List<Path> runtime, Path out,
+            String release) throws IOException {
         JavaCompiler jc = ToolProvider.getSystemJavaCompiler();
         if (jc == null) {
             throw new IllegalStateException("no Java compiler in this JDK (javax.tools): run with a JDK, not a JRE");
         }
         DiagnosticCollector<JavaFileObject> dc = new DiagnosticCollector<>();
         try (StandardJavaFileManager fm = jc.getStandardFileManager(dc, Locale.ROOT, StandardCharsets.UTF_8)) {
+            StringBuilder cp = new StringBuilder(classes.toString());
+            for (Path j : runtime) {
+                cp.append(File.pathSeparator).append(j);
+            }
             List<String> o = new ArrayList<>(Arrays.asList("--release", release, "-encoding", "UTF-8", "-nowarn",
-                    "-Xmaxerrs", "100000", "-d", out.toString(), "-cp", classes.toString(), "-sourcepath", root.toString(),
+                    "-Xmaxerrs", "100000", "-d", out.toString(), "-cp", cp.toString(), "-sourcepath", root.toString(),
                     "-implicit:class"));
             Iterable<? extends JavaFileObject> units = fm.getJavaFileObjectsFromPaths(files);
             StringWriter w = new StringWriter();

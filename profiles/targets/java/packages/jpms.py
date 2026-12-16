@@ -7,12 +7,16 @@ The modules a module-info.java requires (`requires [transitive|static] x;`) that
 are direct: a module from outside comes as a jar. A .jar or .jmod in the tree (outside the folders named by --skip)
 is a compiled library from outside the code, not direct. The files read are git's view of the folder when it is a
 repo (ignored files left out), else every file outside the folders named by --skip (the build output's).
+The libraries the build files name as Maven coordinates (a pom.xml's <dependency> entries: maven.py, beside this
+file, which also fetches them for the build) are direct too, each `group:artifact` with its version.
 """
 import argparse
 import json
 import re
 import subprocess
 from pathlib import Path
+
+from maven import declared
 
 JDK_MODULE = re.compile(r"(?:java|jdk)\.[\w.]+")
 # a string, a line comment, a block comment of module-info.java: a word inside one is no `requires`
@@ -52,6 +56,8 @@ def packages(root: Path, manifest: str, skip: set[str]) -> list[dict]:
             out.append({"name": f.name, "file": r, "direct": False,
                         "note": "is a compiled library from outside the code (a jar holds packages the code does "
                                 "not build itself)"})
+    out += [{"name": e["name"], "file": e["file"], "direct": True, **({"version": e["version"]} if e["version"] else {})}
+            for e in declared(root, skip) if e.get("name")]
     return out
 
 

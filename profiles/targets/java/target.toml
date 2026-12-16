@@ -1,8 +1,13 @@
 # Java: target-language facts, the same for every source language. Fields: tak/profiles/pairs.py (Target).
 # What the language is, the same in both roles (lexical, idiom, coverage, error_kind, the [semantics] card, the
 # parser): profiles/langs/java/lang.toml.
-# The JDK alone: javac, jar, java. No Maven or Gradle (a build tool fetches its plugins from the network, and a
-# std_only run allows no library at all); the delivery's build (CMake, Make, a pom) is the deliverer's. One JPMS
+# The JDK alone: javac, jar, java. No Maven or Gradle build (a build tool fetches its plugins from the network).
+# The libraries a build file names as Maven coordinates (the <dependency> entries of a pom.xml at the target root)
+# are fetched by the kit's script (packages/maven.py: Maven resolves them and all they need) and are on the class
+# path of every command ($CP; empty, with no tool run, when none is named: a std_only run). They stay off the module
+# path: there many libraries do not load (two jars with one package, a jar holding a package the JDK also has), so
+# the code's module reads them as the unnamed module ($AR: javac's --add-reads) and its module-info.java has no
+# `requires` line for one. The delivery's build (CMake, Make, a pom) is the deliverer's. One JPMS
 # module: src/main/java/module-info.java and the packages under src/main/java/ (another source root, e.g. a folder of
 # programs, is compiled with it); tests under src/test/java/, JUnit 3 style (classes *Test, methods
 # `public void testX()`), run by the kit's runner (runner/TakTest.java: JDK only, JUnit XML out). The language level
@@ -16,12 +21,12 @@ manifest_metadata = false        # a module descriptor has no description, licen
 module_dir = false
 # every compile error of the program (every .java outside the tests, examples/ and the build folders, as one module),
 # then of the tests against it (the tests may use each other: -sourcepath)
-check = '''mkdir -p .tak-build && find . \( -path ./.git -o -path ./.tak-build -o -path ./.tak-test -o -path ./src/test -o -path ./examples \) -prune -o -name '*.java' -print | sed 's|^\./||' | LC_ALL=C sort > .tak-build/main.txt && rm -rf .tak-build/classes && { [ ! -s .tak-build/main.txt ] || javac --release ${TAK_JAVA_RELEASE:-17} -encoding UTF-8 -Xmaxerrs 100000 -nowarn -d .tak-build/classes @.tak-build/main.txt; } && { [ ! -d src/test/java ] || { find src/test/java -name '*.java' | LC_ALL=C sort > .tak-build/tests.txt; rm -rf .tak-build/test-classes; [ ! -s .tak-build/tests.txt ] || javac --release ${TAK_JAVA_RELEASE:-17} -encoding UTF-8 -Xmaxerrs 100000 -nowarn -cp .tak-build/classes -sourcepath src/test/java -implicit:none -d .tak-build/test-classes @.tak-build/tests.txt; }; }'''
+check = '''CP=$(python3 {target_dir}/packages/maven.py classpath --skip .tak-build .tak-test) && AR=$(python3 {target_dir}/packages/maven.py add-reads --skip .tak-build .tak-test) && mkdir -p .tak-build && find . \( -path ./.git -o -path ./.tak-build -o -path ./.tak-test -o -path ./src/test -o -path ./examples \) -prune -o -name '*.java' -print | sed 's|^\./||' | LC_ALL=C sort > .tak-build/main.txt && rm -rf .tak-build/classes && { [ ! -s .tak-build/main.txt ] || javac --release ${TAK_JAVA_RELEASE:-17} -encoding UTF-8 -Xmaxerrs 100000 -nowarn ${CP:+-cp "$CP"} ${AR:+--add-reads "$AR"} -d .tak-build/classes @.tak-build/main.txt; } && { [ ! -d src/test/java ] || { find src/test/java -name '*.java' | LC_ALL=C sort > .tak-build/tests.txt; rm -rf .tak-build/test-classes; [ ! -s .tak-build/tests.txt ] || javac --release ${TAK_JAVA_RELEASE:-17} -encoding UTF-8 -Xmaxerrs 100000 -nowarn -cp ".tak-build/classes${CP:+:$CP}" -sourcepath src/test/java -implicit:none -d .tak-build/test-classes @.tak-build/tests.txt; }; }'''
 diagnostics = "regex"
 # `src/main/java/org/x/A.java:12: error: cannot find symbol`; the source line, the caret and `symbol:`/`location:`
 # follow it (the indented ones belong to it). -Xmaxerrs lifts javac's limit of 100 errors.
 diag_regex = '^(?P<file>[^\s:][^:\n]*\.java):(?P<line>\d+): (?P<level>error|warning): (?P<text>.*)$'
-build = '''mkdir -p .tak-build && find . \( -path ./.git -o -path ./.tak-build -o -path ./.tak-test -o -path ./src/test -o -path ./examples \) -prune -o -name '*.java' -print | sed 's|^\./||' | LC_ALL=C sort > .tak-build/main.txt && rm -rf .tak-build/classes && { [ ! -s .tak-build/main.txt ] || javac --release ${TAK_JAVA_RELEASE:-17} -encoding UTF-8 -Xmaxerrs 100000 -nowarn -d .tak-build/classes @.tak-build/main.txt; }'''
+build = '''CP=$(python3 {target_dir}/packages/maven.py classpath --skip .tak-build .tak-test) && AR=$(python3 {target_dir}/packages/maven.py add-reads --skip .tak-build .tak-test) && mkdir -p .tak-build && find . \( -path ./.git -o -path ./.tak-build -o -path ./.tak-test -o -path ./src/test -o -path ./examples \) -prune -o -name '*.java' -print | sed 's|^\./||' | LC_ALL=C sort > .tak-build/main.txt && rm -rf .tak-build/classes && { [ ! -s .tak-build/main.txt ] || javac --release ${TAK_JAVA_RELEASE:-17} -encoding UTF-8 -Xmaxerrs 100000 -nowarn ${CP:+-cp "$CP"} ${AR:+--add-reads "$AR"} -d .tak-build/classes @.tak-build/main.txt; }'''
 # compile the program (its errors to stderr: the check reports them; no test can run then), then the runner compiles
 # each test file (one that does not compile is reported alone, the others still run) and runs the tests: JUnit XML on
 # stdout, a line per failure on stderr. A test that hangs fails alone after 10 minutes; one that calls System.exit
@@ -30,7 +35,7 @@ build = '''mkdir -p .tak-build && find . \( -path ./.git -o -path ./.tak-build -
 # (runner/tak_once.py; a test round, TAK_FRESH=1, always compiles it again): each agent that translates a test file
 # lists it, one at a time behind the build lock, and a javac of the whole program per list made each wait for all
 # the others' builds.
-test = '''mkdir -p .tak-test && rm -rf .tak-test/tests && find . \( -path ./.git -o -path ./.tak-build -o -path ./.tak-test -o -path ./src/test -o -path ./examples \) -prune -o -name '*.java' -print | sed 's|^\./||' | LC_ALL=C sort | python3 {target_dir}/runner/tak_once.py --out .tak-test/main --files - --empty-ok --env JAVA_TOOL_OPTIONS --env JDK_JAVAC_OPTIONS --env CLASSPATH -- javac --release ${TAK_JAVA_RELEASE:-17} -encoding UTF-8 -Xmaxerrs 100000 -nowarn -d @out@ @@list@ 1>&2 && java $(java -Djava.security.manager=allow -version >/dev/null 2>&1 && echo -Djava.security.manager=allow) {target_dir}/runner/TakTest.java --classes .tak-test/main --tests src/test/java --out .tak-test/tests {filter}'''
+test = '''CP=$(python3 {target_dir}/packages/maven.py classpath --skip .tak-build .tak-test) && AR=$(python3 {target_dir}/packages/maven.py add-reads --skip .tak-build .tak-test) && mkdir -p .tak-test && rm -rf .tak-test/tests && find . \( -path ./.git -o -path ./.tak-build -o -path ./.tak-test -o -path ./src/test -o -path ./examples \) -prune -o -name '*.java' -print | sed 's|^\./||' | LC_ALL=C sort | python3 {target_dir}/runner/tak_once.py --out .tak-test/main --files - --empty-ok --env JAVA_TOOL_OPTIONS --env JDK_JAVAC_OPTIONS --env CLASSPATH -- javac --release ${TAK_JAVA_RELEASE:-17} -encoding UTF-8 -Xmaxerrs 100000 -nowarn ${CP:+-cp "$CP"} ${AR:+--add-reads "$AR"} -d @out@ @@list@ 1>&2 && java $(java -Djava.security.manager=allow -version >/dev/null 2>&1 && echo -Djava.security.manager=allow) {target_dir}/runner/TakTest.java --cp "$CP" --classes .tak-test/main --tests src/test/java --out .tak-test/tests {filter}'''
 test_parser = "junit"
 test_path = []                   # the runner reports each test's source file, relative to the target root
 # some tests only: `<file>#<name>` ids
@@ -48,7 +53,7 @@ test_globs = ["src/test/java/**/*.java"]
 # (tak/testing/translated/testmap.py): a call writes only in .tak-test/list.<slot>, and with a slot its tak_once.py step builds
 # nothing (exit 75: tak runs the list again alone). The program's file list goes to tak_once.py on stdin, in both
 # commands: no list file in the tree that two calls would write, and one key for the test and the list.
-test_list = { targets = "", cmd = '''mkdir -p .tak-test && rm -rf .tak-test/list.${TAK_SLOT:-0} && find . \( -path ./.git -o -path ./.tak-build -o -path ./.tak-test -o -path ./src/test -o -path ./examples \) -prune -o -name '*.java' -print | sed 's|^\./||' | LC_ALL=C sort | python3 {target_dir}/runner/tak_once.py --out .tak-test/main --files - --empty-ok --env JAVA_TOOL_OPTIONS --env JDK_JAVAC_OPTIONS --env CLASSPATH -- javac --release ${TAK_JAVA_RELEASE:-17} -encoding UTF-8 -Xmaxerrs 100000 -nowarn -d @out@ @@list@ 1>&2 && java {target_dir}/runner/TakTest.java --list {scope} --classes .tak-test/main --tests src/test/java --out .tak-test/list.${TAK_SLOT:-0}''', parser = "junit_list" }
+test_list = { targets = "", cmd = '''CP=$(python3 {target_dir}/packages/maven.py classpath --skip .tak-build .tak-test) && AR=$(python3 {target_dir}/packages/maven.py add-reads --skip .tak-build .tak-test) && mkdir -p .tak-test && rm -rf .tak-test/list.${TAK_SLOT:-0} && find . \( -path ./.git -o -path ./.tak-build -o -path ./.tak-test -o -path ./src/test -o -path ./examples \) -prune -o -name '*.java' -print | sed 's|^\./||' | LC_ALL=C sort | python3 {target_dir}/runner/tak_once.py --out .tak-test/main --files - --empty-ok --env JAVA_TOOL_OPTIONS --env JDK_JAVAC_OPTIONS --env CLASSPATH -- javac --release ${TAK_JAVA_RELEASE:-17} -encoding UTF-8 -Xmaxerrs 100000 -nowarn ${CP:+-cp "$CP"} ${AR:+--add-reads "$AR"} -d @out@ @@list@ 1>&2 && java {target_dir}/runner/TakTest.java --list {scope} --cp "$CP" --classes .tak-test/main --tests src/test/java --out .tak-test/list.${TAK_SLOT:-0}''', parser = "junit_list" }
 gitignore = ["/.tak-build", "/.tak-test"]
 binaries = ""
 out_dir = ".tak-build"
@@ -58,16 +63,30 @@ fmt_fix = ""                     # no formatter comes with the JDK (tak/testing/
 # acceptance snippets: one .java file each (a class with `main`), run by the JDK's source launcher against the
 # program, compiled into the case's scratch folder. The build runs in the target, in a subshell; the program runs in
 # the case's folder (cwd {tmp}), where the case's files are
-snippet_run = '''( cd {target} && mkdir -p {tmp}/classes && find . \( -path ./.git -o -path ./.tak-build -o -path ./.tak-test -o -path ./src/test -o -path ./examples \) -prune -o -name '*.java' -print | sed 's|^\./||' | LC_ALL=C sort > {tmp}/main.txt && {{ [ ! -s {tmp}/main.txt ] || javac -encoding UTF-8 -nowarn -d {tmp}/classes @{tmp}/main.txt 1>&2; }} ) && java -cp {tmp}/classes {file}'''
+snippet_run = '''CP=$(cd {target} && python3 {target_dir}/packages/maven.py classpath --skip .tak-build .tak-test) && AR=$(cd {target} && python3 {target_dir}/packages/maven.py add-reads --skip .tak-build .tak-test) && ( cd {target} && mkdir -p {tmp}/classes && find . \( -path ./.git -o -path ./.tak-build -o -path ./.tak-test -o -path ./src/test -o -path ./examples \) -prune -o -name '*.java' -print | sed 's|^\./||' | LC_ALL=C sort > {tmp}/main.txt && {{ [ ! -s {tmp}/main.txt ] || javac -encoding UTF-8 -nowarn ${{CP:+-cp "$CP"}} ${{AR:+--add-reads "$AR"}} -d {tmp}/classes @{tmp}/main.txt 1>&2; }} ) && java -cp "{tmp}/classes${{CP:+:$CP}}" {file}'''
 snippet_file = "examples/acc_{id}.java"
 # one program of the target, for the runnable examples of a bridge (tak/phases/analyze/examples.py): the class is `Main`
 example_files = {}
 example_file = "Main.java"
 example_run = "cd {dir} && javac -encoding UTF-8 -nowarn -d out Main.java 1>&2 && java -cp out Main"
-# third-party dependencies (deps phase): a module from outside is a `requires` of a module-info.java that is not the
-# JDK's (java.*, jdk.*), or a jar in the tree. No Maven: no registry, no spike (a run that needs a library from Maven
-# Central cannot get one:  35)
-pkg_word = "Java module"
+# third-party dependencies (deps phase): a library is a <dependency> of a pom.xml (Maven coordinates; a Gradle or
+# sbt file's are read too). A `requires` of a module-info.java that is not the JDK's (java.*, jdk.*) and a jar in the
+# tree are listed as packages too: neither is a library this build can use. A spike's fetch resolves the named
+# libraries with Maven (its error for a name or version that does not exist); the build after it reads the same
+# answer.
+pkg_word = "Maven library"
+spike_template = '''
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>tak.local</groupId>
+  <artifactId>spike-{name}</artifactId>
+  <version>0</version>
+  <dependencies>
+{deps}
+  </dependencies>
+</project>
+'''
+spike_install = "python3 {target_dir}/packages/maven.py fetch --skip .tak-build .tak-test"
 # no crate_use_regex: a module's packages are not named after it
 # the items the code defines, as the JDK's own parser reads them (com.sun.source; tak/testing/target/symbols.py; the kit's
 # symbols/TakSymbols.java, run by the source launcher like the test runner): each method, constructor (named after
@@ -85,10 +104,11 @@ lockfile = ""
 std_only_rule = "Only the JDK: every module-info.java requires java.* and jdk.* modules only (java.base needs no line), no jar or jmod file is in the tree, no class comes from a library. What the JDK lacks for tests (assertions, a fixture) is a small class of the tests under src/test/java/, not JUnit."
 
 # the packages the code uses from outside: the kit's reader of jpms's files (packages/jpms.py, beside
-# this profile) prints them in the common form (tak/run/targetpkgs.py common_packages)
+# this profile) prints them in the common form (tak/run/targetpkgs.py common_packages), with the Maven coordinates
+# the build files name (packages/maven.py)
 [target.packages]
 reader = "json"
-files = ["module-info.java"]
+files = ["module-info.java", "pom.xml", "build.gradle.kts", "build.gradle", "*.sbt"]
 cmd = "python3 {target_dir}/packages/jpms.py --skip .tak-build .tak-test"
 
 # `tak verify target java` (tak/cli/targetcheck.py): a small module the kit's readers are tried on. A test's path
@@ -143,10 +163,19 @@ final class StubStr {
         """;
 }
 ''' }
-package = { file = "src/main/java/module-info.java", name = "com.google.gson", text = '''module org.calc {
-    requires com.google.gson;
-    exports org.calc;
-}
+package = { file = "pom.xml", name = "com.google.code.gson:gson", text = '''<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>org.calc</groupId>
+  <artifactId>calc</artifactId>
+  <version>0</version>
+  <dependencies>
+    <dependency>
+      <groupId>com.google.code.gson</groupId>
+      <artifactId>gson</artifactId>
+      <version>2.11.0</version>
+    </dependency>
+  </dependencies>
+</project>
 ''' }
 # the sample program, run as an acceptance snippet in its case's folder: it reads the case's `in.txt`
 # and prints `prints`; (kit) it writes `writes` there, and leaves the target repo as it was

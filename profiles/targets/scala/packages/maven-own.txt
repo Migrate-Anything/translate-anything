@@ -1,0 +1,3 @@
+# What scalac brings itself (packages/maven.py): named in a build file for sbt or Maven, never fetched or listed.
+org.scala-lang:scala3-library*
+org.scala-lang:scala-library

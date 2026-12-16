@@ -107,12 +107,20 @@ def test_jpms_reads_requires_and_jars_in_the_tree(tmp_path, repo):
     assert got == [("com.google.gson", "src/main/java/module-info.java", True, "", "", ""),
                    ("org.slf4j", "src/main/java/module-info.java", True, "", "", ""),
                    ("x.jar", "lib/x.jar", False, "", "", "is a compiled librar")]
+    # a library a pom.xml names (the build fetches it: maven.py) is listed by its coordinates, with its version
+    _write(tmp_path, {"pom.xml": "<project><dependencies><dependency><groupId>commons-cli</groupId>"
+                                 "<artifactId>commons-cli</artifactId><version>1.9.0</version></dependency>"
+                                 "</dependencies></project>\n"})
+    got = _read(tmp_path, T / "java" / "packages" / "jpms.py", "--skip", ".tak-build")
+    assert ("commons-cli:commons-cli", "pom.xml", True, "1.9.0", "", "") in got and len(got) == 4
 
 
 def test_each_profile_names_its_reader_and_the_reader_exists():
-    """The five targets with a package system of their own files name the kit's reader in [target.packages]."""
+    """The targets with a package system of their own files name the kit's reader in [target.packages] (Kotlin and
+    Scala name the Java target's reader of Maven coordinates, a link in their own folder)."""
     import tomllib
-    for t, tool in (("rust", "cargo"), ("go", "gomod"), ("js", "npm"), ("ts", "npm"), ("java", "jpms")):
+    for t, tool in (("rust", "cargo"), ("go", "gomod"), ("js", "npm"), ("ts", "npm"), ("java", "jpms"),
+                    ("kotlin", "maven"), ("scala", "maven")):
         pk = tomllib.loads((T / t / "target.toml").read_text())["target"]["packages"]
         assert pk["reader"] == "json" and f"{{target_dir}}/packages/{tool}.py" in pk["cmd"], t
         assert (T / t / "packages" / f"{tool}.py").is_file(), t
