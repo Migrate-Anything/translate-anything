@@ -124,17 +124,25 @@ def parse_by_command(ws: Workspace, cmd: str, stdout: str, stderr: str) -> list[
 BUILD_READERS = {"regex": parse_regex, "text": parse_text}
 
 
+def read_errors(ws: Workspace, prof, stdout: str, stderr: str) -> list[dict]:
+    """What a reader of the tool's format (the profile's `diag_regex`, its reader script) finds in an output, the
+    text reader never: [] where the profile has only that one. For an output that is not the build check's (a test
+    command that could not build its tests): the exit code of such a command says nothing of where."""
+    if prof.diagnostics == "regex":
+        return parse_regex(ws, prof.diag_regex, stdout + "\n" + stderr, getattr(prof, "diag_levels", None))
+    if prof.diagnostics.startswith(CMD):
+        return parse_by_command(ws, prof.diagnostics[len(CMD):], stdout, stderr)
+    return []
+
+
 def parse_diagnostics(ws: Workspace, prof, stdout: str, stderr: str, returncode: int) -> list[dict]:
     """The check's output read by the target profile's `diagnostics`: regex (`diag_regex`), cmd:<a reader script>
     or text.
     When a structured reader finds no error in a failed check (the tool died before compiling), the text reader
     looks at it too. A check that exits 0 has no error from the text reader: the exit code is the fact."""
-    if prof.diagnostics == "regex":
-        diags = parse_regex(ws, prof.diag_regex, stdout + "\n" + stderr, getattr(prof, "diag_levels", None))
-    elif prof.diagnostics.startswith(CMD):
-        diags = parse_by_command(ws, prof.diagnostics[len(CMD):], stdout, stderr)
-    else:
+    if prof.diagnostics != "regex" and not prof.diagnostics.startswith(CMD):
         return parse_text(ws, stdout + "\n" + stderr) if returncode != 0 else []
+    diags = read_errors(ws, prof, stdout, stderr)
     if returncode != 0 and not any(d["level"] == "error" for d in diags):
         diags += parse_text(ws, stdout + "\n" + stderr)
     return diags

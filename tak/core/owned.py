@@ -47,7 +47,7 @@ PROTECTED = (
     "difftest/source_side/", "difftest/pipe_review.json",   # the source side tak holds, its review
     "difftest/corpus/",        # the old program's answers tak records (and sets aside when one cannot be read)
     "deps/inventory.json", "deps/draft.json", "deps/env.json", "deps/source_env", "deps/build",
-    "deps/deps.lock.json", "deps/DEPS.md", "deps/specs", "deps/vendor",
+    "deps/deps.lock.json", "deps/DEPS.md", "deps/DROPPED.md", "deps/specs", "deps/vendor",
     "acceptance/expected", "acceptance/stubs", "acceptance/results_", "acceptance/round_",
     "acceptance/coverage.json", "acceptance/mined", "acceptance/repos.json", "acceptance/skips.json",
     "acceptance/NEEDS.md", "acceptance/wrong_snippets.json",

@@ -345,12 +345,14 @@ def _no_advice_left():
 
 @pytest.fixture(autouse=True)
 def _no_codewiki_config(monkeypatch):
-    """The CodeWiki installed on the machine is never asked its config (tak/driver/docs.py codewiki_config: 2 s a
-    call, and the answer is the machine's): it answers "cannot tell". A test sets `codewiki_bin` to a fake one."""
+    """The CodeWiki installed on the machine is never asked its config or its flags (tak/driver/docs.py
+    codewiki_config, _has_flag: 2 s a call, and the answer is the machine's): it answers "cannot tell" and "no
+    flag", as does the bare name `codewiki` some tests set. A test sets `codewiki_bin` to a fake one."""
     from tak.core.util import find_tool
     from tak.driver import docs
     real = find_tool("codewiki", "TAK_CODEWIKI")
     monkeypatch.setattr(docs, "_CONFIG", {real: None} if real else {})
+    monkeypatch.setattr(docs, "_FLAGS", {b: "" for b in (real, "codewiki") if b})
 
 
 def pytest_configure(config):

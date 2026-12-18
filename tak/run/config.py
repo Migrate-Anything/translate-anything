@@ -19,6 +19,19 @@ GUARD_AFTER = ("restore", "warn", "off")    # config guard_after (tak/driver/fro
 GONE_CONFIG = {k: "one agent owns a fix loop now and decides when it is done: no rule counts its rounds"
                for k in ("k_test", "plateau_rounds", "testfix.route_batch", "testfix.route_wave")}
 
+# Lines of code of the project (below) -> the size of one piece of it, in tokens of code: what `auto` stands for in
+# `leaf_token_budget` (what one unit may be) and in `leaf_min_tokens` (the smallest module of the docs' tree). In
+# lines: 2,000, 5,000, 10,000 and, from 500,000 lines up, 20,000, at about 12 tokens a line of code (measured 9.0
+# and 13.4 on two projects). The steps are a person's choice, not a fit.
+SIZE_STEPS = ((50_000, 24_000), (200_000, 60_000), (500_000, 120_000))
+SIZE_TOP = 240_000
+SIZE_UNCOUNTED = 24_000                  # the unit budget of a project whose lines nobody counted
+
+
+def size_by_lines(lines: int) -> int:
+    return next((t for limit, t in SIZE_STEPS if lines < limit), SIZE_TOP)
+
+
 DEFAULT_CONFIG = {
     "max_attempts": 3,            # tries per unit (agent returned) before it is marked failed
     "max_interrupts": 5,          # interrupted runs per unit before it is marked failed
@@ -28,8 +41,14 @@ DEFAULT_CONFIG = {
     "stall_minutes": 30,          # watchdog: a running workflow with no move for this long is stuck (process route:
                                   # an agent whose log and the run's files did not move, stopped alone)
     "max_units_per_workflow": 400,
-    "leaf_token_budget": 24000,   # a plan leaf bigger than this should be split by its planner (also the size of a
-                                  # review batch): a budget, not calibrated
+    "leaf_token_budget": "auto",  # the unit budget, in tokens of source code: a plan leaf bigger than this should
+                                  # be split by its planner (also the size of a review batch, and the size from
+                                  # which CodeWiki may cut a module of the source's docs into sub-modules:
+                                  # tak/driver/docs.py size_flags). `auto`: from the project's lines of code
+                                  # (SIZE_STEPS below; tak/run/ws.py unit_budget); or a number. Not calibrated
+    "leaf_min_tokens": "auto",    # the smallest module of the source's docs' tree, in tokens of code: CodeWiki
+                                  # joins a smaller one to its nearest. `auto`: the same size as the unit budget's
+                                  # `auto` (tak/driver/docs.py leaf_min_tokens); a number; 0 = CodeWiki's own (1,000)
     "codewiki_bin": "",
     "forbidden_allowed_in": [],   # globs of target files where the target's forbidden patterns are allowed
                                   # (e.g. ["src/ffi/**"] for a C-ABI layer that needs `unsafe`); a human choice
@@ -203,8 +222,9 @@ CHOICES = (("testfix.on_left", ON_LEFT), ("hints", HINTS), ("swarm", SWARMS), ("
 
 
 def value_error(cfg: dict) -> str | None:
-    """The first `--set` value of `tak init` that is not one the kit takes (a key of CHOICES outside its list, or
-    `swarm_agents` not a whole number from 1), in this order; None when there is none. Read after config_errors."""
+    """The first `--set` value of `tak init` that is not one the kit takes (a key of CHOICES outside its list,
+    `swarm_agents` not a whole number from 1, `leaf_token_budget` neither `auto` nor one), in this order; None when
+    there is none. Read after config_errors."""
     for key, opts in CHOICES:
         v = cfg
         for part in key.split("."):
@@ -213,6 +233,9 @@ def value_error(cfg: dict) -> str | None:
             return f"{key} must be one of {', '.join(opts)}, not {v!r}"
     if (n := cfg.get("swarm_agents")) is not None and (isinstance(n, bool) or not isinstance(n, int) or n < 1):
         return f"swarm_agents is how many agents work at once, a whole number from 1, not {n!r}"
+    if (b := cfg.get("leaf_token_budget")) is not None and b != "auto" and (
+            isinstance(b, bool) or not isinstance(b, int) or b < 1):
+        return f"leaf_token_budget is how many tokens of source one unit may be: auto, or a whole number from 1, not {b!r}"
     if (m := (cfg.get("tests") or {}).get("case_memory")) is not None and m != "auto" and size_bytes(m) is None:
         return f"tests.case_memory is the memory one test case may hold: auto, bytes, or a size like 2G, not {m!r}"
     return None

@@ -13,7 +13,7 @@ from helpers.analyze import ROLES, SUITES, answer, fresh, nxt, units_of
 from tak.cli import main
 from tak.cli.report import reportmd
 from tak.core.util import write_json
-from tak.phases.common.briefing import LAYER_RULE
+from tak.phases.common.briefing import layer_rule
 from tak.phases.table import brief
 from tak.run import trust
 from tak.source import analyze
@@ -139,7 +139,7 @@ def test_a_kept_suite_passes_at_once_and_every_brief_leaves_room_for_the_layer(a
     assert answer(aws, ROLES, KEPT) == 0
     assert aws.receipt("analyze", "analyze")["ok"]
     b = brief(aws, "analyze", "analyze")
-    assert LAYER_RULE.strip() in b and analyze.base.KEEP_PRINCIPLE in b
+    assert layer_rule(aws).strip() in b and analyze.base.KEEP_PRINCIPLE in b
     # Tests of private state do not alone justify translating an otherwise keepable suite.
     assert "even when some of its tests read private state" in analyze.base.KEEP_PRINCIPLE
     assert "a compiled test project), the suite's target build leaves those files out" in analyze.base.KEEP_PRINCIPLE

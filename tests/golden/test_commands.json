@@ -1,14 +1,14 @@
 {
  "c": {
-  "test": "python3 {target_dir}/runner/tak_ctest.py --cc cc --std c11 --exts .c --tests tests --timeout 600 {filter}",
+  "test": "PKC=$(python3 {target_dir}/packages/pkgconf.py cflags --skip .tak-build .tak-test build) && PKL=$(python3 {target_dir}/packages/pkgconf.py libs --skip .tak-build .tak-test build) && CPPFLAGS=\"$CPPFLAGS $PKC\" LDLIBS=\"${LDLIBS:--lm} $PKL\" python3 {target_dir}/runner/tak_ctest.py --cc cc --std c11 --exts .c --tests tests --timeout 600 {filter}",
   "test_build": "",
-  "test_list.cmd": "python3 {target_dir}/runner/tak_ctest.py --list {scope} --cc cc --std c11 --exts .c --tests tests",
+  "test_list.cmd": "PKC=$(python3 {target_dir}/packages/pkgconf.py cflags --skip .tak-build .tak-test build) && PKL=$(python3 {target_dir}/packages/pkgconf.py libs --skip .tak-build .tak-test build) && CPPFLAGS=\"$CPPFLAGS $PKC\" LDLIBS=\"${LDLIBS:--lm} $PKL\" python3 {target_dir}/runner/tak_ctest.py --list {scope} --cc cc --std c11 --exts .c --tests tests",
   "test_list.targets": ""
  },
  "cpp": {
-  "test": "python3 {target_dir}/runner/tak_ctest.py --cc c++ --std c++17 --exts .cpp,.cc,.cxx --tests tests --timeout 600 {filter}",
+  "test": "PKC=$(python3 {target_dir}/packages/pkgconf.py cflags --skip .tak-build .tak-test build) && PKL=$(python3 {target_dir}/packages/pkgconf.py libs --skip .tak-build .tak-test build) && CPPFLAGS=\"$CPPFLAGS $PKC\" LDLIBS=\"${LDLIBS:--lm} $PKL\" python3 {target_dir}/runner/tak_ctest.py --cc c++ --std c++17 --exts .cpp,.cc,.cxx --tests tests --timeout 600 {filter}",
   "test_build": "",
-  "test_list.cmd": "python3 {target_dir}/runner/tak_ctest.py --list {scope} --cc c++ --std c++17 --exts .cpp,.cc,.cxx --tests tests",
+  "test_list.cmd": "PKC=$(python3 {target_dir}/packages/pkgconf.py cflags --skip .tak-build .tak-test build) && PKL=$(python3 {target_dir}/packages/pkgconf.py libs --skip .tak-build .tak-test build) && CPPFLAGS=\"$CPPFLAGS $PKC\" LDLIBS=\"${LDLIBS:--lm} $PKL\" python3 {target_dir}/runner/tak_ctest.py --list {scope} --cc c++ --std c++17 --exts .cpp,.cc,.cxx --tests tests",
   "test_list.targets": ""
  },
  "csharp": {

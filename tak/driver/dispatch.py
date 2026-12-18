@@ -42,7 +42,7 @@ from tak.driver import frozen
 from tak.driver.programs import ends, harness
 from tak.run import dispatched, env, hints, recipewrong, scratch, trust
 from tak.run.ws import Workspace
-from tak.testing.target import buildplace
+from tak.testing.target import buildplace, buildwait
 
 
 def driver_pid() -> int | None:
@@ -277,10 +277,11 @@ def reported(ws: Workspace, uid: str) -> bool:
 
 def waiting(ws: Workspace, phase: str, uid: str) -> bool:
     """The unit's last check failed only on errors that wait for another agent: a failed build that names no file
-    of a unit, which the agent that owns the whole build is fixing (tak/testing/target/buildplace.py). Its return is not a
-    try: what it did is not judged yet. So is a unit that reported the frozen recipe wrong (tak/run/recipewrong.py)
-    or asked for a tool (.tak/env/wanted/) while its report or ask is open: it waits on the recipe-writer or the
-    env-installer."""
+    of a unit, which the agent that owns the whole build is fixing (tak/testing/target/buildplace.py), or tests that
+    could not be built while the build fails in files of other units (tak/testing/target/buildwait.py). Its return
+    is not a try: what it did is not judged yet. So is a unit that reported the frozen recipe wrong
+    (tak/run/recipewrong.py) or asked for a tool (.tak/env/wanted/) while its report or ask is open: it waits on the
+    recipe-writer or the env-installer."""
     if reported(ws, uid):
         return True
     rc = ws.receipt(phase, uid)
@@ -289,7 +290,8 @@ def waiting(ws: Workspace, phase: str, uid: str) -> bool:
     named, errors = rc.get("checks") or [], rc.get("errors") or []
     if not named or len(named) != len(errors):
         return False
-    return all(buildplace.holds(ws, x["case"]) if x["check"] == "build.unplaced" else False for x in named)
+    return all(buildplace.holds(ws, x["case"]) if x["check"] == "build.unplaced" else x["check"] == buildwait.CHECK
+               for x in named)
 
 
 def _this_try(agent: dict, since: float) -> bool:

@@ -533,6 +533,15 @@ CHECKS = {c.id: c for c in [
           "The whole workspace builds. A failed build none of whose errors a reader of the tool's format puts in a "
           "unit's file waits for the one agent that owns the whole build (tak/testing/target/buildplace.py): not a try of the "
           "check that holds it."),
+    Check("build.elsewhere", "", "outcome",
+          "A test a unit declares could be built. One that did not run while the whole build fails with no error in "
+          "the unit's own files is not judged: the unit waits for the units whose files hold the errors "
+          "(tak/testing/target/buildwait.py), and its return is not a try."),
+    Check("build.test_load", "", "outcome",
+          "No file of the unit stops the tests other units declare from being built by the test command, where the "
+          "build check passes (a call to a function no file defines, seen when a test program is linked). Found "
+          "when the units that wait for it are checked again; from then on the unit's own check runs those tests "
+          "(tak/testing/target/buildwait.py)."),
     Check("build.placed", "", "outcome",
           "A build failure that names no file of a unit, given to the agent that owns the whole build (or left with "
           "the ROOT integrator when that agent did not fix it), is gone from the next build."),

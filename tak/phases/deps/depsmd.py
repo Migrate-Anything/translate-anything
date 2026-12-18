@@ -4,6 +4,8 @@ are verified again), then `freeze`, which writes what the steps after read:
   deps.lock.json            the lock: each source package's decision, the target's packages they chose (deps.assemble)
   DEPS.md                   the decisions in words, the rules every unit follows (`render`; a draft before the
                             review: `preview`)
+  DROPPED.md                what no unit needs to read: the packages dropped at listing, each with its reason, and
+                            the names that are no package (`render_dropped`)
   specs/<pkg>.md            each facade's spec: its used surface, probes, the slice to translate (`render_spec`)
   vendor/<pkg>/             the installed source of a `translate` decision's slice (`_vendor`)
 
@@ -50,18 +52,22 @@ def render(ws: Workspace, lock: dict, draft: bool) -> str:
         note += (" " if note else "") + ("added by the dep-lister" if p.get("listed_by") == "agent" else "")
         s.append(f"| {n} | {p.get('category')} | {p.get('strategy')} | {crates} | {p['facade_node'] or '—'} | "
                  f"{p.get('io', 'none')}{(' (' + ', '.join(p.get('env', [])) + ')') if p.get('env') else ''} | {note} |")
-    listed = sorted((n, p) for n, p in pk.items() if p.get("by") == deps.LISTER)
+    # What every unit reads holds what a unit acts on. The packages dropped at listing and the names that are no
+    # package are a line each here and whole in DROPPED.md; the gaps of a package behind a facade are in the facade's
+    # spec, which the unit that writes the facade reads. On a project of 174 packages this file was 145 KB, 108 KB
+    # of it such gaps and 22 KB the dropped packages, and each of some 700 agents read it whole: a fifth to two
+    # fifths of everything it read, the code it had to translate a tenth at most.
+    listed = sorted(n for n, p in pk.items() if p.get("by") == deps.LISTER)
     if listed:
-        s += ["", f"### Dropped at listing ({len(listed)}; the code never imports them, or only its tests do)", ""]
-        s += [f"- **{n}**: {p.get('rationale', '').removeprefix(deps.LISTER + ': ')}" for n, p in listed]
+        s += ["", (f"Dropped at listing ({len(listed)}; the code never imports them, or only its tests do): each "
+                   f"with its reason in `{deps.dropped_md(ws)}`.")]
     added = sorted(n for n, p in pk.items() if p.get("listed_by") == "agent")
     if added:
         s += ["", f"Packages the rules missed, added by the dep-lister ({len(added)}): " + ", ".join(added)]
     inv = read_json(deps.inventory_path(ws), default={})
     if inv.get("not_packages"):
-        s += ["", f"### Not packages ({len(inv['not_packages'])}; the rules took them for one)", ""]
-        s += [f"- **{x['name']}**: {x.get('why', '')}" + (f" ({', '.join(x['at'][:3])})" if x.get("at") else "")
-              for x in inv["not_packages"]]
+        s += ["", (f"Not packages ({len(inv['not_packages'])}; the rules took them for one): listed in "
+                   f"`{deps.dropped_md(ws)}`.")]
     s += ["", f"## Allowed {w}s", "", f"| {w} | version | features | used for | facade-only in |", "|---|---|---|---|---|"]
     for c, spec in sorted(lock["target_packages"].items()):
         feats = ", ".join(spec["features"]) + ("" if spec["default_features"] else " (no default)")
@@ -73,10 +79,28 @@ def render(ws: Workspace, lock: dict, draft: bool) -> str:
         s.append(conv.read_text().strip())
     else:
         s += [f"### {n}\n{p['conventions'].strip()}\n" for n, p in sorted(pk.items()) if p.get("conventions", "").strip()]
-    gaps = [(n, g) for n, p in sorted(pk.items()) for g in p.get("gaps", [])]
+    gaps = [(n, g) for n, p in sorted(pk.items()) if not p["facade_node"] for g in p.get("gaps", [])]
     if gaps:
         s += ["", "## Behaviour gaps to handle", ""] + [f"- **{n}**: {g}" for n, g in gaps]
-    s += ["", f"Per-facade specs: `{deps.deps_dir(ws) / 'specs'}/<package>.md`."]
+    behind = sum(len(p.get("gaps", [])) for p in pk.values() if p["facade_node"])
+    s += ["", f"Per-facade specs: `{deps.deps_dir(ws) / 'specs'}/<package>.md`"
+              + (f" (each lists the behaviour gaps its facade handles: {behind} in all)." if behind else ".")]
+    return "\n".join(s) + "\n"
+
+
+def render_dropped(ws: Workspace, lock: dict) -> str:
+    """DROPPED.md: the packages the dep-lister dropped, each with its reason, and the names the rules took for a
+    package. For the person who reviews the decisions; no unit's work depends on it."""
+    pk = lock["packages"]
+    listed = sorted((n, p) for n, p in pk.items() if p.get("by") == deps.LISTER)
+    s = ["# Third-party dependencies: what was left out at listing", "",
+         f"## Dropped at listing ({len(listed)}; the code never imports them, or only its tests do)", ""]
+    s += [f"- **{n}**: {p.get('rationale', '').removeprefix(deps.LISTER + ': ')}" for n, p in listed]
+    inv = read_json(deps.inventory_path(ws), default={})
+    if inv.get("not_packages"):
+        s += ["", f"## Not packages ({len(inv['not_packages'])}; the rules took them for one)", ""]
+        s += [f"- **{x['name']}**: {x.get('why', '')}" + (f" ({', '.join(x['at'][:3])})" if x.get("at") else "")
+              for x in inv["not_packages"]]
     return "\n".join(s) + "\n"
 
 
@@ -133,6 +157,7 @@ def preview(ws: Workspace) -> Path:
     """Draft DEPS.md for the human review stop."""
     lock = deps.assemble(ws)
     deps.deps_md(ws).write_text(render(ws, lock, draft=True))
+    deps.dropped_md(ws).write_text(render_dropped(ws, lock))
     return deps.deps_md(ws)
 
 
@@ -167,6 +192,7 @@ def freeze(ws: Workspace) -> dict:
             deps.spec_md(ws, n).write_text(render_spec(ws, n, p, pk[n]))
     write_json(deps.lock_path(ws), lock)
     deps.deps_md(ws).write_text(render(ws, lock, draft=False))
+    deps.dropped_md(ws).write_text(render_dropped(ws, lock))
     unmeasured.note(ws)                         # the package checks have a lock to check against now
     st = deps.state(ws)
     st["frozen"] = now()

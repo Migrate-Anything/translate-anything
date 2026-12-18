@@ -264,7 +264,7 @@ def _docs(ws):
         else:
             return _job(ws, "docs source", "generate CodeWiki docs for the source repo (long-running)")
     tree = moduletree.tree(ws)
-    if not tree.nodes[ROOT].children and (own := tree.own_tokens(ROOT)) > ws.config["leaf_token_budget"] * 1.5:
+    if not tree.nodes[ROOT].children and (own := tree.own_tokens(ROOT)) > ws.unit_budget * 1.5:
         ws.note(f"CodeWiki made no module tree (source_docs/module_tree.json is empty) for ~{own} tokens of code: "
                 "the plan splits ROOT's code into units by source files itself")
     ws.set_phase("deps")

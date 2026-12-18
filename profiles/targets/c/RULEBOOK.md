@@ -10,8 +10,10 @@ it.
 
 ## Safety & style
 - The C standard library (and POSIX where the source uses it); a library only from `.tak/deps/DEPS.md` plus the ROOT
-  sidecar's `extra_packages` (a std_only run links libc and libm only). No `gets`, `sprintf`, `strcpy`, `strcat`
-  (bounded forms: `snprintf`, `memcpy` with a checked length), no `goto` except a single cleanup path.
+  sidecar's `extra_packages` (a std_only run links libc and libm only). The kit compiles and links with the
+  libraries the build files name: the ports of a `vcpkg.json` at the root, a pkg-config module of a
+  `pkg_check_modules(...)` or `pkg-config` line. No `gets`, `sprintf`, `strcpy`, `strcat` (bounded forms: `snprintf`,
+  `memcpy` with a checked length), no `goto` except a single cleanup path.
 - Every allocation's owner is said in the header's comment and freed on every path; every pointer and length that
   crosses a function is checked; every `switch` on an enum has a default. Compile clean with `-Wall -Wextra`.
 

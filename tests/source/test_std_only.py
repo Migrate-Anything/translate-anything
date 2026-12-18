@@ -44,7 +44,12 @@ def test_std_only_deps_decisions_and_plan(pyws):
     assert deps.validate_decision({**swap, "strategy": "std", "packages": [], "facade": False}, e, std_only=True) == []
     plan(ws, "ROOT", {"target_module": "", "integration_files": ["Cargo.toml"], "extra_packages": ["thiserror"]})
     assert not any("std_only" in x for x in verify_plan(ws, "ROOT")["errors"])
+    # A run that may use packages is not told "the standard library only" among the target's rules on clean code:
+    # the agent that decides on a library read those words as a rule of its run and rewrote the library by hand.
+    off = brief(ws, "deps", "dep.PyYAML")
+    assert "no foreign-function calls, and every ban" in off and "the standard library only" not in off
     std_only(ws)
+    assert "no foreign-function calls, the standard library only, and every ban" in brief(ws, "deps", "dep.PyYAML")
     rc = verify_plan(ws, "ROOT")          # the user's word: it fails the plan
     assert not rc["ok"] and any(x.startswith("[std_only] ") for x in rc["errors"])
     b = brief(ws, "deps", "dep.PyYAML")

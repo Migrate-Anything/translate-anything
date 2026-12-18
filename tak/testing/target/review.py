@@ -123,7 +123,7 @@ def batches(ws: Workspace, tree: ModuleTree | None = None) -> list[dict]:
     """[{"id", "unit", "functions"}]: each impl unit's functions in source order, cut every leaf_token_budget
     tokens (the planner's measure of what one agent reads well)."""
     tree = tree or moduletree.tree(ws)
-    cap = ws.config["leaf_token_budget"]
+    cap = ws.unit_budget
     out = []
     for uid, fns in assign(ws, tree)[0].items():
         cuts: list[list[str]] = []

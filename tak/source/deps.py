@@ -14,7 +14,7 @@
   probes/<pkg>/recorded.json  their recorded output (tak)
   CONVENTIONS.md            shared runtime / error style / framework conventions (dep-architect)
   build/                    spike projects tak builds (tak)
-  deps.lock.json, DEPS.md, specs/<pkg>.md, vendor/<pkg>/   written on freeze (tak, tak/phases/deps/depsmd.py)
+  deps.lock.json, DEPS.md, DROPPED.md, specs/<pkg>.md, vendor/<pkg>/   written on freeze (tak, tak/phases/deps/depsmd.py)
 Unit ids: `list` for the lister, `dep.<package>` per package, `consolidate` for the architect. Receipts live in phase `deps`.
 Facades are synthetic tree nodes: `deps` (parent of all) and `deps.<package>` (see tree_extra).
 The spike's build is tak/source/depspike.py; the review stop, the freeze and DEPS.md are tak/phases/deps/depsmd.py.
@@ -95,6 +95,10 @@ def lock_path(ws: Workspace) -> Path:
 
 def deps_md(ws: Workspace) -> Path:
     return deps_dir(ws) / "DEPS.md"
+
+
+def dropped_md(ws: Workspace) -> Path:
+    return deps_dir(ws) / "DROPPED.md"
 
 
 def conventions_md(ws: Workspace) -> Path:

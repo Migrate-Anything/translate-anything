@@ -414,7 +414,7 @@ def node_sources(ws: Workspace, tree: ModuleTree, node: str) -> dict[str, int]:
 
 def oversized_units(ws: Workspace, tree: ModuleTree) -> list[tuple[str, str, int]]:
     """(unit, file, tokens): units of one source file over 1.5x leaf_token_budget (the size check lets them be)."""
-    cap = ws.config["leaf_token_budget"] * 1.5
+    cap = ws.unit_budget * 1.5
     out = []
     for u in build_units(ws, tree):
         if u.kind != "impl":

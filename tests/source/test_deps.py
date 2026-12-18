@@ -12,6 +12,7 @@ from helpers.flow import run_job, tak
 from tak.core.paths import rooted_glob
 from tak.core.util import read_json, write_json
 from tak.phases.common.reviews import pending_review
+from tak.phases.deps import depsmd
 from tak.source import deps, moduletree
 
 nxt = functools.partial(flow.nxt, place=False, rows=False)     # `tak next`, the job of either route as it is
@@ -198,6 +199,12 @@ def test_deps_flow_review(pyws):
     md = deps.deps_md(ws).read_text()
     assert "DRAFT" not in md and "clap derive" in md and "serde_yaml" in md
     assert "yaml.safe_load" in deps.spec_md(ws, "PyYAML").read_text()
+    # What every unit reads holds what a unit acts on: a gap of a package behind a facade is in the facade's spec
+    # (its writer handles it), not repeated in DEPS.md; one of a package the code calls freely stays there.
+    assert "key order: dump sorts keys" in deps.spec_md(ws, "PyYAML").read_text()
+    assert "key order" not in md and "(each lists the behaviour gaps its facade handles: 1 in all)" in md
+    free = {**lock, "packages": {**lock["packages"], "click": {**lock["packages"]["click"], "gaps": ["exit code 2"]}}}
+    assert "## Behaviour gaps to handle\n\n- **click**: exit code 2" in depsmd.render(ws, free, draft=False)
 
     # plan sees the facade subtree, with an edge from the module that imports yaml
     a = nxt(ws)
@@ -240,7 +247,9 @@ def test_deps_yolo_and_fallback(pyws):
     lock = read_json(deps.lock_path(ws))
     assert lock["packages"]["click"]["fallback"] and lock["mode"] == "yolo"
     md = deps.deps_md(ws).read_text()
-    assert "FALLBACK" in md and "Dropped at listing (2" in md and "- **black**: the fake lister" in md
+    # the dropped packages are a line in what every unit reads, and whole (each with its reason) in DROPPED.md
+    assert "FALLBACK" in md and "Dropped at listing (2" in md and "- **black**" not in md
+    assert str(deps.dropped_md(ws)) in md and "- **black**: the fake lister" in deps.dropped_md(ws).read_text()
     assert any("dep.click" in n["msg"] and "falls back to a hand rewrite" in n["msg"] for n in ws.state["notes"])
 
 

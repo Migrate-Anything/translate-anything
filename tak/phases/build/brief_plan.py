@@ -220,7 +220,7 @@ def _plan(ws, tree, node, _r, finish: str = "") -> str:
     parent = n.parent
     psc = load_sidecar(ws, parent) if parent else None
     above = str((psc or {}).get("target_module") or "").rstrip("/") if parent and parent != ROOT else ""
-    budget = ws.config["leaf_token_budget"]
+    budget = ws.unit_budget
     skim = tree.skim(node, depth=1)
     anc = [a for a in tree.ancestors(node)]
     s = [f"# Plan unit `{node}` (level {n.level}, {'leaf' if n.is_leaf else 'internal'})\n",

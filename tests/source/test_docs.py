@@ -6,7 +6,7 @@ import textwrap
 import time
 
 import pytest
-from conftest import analysis
+from conftest import analysis, configure
 from helpers.analyze import nxt, units_of
 from helpers.flow import FILES, INT, plan
 from helpers.modules import to_modules
@@ -15,6 +15,7 @@ from tak.core.util import TakError, write_json
 from tak.driver import docs
 from tak.phases.build.verify import verify_plan
 from tak.phases.table import brief
+from tak.run import config
 from tak.run.ws import ModuleWorkspace
 from tak.source import analyze, moduletree
 from tak.testing.translated import testunits
@@ -335,6 +336,116 @@ def test_codewiki_stops_at_once_when_the_api_answers_again_only_past_the_wait_li
     calls.clear()
     errs[:] = [quota.replace('SECS', '60')]                                  # a minute: it waits and runs CodeWiki again
     assert docs.docs_source(ws)["ok"] and len(calls) == 2
+
+
+def _codewiki_with(tmp_path, help_text):
+    b = tmp_path / "codewiki"
+    b.write_text(f"#!/bin/sh\necho '{help_text}'\n")
+    b.chmod(0o755)
+    return str(b)
+
+
+def _run_docs(ws, monkeypatch):
+    """docs_source with CodeWiki's run replaced: the command line it was given."""
+    cmds = []
+
+    def fake(cmd, cwd, log):
+        cmds.append(cmd)
+        ws.source_docs.mkdir(parents=True, exist_ok=True)
+        (ws.source_docs / "module_tree.json").write_text("{}")
+        (ws.source_docs / "metadata.json").write_text(json.dumps({"generated": "x"}))
+        return 0
+    monkeypatch.setattr(docs, "_stream", fake)
+    monkeypatch.setattr(docs, "codewiki_version", lambda b: "test")
+    shutil.rmtree(ws.source_docs)
+    assert docs.docs_source(ws)["ok"] and len(cmds) == 1
+    return cmds[0]
+
+
+def test_codewiki_cuts_a_module_of_the_source_again_only_from_the_unit_budget(ws, tmp_path, monkeypatch):
+    """A leaf of the docs' tree is the planner's draft of one unit, so CodeWiki is told to cut a module into
+    sub-modules from the size tak says a unit may be (config leaf_token_budget), not from its own number, which is
+    that of a page to read: with it, a project of many small files got leaves a fifth of the budget, and a unit
+    for nearly each of them."""
+    roles(ws)
+    configure(ws, codewiki_bin=_codewiki_with(tmp_path, "--max-token-per-leaf-module INTEGER"))
+    assert docs.size_flags(ws) == ["--max-token-per-leaf-module", "24000"]
+    cmd = _run_docs(ws, monkeypatch)
+    assert cmd[cmd.index("--max-token-per-leaf-module") + 1] == "24000"
+    configure(ws, leaf_token_budget=9000)                                    # the budget of the run, whatever it is
+    cmd = _run_docs(ws, monkeypatch)
+    assert cmd[cmd.index("--max-token-per-leaf-module") + 1] == "9000"
+
+
+def test_codewiki_joins_modules_under_a_minimum_that_follows_the_size_of_the_project(ws, tmp_path, monkeypatch):
+    """A run costs about its number of leaves, and CodeWiki's clustering makes modules far under what a unit may be
+    (its own minimum is 1,000 tokens). tak passes a minimum picked from the project's lines of code, so CodeWiki joins
+    the small ones itself; a number in the config is passed as it is, 0 passes none, and so does a project nobody
+    counted the lines of."""
+    roles(ws)
+    configure(ws, codewiki_bin=_codewiki_with(tmp_path, "--max-token-per-leaf-module INTEGER --min-token-per-module"))
+    st = ws.state
+
+    def lines(n):
+        st["loc"] = {"source": {"code": n}} if n else {}
+        st.pop("auto_size", None)                                            # a run asks once: see the test below
+        ws.save()
+        return docs.leaf_min_tokens(ws)
+    assert [lines(n) for n in (300, 49_999, 50_000, 199_999, 200_000, 499_999, 500_000, 3_000_000)] == [
+        24_000, 24_000, 60_000, 60_000, 120_000, 120_000, 240_000, 240_000]
+    assert lines(0) is None and docs.size_flags(ws) == ["--max-token-per-leaf-module", "24000"]
+    lines(40_000)
+    cmd = _run_docs(ws, monkeypatch)
+    assert cmd[cmd.index("--min-token-per-module") + 1] == "24000"
+    assert cmd[cmd.index("--max-token-per-leaf-module") + 1] == "24000"
+    configure(ws, leaf_min_tokens=9000)
+    assert docs.size_flags(ws)[-2:] == ["--min-token-per-module", "9000"]
+    configure(ws, leaf_min_tokens=0)
+    assert "--min-token-per-module" not in docs.size_flags(ws)
+
+
+def test_the_unit_budget_follows_the_size_of_the_project_like_the_smallest_module(ws, tmp_path):
+    """With leaves joined up to a minimum that grows with the project and a budget left at 24,000, the size advice
+    told the planner of a joined leaf to cut it again (60,000 tokens is over 1.5x 24,000). The budget's default is
+    `auto`, the same size as the minimum's: CodeWiki gets one number for both flags, and the planner, the size advice
+    and the review's batches read it too. A number in the config is still the budget; a project nobody counted the
+    lines of keeps 24,000.
+    The size is picked once: the lines are counted again after the analysis, and a run must not change the size of
+    a unit between its docs and its plans."""
+    roles(ws)
+    configure(ws, codewiki_bin=_codewiki_with(tmp_path, "--max-token-per-leaf-module INTEGER --min-token-per-module"))
+    st = ws.state
+    st["loc"] = {}                                                           # no line counter on the machine
+    ws.save()
+    assert ws.config["leaf_token_budget"] == "auto" and ws.unit_budget == 24_000 and "auto_size" not in st
+    st["loc"] = {"source": {"code": 120_000}}
+    ws.save()
+    assert ws.unit_budget == 60_000
+    assert docs.size_flags(ws) == ["--max-token-per-leaf-module", "60000", "--min-token-per-module", "60000"]
+    st["loc"] = {"source": {"code": 30_000}}                                 # counted again, fewer files
+    ws.save()
+    ws.reload()
+    assert ws.unit_budget == 60_000 and docs.leaf_min_tokens(ws) == 60_000
+    configure(ws, leaf_token_budget=9000)
+    assert ws.unit_budget == 9000
+    assert docs.size_flags(ws) == ["--max-token-per-leaf-module", "9000", "--min-token-per-module", "60000"]
+    assert config.value_error({"leaf_token_budget": "auto"}) is None and config.value_error({"leaf_token_budget": 9000}) is None
+    assert all("leaf_token_budget" in config.value_error({"leaf_token_budget": v}) for v in ("big", 0, -5, 2.5, True))
+
+
+def test_an_older_codewiki_without_the_leaf_flag_still_runs(ws, tmp_path, monkeypatch):
+    """A CodeWiki whose `generate` does not take the flag is run without it (it cuts by its own config), and the
+    log of the docs says so: passing it a flag it does not know would stop the run at its first step."""
+    roles(ws)
+    configure(ws, codewiki_bin=_codewiki_with(tmp_path, "--max-tokens INTEGER"))
+    ws.state["loc"] = {"source": {"code": 40_000}}          # counted here: a machine with no line counter passes none
+    ws.state.pop("auto_size", None)
+    ws.save()
+    cmd = _run_docs(ws, monkeypatch)
+    assert "--max-token-per-leaf-module" not in cmd
+    log = (ws.tak / "logs" / "codewiki_source.log").read_text()
+    assert "has no --max-token-per-leaf-module flag" in log
+    assert "--min-token-per-module" not in cmd and "has no --min-token-per-module flag" in log
 
 
 def test_codewiki_that_asks_a_question_gets_its_default_answer(tmp_path):

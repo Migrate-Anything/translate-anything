@@ -751,3 +751,74 @@ def test_a_cut_unit_is_sent_again_by_the_phase(pws, tmp_path, monkeypatch):
     assert counts(pws, "ROOT") == {"ROOT": (0, 1)}
     b = nxt(pws)
     assert b.get("swarm_job") and b["label"] != a["label"] and Path(b["script_path"]).exists()
+
+
+# ---------------------------------------------------------------- a unit whose tests wait for another unit's file
+def waits_for(ws, uid, *who, phase="plan"):
+    """What the agent of `uid` writes: the receipt of a check that could not build the unit's tests because the
+    build fails in the files of the units `who` (tak/testing/target/buildwait.py)."""
+    p = ws.receipt_path(phase, uid)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    rc = {"phase": phase, "unit": uid, "ok": False, "state": "failed", "errors": ["[build.elsewhere] did not run"],
+          "checks": [{"check": "build.elsewhere", "case": "t"}], "waits_for": list(who)}
+    return {"write": {str(p): json.dumps(rc)}}
+
+
+def starts(tmp_path):
+    return [x["unit"] for x in sorted(agent_trace(tmp_path), key=lambda x: x["at"]) if x["event"] == "start"]
+
+
+def test_a_unit_in_line_that_other_units_tests_wait_for_starts_next(pws, tmp_path, monkeypatch):
+    configure(pws, swarm_agents=1)
+    agent_plan(tmp_path, monkeypatch, {"C": waits_for(pws, "C", "B"), "*": {}})
+    label = sent(pws, unit("C"), unit("D"), unit("E"), unit("B"))
+    assert swarm.run(pws, label, poll=0.01) == 0
+    assert starts(tmp_path) == ["C", "B", "D", "E"]
+    rec = dispatch.load(pws, label)
+    assert rec["units"] == ["C", "D", "E", "B"] and "held" not in rec and rec["results"]["C"].get("waits")
+    assert counts(pws, "B", "C", "D", "E") == {"B": (1, 0), "C": (0, 0), "D": (1, 0), "E": (1, 0)}
+
+
+def test_for_a_unit_that_ended_no_more_units_are_handed_out_once_per_send_of_it(pws, tmp_path, monkeypatch):
+    configure(pws, swarm_agents=1)
+    agent_plan(tmp_path, monkeypatch, {u: waits_for(pws, u, "B") for u in "CDEF"} | {"*": {}})
+    label = sent(pws, unit("B"), unit("C"), unit("D"), unit("E"))
+    assert swarm.run(pws, label, poll=0.01) == 0
+    assert starts(tmp_path) == ["B", "C"]                             # D and E never started
+    rec = dispatch.load(pws, label)
+    assert rec["status"] == "finished" and rec["units"] == ["B", "C"] and not rec.get("interrupted_units")
+    assert rec["held"] == {"by": "C", "for": ["B"], "not_started": ["D", "E"]}
+    # C waits (no try), the units not started count nothing: the phase sends them again
+    assert counts(pws, "B", "C", "D", "E") == {"B": (1, 0), "C": (0, 0), "D": (0, 0), "E": (0, 0)}
+    assert swarm.run(pws, label) == 0 and starts(tmp_path) == ["B", "C"]     # closed: run again, nothing starts
+    # B was not sent since: the units that wait for it all run, and the dispatch is not closed early again
+    label = sent(pws, unit("D"), unit("E"))
+    assert swarm.run(pws, label, poll=0.01) == 0
+    assert starts(tmp_path) == ["B", "C", "D", "E"] and "held" not in dispatch.load(pws, label)
+    # sent again and ended: the next unit that waits for it closes the dispatch early once more
+    label = sent(pws, unit("B"), unit("F"), unit("E"))
+    assert swarm.run(pws, label, poll=0.01) == 0
+    assert starts(tmp_path) == ["B", "C", "D", "E", "B", "F"]
+    assert dispatch.load(pws, label)["held"]["not_started"] == ["E"]
+
+
+def test_a_unit_out_of_tries_or_at_work_holds_nothing(pws, tmp_path, monkeypatch):
+    configure(pws, swarm_agents=2)
+    for _ in range(pws.config["max_attempts"]):
+        pws.bump_attempt("plan", "X")                                 # X cannot be sent again
+    agent_plan(tmp_path, monkeypatch, {"C": waits_for(pws, "C", "X", "B"), "B": {"sleep": 1}, "*": {}})
+    label = sent(pws, unit("B"), unit("C"), unit("D"))                # B is at work when C comes back
+    assert swarm.run(pws, label, poll=0.01) == 0
+    assert sorted(starts(tmp_path)) == ["B", "C", "D"] and "held" not in dispatch.load(pws, label)
+
+
+def test_a_job_run_again_keeps_its_hold(pws, tmp_path, monkeypatch):
+    configure(pws, swarm_agents=1)
+    agent_plan(tmp_path, monkeypatch, {"C": waits_for(pws, "C", "B"), "*": {}})
+    label = sent(pws, unit("B"), unit("C"), unit("D"))
+    with monkeypatch.context() as m:
+        m.setattr(swarm.Swarm, "_close", lambda self: None)           # the job died right before it closed
+        assert swarm.run(pws, label, poll=0.01) == 0
+    assert dispatch.load(pws, label)["status"] == "running"
+    assert swarm.run(pws, label, poll=0.01) == 0
+    assert starts(tmp_path) == ["B", "C"] and dispatch.load(pws, label)["held"]["not_started"] == ["D"]

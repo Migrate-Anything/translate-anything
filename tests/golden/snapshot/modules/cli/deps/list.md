@@ -3,7 +3,7 @@ Workspace: `<ws>` (always pass `--ws <ws>` to tak)
 Source repo (READ-ONLY): `<source>`
 Target repo (write here): `<ws>/target`
 Languages: c -> rust
-The target's rules on clean code (none of its forbidden constructs, no foreign-function calls, the standard library only, and every ban of the kit's notes) are about the code translated to the target. The boundary layer (the files the boundary-designer names in `layer_files`, through which code still in the old language, a kept test suite or a caller, reaches the new code) may use what they forbid, in its own files only. None of these rules is a reason to give up a kept suite or a caller.
+The target's rules on clean code (none of its forbidden constructs, no foreign-function calls, and every ban of the kit's notes) are about the code translated to the target. The boundary layer (the files the boundary-designer names in `layer_files`, through which code still in the old language, a kept test suite or a caller, reaches the new code) may use what they forbid, in its own files only. None of these rules is a reason to give up a kept suite or a caller.
 Dependency decisions of this run (made by the deps step; every unit follows them): `<ws>/.tak/modules/cli/deps/DEPS.md` — allowed packages, facades, conventions
 
 This repo is migrated module by module (core → cli). This is module `cli` (the program); its code is the source files listed for it. The target repo is one rust workspace with one crate per module; this module's crate is `cli`, in the directory `cli/` of the target repo (a draft: ROOT's plan may put it elsewhere or name it otherwise with `"package": {"dir": "<folder>", "name": "<name>"}`; tak builds and links it there, by that name).

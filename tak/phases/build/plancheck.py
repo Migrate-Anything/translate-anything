@@ -456,7 +456,7 @@ def _sources_problems(ws: Workspace, tree: ModuleTree, node: str, sc: dict) -> l
 def _size_problems(ws: Workspace, tree: ModuleTree, node: str, sc: dict) -> list[str]:
     """Advice: a unit is at most 1.5x leaf_token_budget of source, measured from the files it says it translates
     (`sources`). A unit of one file may be bigger (a file cannot be split by files; REPORT.md lists it)."""
-    budget = ws.config["leaf_token_budget"]
+    budget = ws.unit_budget
     cap = budget * 1.5
     units = [u for u in sc.get("units") or [] if isinstance(u, dict)]
     srcs = node_sources(ws, tree, node)

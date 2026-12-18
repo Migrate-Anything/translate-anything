@@ -7,10 +7,10 @@ from tak.core.util import TakError, read_json
 from tak.phases.analyze import drafts
 from tak.phases.analyze.drafts import PHASE_NOTES, bridge_dir
 from tak.phases.common.briefing import (
-    LAYER_RULE,
     _common,
     _paths,
     last_failed,
+    layer_rule,
 )
 from tak.profiles import cards, folder
 from tak.profiles.pairs import semantic_keys
@@ -361,7 +361,7 @@ def _draft(ws, uid) -> str:
         "Which test suites are kept, and how code still in the old language calls the new code, is not yours to "
         "decide: the analysis and the boundary-designer decide it. Do not write that a kept suite or a caller is "
         "\"blocked\" or \"cannot call\" the target. Under \"Tests\", say only how tests that are translated map to "
-        f"the target's tests. {LAYER_RULE}"),
+        f"the target's tests. {layer_rule(ws)}"),
         _cards(ws),
         f"Hand-written bridges to learn from, the nearest first: {', '.join(f'`{p}`' for p in _nearest_bridges(lang, tgt))}.\n",
         _phase_notes(ws, lang, tgt),

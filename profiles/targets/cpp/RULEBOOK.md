@@ -10,9 +10,11 @@ it.
 
 ## Safety & style
 - The C++ standard library; a library only from `.tak/deps/DEPS.md` plus the ROOT sidecar's `extra_packages` (a
-  std_only run links libstdc++, libc and libm only). RAII for every resource: no raw `new`/`delete` (containers,
-  `std::unique_ptr`), no C casts on pointers, no `reinterpret_cast`, no `goto`, unless the spec asks for it or in the
-  boundary layer's files. Compile clean with `-Wall -Wextra`.
+  std_only run links libstdc++, libc and libm only). The kit compiles and links with the libraries the build files
+  name: the ports of a `vcpkg.json` at the root, a pkg-config module of a `pkg_check_modules(...)` or `pkg-config`
+  line. RAII for every resource: no raw `new`/`delete` (containers, `std::unique_ptr`), no C casts on pointers, no
+  `reinterpret_cast`, no `goto`, unless the spec asks for it or in the boundary layer's files. Compile clean with
+  `-Wall -Wextra`.
 - Errors: exceptions of a class per kind a caller catches (derived from `std::exception`) or the plan's status codes;
   never `catch (...)` without rethrowing or a comment that says why the source ignores the failure.
 

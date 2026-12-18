@@ -13,7 +13,10 @@ test framework in its standard library). Run by the profile's `test` command, in
 2. Each test file under --tests (every file of an ending of --exts there, a file that defines no test is a helper,
    linked into every test) is compiled; its tests are its functions named `test_*` (found with nm); a generated main
    calls one of them by name. Linked with the program's objects, the helpers and $LDLIBS (default -lm). A test file that
-   does not compile or link is reported as a file that did not load; the others still run.
+   does not compile or link is reported as a file that did not load; the others still run. A linker names an
+   object, not the file it was compiled from: for each object of this runner its words name, a line in the
+   compiler's own shape (`<file>:1:1: error: <the linker's words>`) is put before them, so what reads the compiler's
+   errors reads whose file a failed link is in (a call to a function no file defines, a function defined twice).
 3. Each test runs in its own process: it passes when it returns and the process exits 0; a failed `assert`, an
    `abort()`, `exit(1)`, a crash or a test running longer than --timeout seconds fails it alone (its stderr is the
    message).
@@ -141,6 +144,26 @@ class Objects:
         return str(o), defined, ""
 
 
+def _placed(err: str, src_of: dict[str, str]) -> str:
+    """The linker's words `err` with, before them, one line in the compiler's shape for each (file, message) of an
+    object in `src_of` (object file name -> the file it was compiled from) that they name. The message is the line
+    that names the object, with the next one when it ends in a colon (GNU ld: "x.o: in function `f':" and then
+    "x.c:(.text+0x15): undefined reference to `g'")."""
+    lines, out = err.splitlines(), []
+    for i, line in enumerate(lines):
+        for name in dict.fromkeys(re.findall(r"[^\s:;'`\"()]+\.o\b", line)):
+            src = src_of.get(os.path.basename(name))
+            if not src:
+                continue
+            msg = line.strip()
+            if msg.endswith(":") and i + 1 < len(lines):
+                msg += " " + lines[i + 1].strip()
+            row = f"{src}:1:1: error: the link fails at this file's object: {msg[:500]}"
+            if row not in out and len(out) < 40:
+                out.append(row)
+    return "\n".join([*out, err]) if out else err
+
+
 def _depfile(text: str) -> list[str]:
     """The prerequisites of a make rule written by -MD (`x.o: a.c b.h \\` lines; a space in a name is `\\ `)."""
     body = text.replace("\\\n", " ").split(":", 1)[-1]
@@ -182,11 +205,13 @@ def main() -> int:
     made = Objects(root, out / "obj", [a.cc, *std, *inc, *flags])
     pool = ThreadPoolExecutor(_jobs())
     objs, why = [], ""
-    for o, names, err in pool.map(made.get, prog):
+    src_of: dict[str, str] = {}             # an object's file name -> the file it was compiled from
+    for f, (o, names, err) in zip(prog, pool.map(made.get, prog)):
         if err:
             why += err
         elif "main" not in names:
             objs.append(o)
+            src_of[os.path.basename(o)] = f
     tdir = root / a.tests
     tests = sorted(p.relative_to(root).as_posix() for p in tdir.rglob("*") if p.is_file() and p.name.endswith(exts)) \
         if tdir.is_dir() else []
@@ -203,6 +228,7 @@ def main() -> int:
             broken[t] = err[-6000:]
             continue
         tobjs[t] = (o, [n for n in names if n.startswith("test_")])
+        src_of[os.path.basename(o)] = t
     pool.shutdown()
     tak_once._log(out / "obj", {"at": time.strftime("%Y-%m-%dT%H:%M:%S"), "out": str(out / "obj"),
                                 "compiled": made.compiled, "kept": made.kept})
@@ -226,7 +252,7 @@ def main() -> int:
         exe = out / f"t{i}"
         c = _sh([a.cc, *std, *flags, str(m), o, *helpers, *objs, "-o", str(exe), *libs], root)
         if c.returncode != 0:
-            broken[t] = "the test file does not link:\n" + c.stderr[-6000:]
+            broken[t] = "the test file does not link:\n" + _placed(c.stderr, src_of)[:6000]
             continue
         done = []
         for n in names:

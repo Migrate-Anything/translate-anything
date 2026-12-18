@@ -3,13 +3,15 @@ failed mixed build."""
 
 from __future__ import annotations
 
+import shlex
+
 from tak.boundary import design
 from tak.core.util import TakError
 from tak.driver import swarm
 from tak.phases.build import kinds as K
 from tak.phases.build import plancheck, step_decide
 from tak.phases.build.plancheck import give_layer_files, read_plan
-from tak.phases.build.verify import GATE, verify_plan
+from tak.phases.build.verify import GATE, done_on_its_files, verify_plan
 from tak.phases.common import master
 from tak.phases.common.kept_code import _keep_target_code
 from tak.phases.common.reopen import reopen_analysis
@@ -23,11 +25,11 @@ from tak.phases.common.send import (
     _settle,
     _unit,
 )
-from tak.run import delivercontract, trust
+from tak.run import delivercontract, dispatched, trust
 from tak.source import moduletree
 from tak.source.tree import ROOT
 from tak.testing import deliver
-from tak.testing.target import buildplace, review
+from tak.testing.target import buildplace, buildwait, review
 from tak.units import plan
 from tak.units.plan import build_units, topo, unplanned_nodes
 from tak.units.plannames import int_id
@@ -138,21 +140,82 @@ def _implement(ws):
     if act := _settle(ws, "implement", ids, K.IMPLEMENT,
                       "verify implementation units whose agents did not report a receipt"):
         return act
-    pending = set(_pending(ws, "implement", ids))
+    act, waiting, first = _build_waits(ws, ids)
+    if act:
+        return act
+    pending = set(_pending(ws, "implement", ids)) - waiting
     if pending:
         # the ROOT integrator's whole-build check waits on a failure that names no file of a unit: placed first
         if int_id(ROOT) in pending and (act := _unplaced_build(ws, "implement", int_id(ROOT))):
             return act
+        # the units whose files stop other units' tests from building go first (the sort keeps the plan's order)
         units = [_unit(u.id, K.IMPLEMENT, u.deps, label=u.kind)
-                 for u in us if u.id in pending]
+                 for u in sorted(us, key=lambda u: u.id not in first) if u.id in pending]
         return _dispatch(ws, "implement", units,
                          f"implement {len(units)} units (a unit waits only where its plan says so; integrators after "
-                         "their subtree)")
+                         "their subtree)"
+                         + (f"; {len(waiting)} more wait for the build to pass in the files of {len(first)} of them"
+                            if waiting else ""))
     if _settle_failed(ws, us):                  # a module of a split repo is split again
         return None
     if act := _review(ws):
         return act
     ws.set_phase("tests")
+
+
+WAIT_CHECKS = 2         # times the job that checks the waiting units again is offered after one dispatch
+
+
+def _build_waits(ws, ids: list[str]) -> tuple[dict | None, set[str], set[str]]:
+    """The units whose declared tests could not be built because the build fails in other units' files
+    (tak/testing/target/buildwait.py): (a job to run first, the units that still wait, the units to send first).
+
+    Once after each dispatch they are checked again in one job, with no agent, together with the units they name
+    whose receipt is ok (a file that built at its unit's check and does not now): one build, so every receipt says
+    the same of it. Then a unit that still waits is left out of the dispatch while a unit it names can be sent (it
+    is not done, not out of tries and does not wait itself), and those go first. When none can, nobody will end
+    the wait: the unit is done on its own files and the warnings book says its tests did not run. No unit waits:
+    nothing is done here, and the step is the one it was."""
+    phase = "implement"
+    newest = next((r["label"] for r in reversed(dispatched.all_dispatches(ws)) if r["phase"] == phase), "")
+    st = ws.state.get("build_waits") or {}
+    if st.get("after") == newest:
+        # the job was offered after this dispatch: a unit it has not checked yet has no receipt
+        left = [i for i in st.get("units") or [] if i in ids and ws.receipt(phase, i) is None]
+        if left and st.get("offers", 0) < WAIT_CHECKS:
+            ws.state["build_waits"] = {**st, "offers": st.get("offers", 0) + 1}
+            ws.save()
+            return _wait_job(ws, left), set(), set()
+    else:
+        waiting = [i for i in _pending(ws, phase, ids) if buildwait.waits(ws.receipt(phase, i))]
+        if not waiting:
+            return None, set(), set()
+        named = {b for i in waiting for b in buildwait.named(ws.receipt(phase, i)) if b in ids}
+        again = [i for i in ids if i in waiting or (i in named and ws.is_done(phase, i))]
+        for i in again:
+            ws.receipt_path(phase, i).unlink(missing_ok=True)
+        ws.state["build_waits"] = {"after": newest, "units": again, "offers": 1}
+        ws.save()
+        return _wait_job(ws, again), set(), set()
+    pending = set(_pending(ws, phase, ids))
+    waiting = {i for i in pending if buildwait.waits(ws.receipt(phase, i))}
+    first: set[str] = set()
+    for i in sorted(waiting):
+        names = buildwait.named(ws.receipt(phase, i))
+        can = {b for b in names if b in pending and b not in waiting}
+        if can:
+            first |= can
+            continue
+        waiting.discard(i)
+        done_on_its_files(ws, i, "the units that own those files are out of tries or done at their own check"
+                          if names else "no unit owns those files: the whole-build check holds the failure")
+    return None, waiting, first
+
+
+def _wait_job(ws, ids: list[str]) -> dict:
+    return _job(ws.top.current(), shlex.join(["settle", "implement", *ids]),
+                f"check {len(ids)} units again with no agent: their tests could not be built while the build "
+                "failed in other units' files, or their files are named as the ones that fail")
 
 
 def _verify_cmd(phase: str, holder: str) -> str:

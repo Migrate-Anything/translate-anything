@@ -119,7 +119,23 @@ def codewiki_models(ws: Workspace | None = None) -> dict:
     return out
 
 
-_FLAGS: dict[str, bool] = {}
+_FLAGS: dict[str, str] = {}
+LEAF_FLAG = "--max-token-per-leaf-module"
+
+
+def _has_flag(b: str, flag: str) -> bool:
+    """CodeWiki `b` takes `flag` on `generate`: its `--help` names it (asked once per program)."""
+    if b not in _FLAGS:
+        r = _ask([b, "generate", "--help"], 60)
+        _FLAGS[b] = r.stdout if r is not None else ""
+    return flag in _FLAGS[b]
+
+
+def _warn(log: Path | None, text: str) -> None:
+    if log is not None:
+        log.parent.mkdir(parents=True, exist_ok=True)
+        with open(log, "a") as fh:
+            fh.write(f"\n# warning: {text}\n")
 
 
 def model_flags(ws: Workspace, log: Path | None = None) -> list[str]:
@@ -129,20 +145,69 @@ def model_flags(ws: Workspace, log: Path | None = None) -> list[str]:
     if not set_:
         return []
     b = codewiki_bin(ws)
-    if b not in _FLAGS:
-        r = _ask([b, "generate", "--help"], 60)
-        _FLAGS[b] = r is not None and "--main-model" in r.stdout
-    if not _FLAGS[b]:
-        if log is not None:
-            log.parent.mkdir(parents=True, exist_ok=True)
-            with open(log, "a") as fh:
-                fh.write(f"\n# warning: {b} has no --main-model flag; models.external.codewiki ignored, "
-                         "CodeWiki uses ~/.codewiki/config.json\n")
+    if not _has_flag(b, "--main-model"):
+        _warn(log, f"{b} has no --main-model flag; models.external.codewiki ignored, "
+                   "CodeWiki uses ~/.codewiki/config.json")
         return []
     out = []
     for k, v in set_.items():
         out += ["--" + k.replace("_", "-"), v]
     return out
+
+
+def size_flags(ws: Workspace, log: Path | None = None) -> list[str]:
+    """`--max-token-per-leaf-module <config leaf_token_budget>` for the docs of the source. CodeWiki first clusters
+    the code into modules, then lets the agent that documents a module of several files cut it into sub-modules once
+    it holds that many tokens of code. Each leaf of the tree is the planner's draft of one unit, so the size from
+    which a module may be cut again is the size tak says one unit may be, not CodeWiki's own number, which is the
+    size of a page a person reads (8,000 tokens; the smallest budget is 24,000). With CodeWiki's number a project of 500
+    small files went from 71 clustered modules to 116 leaves of about 5,000 tokens, and the planner made a unit of
+    nearly every leaf; replayed on the saved trees with the unit budget: 79 leaves there, 40 to 35 and 10 to 7 on two
+    other repos, no change on two repos whose modules were cut again only above the budget or not at all.
+    Not covered: the modules the clustering step makes (its own choice, often smaller than the budget); a single
+    file is never cut, whatever its size; docs that are already made keep their tree; CodeWiki multiplies the number
+    by the depth of the module, so a sub-module is cut again only from twice the budget. An older CodeWiki without
+    the flag still runs (on its own number); the log says so."""
+    b = codewiki_bin(ws)
+    out = []
+    if _has_flag(b, LEAF_FLAG):
+        out += [LEAF_FLAG, str(ws.unit_budget)]
+    else:
+        _warn(log, f"{b} has no {LEAF_FLAG} flag; config leaf_token_budget is not passed on, "
+                   "CodeWiki cuts modules by its own config")
+    least = leaf_min_tokens(ws)
+    if least and _has_flag(b, MIN_FLAG):
+        out += [MIN_FLAG, str(least)]
+    elif least:
+        _warn(log, f"{b} has no {MIN_FLAG} flag; config leaf_min_tokens is not passed on, "
+                   "CodeWiki keeps the small modules its clustering makes")
+    return out
+
+
+MIN_FLAG = "--min-token-per-module"
+
+
+def leaf_min_tokens(ws: Workspace) -> int | None:
+    """`--min-token-per-module` for the docs of the source (config leaf_min_tokens): the size under which CodeWiki
+    joins a module its clustering made to the nearest one (in code, by folder; no model). A leaf of the tree is the
+    planner's draft of a unit, and every unit costs about the same whatever its size (each agent reads the run's
+    shared files, some hundred thousand characters, before its own code), so a run costs about its number of leaves.
+    CodeWiki's own minimum is 1,000 tokens. Seen with it, on 19 saved trees of 12 projects: in 17 of them four fifths
+    or more of the leaves were under 24,000 tokens right after the clustering (medians 3,000 to 15,000); a project
+    of 40,000 lines in 500 small files had 71 modules, one of 32,000 lines in 36 files had 16. Replayed with
+    CodeWiki's own joining at 24,000 tokens: 71 -> 20, 16 -> 3 and 30 -> 9 on a third project.
+    `auto` (the default) picks the minimum from the project's lines of code (Workspace.auto_size), so that a
+    project ten times larger does not get ten times the leaves; a number is that many tokens; 0 leaves CodeWiki its
+    own. With no lines counted (no line counter on the machine) nothing is passed. The unit budget's `auto` is the
+    same size (Workspace.unit_budget): with a budget smaller than the minimum, the size advice of the plan step
+    told the planner of every joined leaf to cut it again.
+    Not covered: a project under two minimums is one module (the planner cuts it); the count of tokens is CodeWiki's
+    (whole files), not the kit's; docs already made keep their tree; a planner still cuts a leaf under the budget
+    when it sees fit (seen in one run: 15 of 20 leaves made two or three units each, 2 of them over the advice)."""
+    v = ws.config["leaf_min_tokens"]
+    if v != "auto":
+        return int(v) or None
+    return ws.auto_size()
 
 
 # Answer unattended CodeWiki prompts with an empty line to accept their defaults.
@@ -441,7 +506,8 @@ def docs_source(ws: Workspace) -> dict:
     if skipped:
         _say(log, f"{len(skipped)} listed paths are no file on the disk, CodeWiki does not "
                   f"read them: {', '.join(skipped[:10])}{' ...' if len(skipped) > 10 else ''}")
-    res = generate(ws, repo, ws.source_docs, update=False, include=ws.profile.source.codewiki_include)
+    res = generate(ws, repo, ws.source_docs, update=False, include=ws.profile.source.codewiki_include,
+                   extra=size_flags(ws, log))
     if skipped:
         res["not_files"] = {"count": len(skipped), "first": skipped[:10]}
     if sizes:

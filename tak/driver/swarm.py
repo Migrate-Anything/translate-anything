@@ -23,6 +23,12 @@ And what the driver and its watchdog did around it:
   that refuses the key or the model, or a wait past its limit: the job stops the run (job.stop, which says the API
   caused it) and leaves the dispatch open; the job, run again, goes on. The runner runs it again by itself when it
   starts and the model answers one short question (tak/cli/runloop.py); a person runs `tak job run`.
+- a unit that comes back with tests that could not be built, because the build fails in the files of a unit that is
+  not at work and can still be sent (`_held`, tak/testing/target/buildwait.py): a unit named that waits in line
+  goes to its front; for one that is not in line (it ended before), no more units are handed out. The agents at
+  work end, the dispatch closes with the units that were started, and the ones not started leave it: the phase sends
+  the units named first, then the rest. Without it every unit of a long dispatch came back unjudged, and its agent
+  had worked on code it could not test.
 The dispatch is the job's, not the driver's (dispatch.recover, interrupt, the watchdog leave it alone: the driver ends
 its turn right after the offer). The job closes it (dispatch.close) from what each agent handed in and how each ended.
 
@@ -38,7 +44,8 @@ Each agent's tokens and cost go into the dispatch record when the job closes it 
 Not covered: Claude Code's progress screen of a workflow (`/workflows`; here `tak job status` and the logs); a machine
 short of memory for many agents at once (the cap is the only brake); an agent that starts agents of its own inside
 its program (they have no record here; their model is held by the card, harness.own_model); an agent that hands in
-its words and then goes on working: it is stopped after SAID_GRACE, its words being its last.
+its words and then goes on working: it is stopped after SAID_GRACE, its words being its last; a unit an outside cause
+cut that was not started again when the job stopped handing out units stays on the record and counts one interruption.
 """
 from __future__ import annotations
 
@@ -63,6 +70,7 @@ from tak.driver import agentrows, dispatch, frozen, job, procs, task, watch, wf
 from tak.driver.programs import ends, harness
 from tak.run import dispatched, trust
 from tak.run.ws import Workspace
+from tak.testing.target import buildwait
 
 PROCESS = "process"
 BOOK = "swarm.json"
@@ -172,6 +180,8 @@ class Swarm:
         self.cut_noted = False                 # the agents the cause at hand cut are on the dispatch record (_cut)
         self.stalled: list[str] = list(rec.get("stalled") or [])
         self.since: set[str] = set()           # units at work since the last check of the frozen files (_check)
+        self.hold: dict | None = self.book.get("hold")      # no more units are handed out: {by, for} (_held)
+        self.first: set[str] = set(self.book.get("first") or [])    # units in line that start before the rest (_held)
 
     # ------------------------------------------------------------ the book
     def _save(self) -> None:
@@ -224,9 +234,13 @@ class Swarm:
         spent = [*(b.get("spent") or []), *([b["end"]] if b.get("end") else [])]
         self.book["units"][uid] = {"tries": k + 1, **({"spent": spent} if spent else {})}
         if uid not in self.queue:
-            order = self.rec["units"]
             self.queue.append(uid)
-            self.queue.sort(key=order.index)
+            self._line_up()
+
+    def _line_up(self) -> None:
+        """The line in the dispatch's order, the units other units' tests wait for (`_held`) at its front."""
+        order = self.rec["units"]
+        self.queue.sort(key=lambda u: (u not in self.first, order.index(u)))
 
     # ------------------------------------------------------------ starting and ending agents
     def _ready(self) -> str | None:
@@ -237,7 +251,7 @@ class Swarm:
         return None
 
     def _fill(self) -> None:
-        while self.queue and len(self.live) < self.cap and not self.incident and not self.give_up:
+        while self.queue and len(self.live) < self.cap and not self.incident and not self.give_up and not self.hold:
             uid = self._ready()
             if uid is None:
                 if self.live:
@@ -298,6 +312,7 @@ class Swarm:
         b = self._b(uid)
         b["end"] = e
         self._check(uid)
+        self._held(uid)
         back = dispatch.said(self.w, self.phase, uid) is not None or self.w.is_done(self.phase, uid) \
             or dispatch.ended(e)
         k = ends.kind(e.get("error") or "", e.get("status"), self.w) if not back and (e.get("error") or e.get("status")) \
@@ -315,6 +330,29 @@ class Swarm:
             self.refusal = {"why": k, "detail": e.get("error") or ""}
         self._save()
         self.say(f"{uid} ended: {e.get('end')}" + (f" ({k})" if k else ""))
+
+    def _held(self, uid: str) -> None:
+        """An agent ended: when its unit's check could not build the unit's tests for errors in the files of units
+        that are not at work and can still be sent, no more units are handed out. Never stops the job."""
+        if self.hold:
+            return
+        try:
+            who = buildwait.idle(self.w, self.phase, uid, set(self.live))
+            ended = buildwait.hold(self.w, self.phase, [b for b in who if b not in self.queue])
+        except Exception as e:  # noqa: BLE001
+            trust.record(self.w, self.phase, f"{self.label}:hold", [f"the look at {uid}'s receipt failed: {e}"],
+                         "units go on being handed out", kind="guard.check_failed")
+            return
+        said = f"{uid} came back with tests that could not be built: the build fails in files of"
+        if in_line := [b for b in who if b in self.queue and b not in self.first]:
+            self.first |= set(in_line)
+            self.book["first"] = sorted(self.first)
+            self._line_up()
+            self.say(f"{said} {', '.join(in_line[:5])}{' ...' if len(in_line) > 5 else ''}, in line: they start next")
+        if ended:
+            self.hold = self.book["hold"] = {"by": uid, "for": ended}
+            self.say(f"{said} {', '.join(ended[:5])}{' ...' if len(ended) > 5 else ''}, not at work. No more units "
+                     f"are handed out ({len(self.queue)} not started); the phase sends those first")
 
     def _stop(self, ags: list[harness.Agent], grace: float = KILL_GRACE) -> None:
         """Stop agents and all they started: SIGTERM to each one's session, SIGKILL to those still there after
@@ -453,7 +491,7 @@ class Swarm:
                         self.say("the dispatch was closed by someone else: its agents are stopped")
                         return 0
                     self._handed_in()
-                if not self.live and self.incident and not self.give_up:
+                if not self.live and self.incident and not self.give_up and not self.hold:
                     self._wait()
                 if not self.live and self.give_up:
                     why, fix, api = self.give_up
@@ -468,7 +506,7 @@ class Swarm:
                         job.stop(self.job_ws, args(self.label), why, fix, api)
                     return GAVE_UP
                 self._fill()
-                if not self.live and not self.queue and not self.incident:
+                if not self.live and (self.hold or (not self.queue and not self.incident)):
                     break
                 if self.live:
                     time.sleep(self.poll)
@@ -493,6 +531,11 @@ class Swarm:
             return
         if self.stalled:
             rec["stalled"] = sorted(set(self.stalled))
+        if self.hold:
+            # the units never started leave the dispatch (no interruption is theirs): the phase sends them again
+            left = [u for u in self.queue if not (self.book["units"].get(u) or {}).get("spent")]
+            rec["units"] = [u for u in rec["units"] if u not in left]
+            rec["held"] = {**self.hold, "not_started": left}
         self._book_agents(rec)
         rec = dispatch.close(self.w, rec, **self._ends())
         back = sum(1 for r in (rec.get("results") or {}).values() if "interrupted" not in r)

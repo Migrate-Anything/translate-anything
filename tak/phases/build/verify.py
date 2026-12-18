@@ -21,7 +21,7 @@ from tak.run.build import canon, problem_text, scope_view
 from tak.run.ws import Workspace
 from tak.source import deps, moduletree
 from tak.source.tree import ROOT, ModuleTree
-from tak.testing.target import buildplace
+from tak.testing.target import buildplace, buildwait
 from tak.testing.target.targetbuild import build
 from tak.testing.translated import testcmd, testmap
 from tak.testing.translated.testcmd import (
@@ -124,11 +124,18 @@ def declared_tests(ws: Workspace, u: Unit) -> tuple[list[dict], list[str]]:
     return out, probs
 
 
-def unit_test_problems(ws: Workspace, u: Unit) -> list[str]:
+def unit_test_problems(ws: Workspace, u: Unit, outside: dict[str, list[str]] | None = None,
+                       found: dict | None = None) -> list[str]:
     """`implement.tests` (outcome): the tests the unit declares run with the recipe's test command (run_one when it
     has one) and pass. A declared test that does not run is no pass. One the results do not hold under its (path,
     name) is looked up by its file in the runner's list (testmap.run_keys) and judged as the runner names it. No test
-    command: not run, never a pass, and the warnings book says so (the unit is then done when it builds)."""
+    command: not run, never a pass, and the warnings book says so (the unit is then done when it builds).
+    `outside`: the whole build failed and none of its errors is in the unit's files (unit -> its files that hold
+    them; {} when no unit's file is named). A declared test that does not run then is `build.elsewhere`: not judged,
+    the unit waits (tak/testing/target/buildwait.py). One that ran is judged as ever.
+    `found` (given when the build passed): a declared test that does not run then is `build.elsewhere` too when the
+    test command's output, read as the build's is, has errors in other units' files and none in the unit's own or
+    its tests'; `found` then holds them (`outside`: unit -> files, `errors`: file -> its first error)."""
     tests, probs = declared_tests(ws, u)
     if probs or not tests:
         return probs
@@ -166,6 +173,19 @@ def unit_test_problems(ws: Workspace, u: Unit) -> list[str]:
                         f"{rk['seen'][:20]}" if rk.get("seen") and not rk.get("keys")
                    else f"listing the tests of {t['path']} failed: {logs.excerpt(rk['error'], 800)}"
                    if rk.get("error") else "")
+            where = outside
+            if where is None and found is not None:
+                mine, others, texts = buildwait.load_errors(ws, o.stdout, o.stderr,
+                                                            [*u.owned_files, *(x["path"] for x in tests)])
+                others.pop(u.id, None)
+                if others and not mine:
+                    where = others
+                    found.setdefault("outside", {}).update(others)
+                    found.setdefault("errors", {}).update(texts)
+            if where is not None:
+                probs.append(checks.fail(ws, "build.elsewhere", case, _elsewhere_words(t, said, where)
+                                         + logs.excerpt(o.stderr or o.stdout, 300)))
+                continue
             probs.append(checks.fail(ws, "implement.tests", case,
                                      f"declared test `{t['name']}` ({t['path']}){said} did not run (it does not "
                                      f"build, or `{c}` did not find it): "
@@ -176,6 +196,60 @@ def unit_test_problems(ws: Workspace, u: Unit) -> list[str]:
                                      f"declared test `{t['name']}` ({t['path']}){said} {x['status']}: "
                                      f"{logs.excerpt(str(x.get('output') or x.get('stdout') or ''), 1200)}"))
     return probs
+
+
+def _elsewhere_words(t: dict, said: str, outside: dict[str, list[str]]) -> str:
+    """What a unit's agent reads when a test it declares could not be built for errors outside its files."""
+    where = "; ".join(f"{', '.join(fs)} (unit {uid})" for uid, fs in sorted(outside.items())[:buildwait.FILES_MAX])
+    # The words of the check `build.elsewhere`. Without them an agent whose files built clean read "declared test
+    # did not run (it does not build ...)" for every test it declared, was failed, and handed in a blocker that
+    # said other units did not compile: the check had no way to say so itself. Not measured on agents: the rule
+    # changed (the unit waits, no try is counted), and these words say the rule, as the words of `build.unplaced` do.
+    return (f"declared test `{t['name']}` ({t['path']}){said} did not run: the build fails in files that are not "
+            f"this unit's" + (f": {where}" if where else " (see the build's errors)") + ". Your files build clean, "
+            "so this is not judged and your try is not counted: tak checks the unit again, with no agent, once the "
+            "build passes. Do not change those files and do not wait for them: hand in. ")
+
+
+LOAD_TESTS = 5          # tests of other units a unit's check runs to see that they can be built again
+
+
+def test_load_problems(ws: Workspace, u: Unit, tests: list[dict], units: list[str]) -> list:
+    """`build.test_load`: the tests `tests` (other units') are run by the test command, and none of the errors it
+    reads, as the build's are read, is in a file of this unit. A test that runs, fails, or does not run for another
+    file is nothing here."""
+    prof = ws.profile.target
+    if not prof.test.strip() or not tests:
+        return []
+    cmd = testcmd.test_command(prof, ws.profile.target_dir,
+                               filter_arg(prof, [{"path": t["path"], "name": t["name"]} for t in tests]))
+    with ws.lock("build"):
+        r = util.run(cmd, cwd=ws.target, shell=True, env=test_env(prof), timeout=3600)
+    mine, _, _ = buildwait.load_errors(ws, r.stdout, r.stderr, u.owned_files)
+    who = f" (units {', '.join(units[:buildwait.FILES_MAX])})" if units else ""
+    # The words of the check `build.test_load`. Without them the unit that owned such a file was done (its files
+    # build, it declares no test that would be linked), the units that waited for it had nobody to wait for, and
+    # their tests never ran in this phase. Not measured on agents: the words say a rule that is new (a unit
+    # answers for what the test command finds in its files), as the words of `build.elsewhere` do.
+    return [checks.fail(ws, "build.test_load", f,
+                        f"{f} is this unit's, and the tests of other units{who} cannot be built with it: the "
+                        f"build check passes, the test command (`{cmd}`) does not. Its error in your file: "
+                        f"{logs.excerpt(text, buildwait.TEXT_MAX)} Fix it in your files (define what is missing "
+                        "here, or do not use it): this check runs those tests again.")
+            for f, text in sorted(mine.items())]
+
+
+def done_on_its_files(ws: Workspace, uid: str, why: str) -> dict:
+    """A unit that waited for the build to pass in other units' files (its receipt: `build.elsewhere`) and whose
+    wait nobody can end any more: it is done as a unit with no test command is, when its files build, and the
+    warnings book says its declared tests did not run and `why`."""
+    rc = ws.receipt("implement", uid) or {}
+    trust.record(ws, "implement", uid,
+                 [(f"its declared tests could not be built: the build fails in files that are not this unit's "
+                   f"({', '.join(rc.get('waits_files') or []) or 'no file of a unit is named'}), and {why}")],
+                 next="the unit is done when its files build", not_run=True, kind="implement.unit_tests_not_run")
+    return ws.write_receipt("implement", uid, True, {"errors": [], "build": rc.get("build"),
+                                                     "tests_not_run": {"why": why, "waited_for": rc.get("waits_for")}})
 
 
 def dep_problems(ws: Workspace, u: Unit) -> list[str]:
@@ -285,16 +359,24 @@ def verify_implement(ws: Workspace, uid: str) -> dict:
     u = _unit(ws, tree, uid)
     probs = file_problems(ws, u.owned_files, allow_stubs=False) + dep_problems(ws, u)
     res = build(ws) if uid == int_id(ROOT) else build(ws, files=[canon(f) for f in u.owned_files])
+    outside = buildwait.elsewhere(ws, res, u.owned_files)
     res.pop("error_index", None)
     what = "build errors" + (" in owned files" if uid != int_id(ROOT) else "")
-    return _implement_receipt(ws, u, uid, "implement", probs, res, res, what)
+    return _implement_receipt(ws, u, uid, "implement", probs, res, res, what, outside)
 
 
 def _implement_receipt(ws: Workspace, u, uid: str, phase: str, probs: list, res: dict, view: dict,
-                       what: str = "build errors") -> dict:
+                       what: str = "build errors", outside: dict[str, list[str]] | None = None,
+                       load: dict | None = None) -> dict:
     """A unit's implement receipt, after its build: `res` the build, `view` what the receipt keeps of it (the whole
     build, or the slice of the unit's files); `what` the words of a failed build. ROOT is held to the whole build
-    (a failure none of whose errors is a unit's waits for the agent that owns the whole build); a unit to its files."""
+    (a failure none of whose errors is a unit's waits for the agent that owns the whole build); a unit to its files.
+    `outside`: the units whose files hold the build's errors outside this unit's (buildwait.elsewhere). A unit whose
+    files are clean in a build that fails is judged on the tests that ran; the ones that could not be built wait
+    (`waits_for` in its receipt: the units named, none when the errors are in no unit's file).
+    `load`: other units' tests the test command could not build for errors in this unit's files (`tests`, and the
+    `units` that wait); they are booked (buildwait.load_held), and each later check of the unit runs them
+    until none of the test command's errors is in its files."""
     root = uid == int_id(ROOT)
     extra = {}
     if not (res["ok"] if root else view["scope_ok"]):
@@ -303,7 +385,25 @@ def _implement_receipt(ws: Workspace, u, uid: str, phase: str, probs: list, res:
     else:
         if root:
             _held(ws, res, phase, uid)          # the whole build passes: what was placed is fixed
-        probs += unit_test_problems(ws, u)      # once it builds: the tests it declares
+        failed_outside = None if root or res["ok"] else {k: v for k, v in (outside or {}).items() if k != uid}
+        found = {} if res["ok"] and not root else None      # the build passes: the test command's own errors
+        tests = unit_test_problems(ws, u, failed_outside, found)      # once it builds: the tests it declares
+        if any(getattr(p, "check", "") == buildwait.CHECK for p in tests):
+            named = failed_outside or (found or {}).get("outside") or {}
+            extra = {**extra, "waits_for": sorted(named),
+                     "waits_files": sorted({f for fs in named.values() for f in fs})[:20]}
+            if (found or {}).get("outside"):
+                extra = {**extra, "waits_on": "tests", "waits_errors": found["errors"]}
+        probs += tests
+        if not root and res["ok"]:
+            # a unit whose file stopped other units' tests from being built answers for it at its own check
+            asked = load or buildwait.load_held(ws, phase, uid)
+            if asked:
+                held = test_load_problems(ws, u, asked["tests"], asked["units"])
+                buildwait.set_load_held(ws, phase, uid, asked if held else None)
+                if held:
+                    extra = {**extra, "load_tests": asked["tests"]}
+                probs += held
     return ws.write_receipt(phase, uid, not probs, {"errors": probs, "build": view, **extra})
 
 
@@ -327,5 +427,22 @@ def verify_implement_batch(ws: Workspace, uids: list[str], phase: str = "impleme
             continue
         probs = file_problems(ws, u.owned_files, allow_stubs=False)
         probs += dep_problems(ws, u)
-        out[uid] = _implement_receipt(ws, u, uid, phase, probs, res, scope_view(res, u.owned_files))
+        out[uid] = _implement_receipt(ws, u, uid, phase, probs, res, scope_view(res, u.owned_files),
+                                      outside=buildwait.elsewhere(ws, res, u.owned_files))
+    # A unit whose file stops the tests of the units that wait from being built, and whose own check passed (it
+    # declares no test of its own that the test command would build): it is checked on their tests.
+    load: dict[str, dict] = {}
+    for uid, rc in out.items():
+        if rc.get("waits_on") == "tests" and buildwait.waits(rc):
+            for b in rc.get("waits_for") or []:
+                if b in out and out[b].get("ok") and b in units:
+                    d = load.setdefault(b, {"tests": [], "units": []})
+                    d["units"].append(uid)
+                    d["tests"] += [t for t in declared_tests(ws, units[uid])[0] if t not in d["tests"]]
+    for b, d in load.items():
+        d["tests"] = d["tests"][:LOAD_TESTS]
+        u = units[b]
+        probs = file_problems(ws, u.owned_files, allow_stubs=False) + dep_problems(ws, u)
+        out[b] = _implement_receipt(ws, u, b, phase, probs, res, scope_view(res, u.owned_files),
+                                    outside=buildwait.elsewhere(ws, res, u.owned_files), load=d)
     return out

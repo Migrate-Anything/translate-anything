@@ -66,7 +66,7 @@ from tak.profiles.pairs import (
     pending_profile,
 )
 from tak.run import recipe
-from tak.run.config import DEFAULT_CONFIG
+from tak.run.config import DEFAULT_CONFIG, SIZE_UNCOUNTED, size_by_lines
 from tak.run.dispatched import unit_model
 from tak.run.modulesjson import BINARY, NO_EXT, modules
 
@@ -183,6 +183,31 @@ class Workspace(Locks):
     @property
     def config(self) -> dict:
         return merge(DEFAULT_CONFIG, self.state.get("config", {}))
+
+    def auto_size(self) -> int | None:
+        """What `auto` stands for in config leaf_token_budget and leaf_min_tokens: a size in tokens of code picked
+        from the project's lines of code (tak/run/config.py SIZE_STEPS), so that a project ten times larger is not
+        cut into ten times the pieces. None while nobody counted the lines (no line counter on the machine).
+        The lines are those of the top's state `loc` (code lines, no comments). They are counted when the run begins
+        and again once the analysis says which files are the project's, so the size is kept in the state the first
+        time it is asked for (`auto_size`): the docs' tree, the plans and the review then all cut by one number."""
+        st = self.top.state
+        if not st.get("auto_size"):
+            lines = ((st.get("loc") or {}).get("source") or {}).get("code")
+            if not lines:
+                return None
+            st["auto_size"] = size_by_lines(lines)
+            self.top.save()
+        return st["auto_size"]
+
+    @property
+    def unit_budget(self) -> int:
+        """Tokens of source code one unit may be (config leaf_token_budget): what a planner is told to cut a leaf
+        by, the size of a review batch, the size from which CodeWiki may cut a module again. A unit costs about the
+        same whatever its size (each agent first reads the run's shared files), so the default, `auto`, lets the
+        budget grow with the project (auto_size); with no lines counted it is SIZE_UNCOUNTED."""
+        v = self.config["leaf_token_budget"]
+        return int(v) if v != "auto" else self.auto_size() or SIZE_UNCOUNTED
 
     @property
     def source(self) -> Path:

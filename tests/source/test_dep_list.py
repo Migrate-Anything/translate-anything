@@ -144,7 +144,7 @@ def test_names_that_are_no_package_need_only_a_reason(pyws):
     assert sorted(got["not_packages"]) == [" + ", " and "] and got["added"] == ["PyYAML"]
     inv = deps.inventory(pyws)
     assert {x["name"]: x["at"] for x in inv["not_packages"]} == {" + ": [], " and ": []}
-    assert "### Not packages (2" in depsmd.render(pyws, deps.assemble(pyws), draft=True)
+    assert "## Not packages (2" in depsmd.render_dropped(pyws, deps.assemble(pyws))
 
 
 def test_not_a_package_and_an_answer_against_the_draft_are_shown(pyws):
@@ -162,8 +162,10 @@ def test_not_a_package_and_an_answer_against_the_draft_are_shown(pyws):
     assert not deps.decision_path(pyws, "black").exists()                       # a resolver decides it
     assert deps.load_decision(pyws, "pytest")["by"] == "dep-lister"
     md = depsmd.render(pyws, deps.assemble(pyws), draft=True)
-    assert "### Not packages (1" in md and "- **click**: a test of this kit" in md
-    assert "### Dropped at listing (1" in md and "- **pytest**:" in md
+    assert "Not packages (1" in md and "Dropped at listing (1" in md and "- **" not in md     # a line each
+    out = depsmd.render_dropped(pyws, deps.assemble(pyws))
+    assert "## Not packages (1" in out and "- **click**: a test of this kit" in out
+    assert "## Dropped at listing (1" in out and "- **pytest**:" in out
 
 
 def test_a_library_only_a_build_file_names_is_added_as_declared_there(pyws):

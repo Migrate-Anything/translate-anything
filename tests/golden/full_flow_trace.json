@@ -153,6 +153,7 @@
   "attempts/testfix/master",
   "attempts/tests/master",
   "deps/DEPS.md",
+  "deps/DROPPED.md",
   "deps/deps.lock.json",
   "deps/draft.json",
   "deps/inventory.json",

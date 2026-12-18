@@ -58,11 +58,24 @@ def ran_last(rc: dict) -> str:
 # Where the boundary layer stands against the target's rules on clean code: said once by the
 # kit, in every brief and with hints off, for every target, so no profile (nor one an agent drafts) has to remember
 # to leave room for it, and no note of a profile reads as "the old code cannot call the new"
-LAYER_RULE = ("The target's rules on clean code (none of its forbidden constructs, no foreign-function calls, the standard library only, "
-              "and every ban of the kit's notes) are about the code translated to the target. The boundary layer (the "
-              "files the boundary-designer names in `layer_files`, through which code still in the old language, a "
-              "kept test suite or a caller, reaches the new code) may use what they forbid, in its own files only. "
-              "None of these rules is a reason to give up a kept suite or a caller.\n")
+#
+# "the standard library only" is among the rules it names only in a run that has that rule (config std_only). The
+# sentence named it in every run, and the agents that decide on the source's libraries read it as a rule of their
+# run: they rewrote, by hand and on the standard library, libraries the target's registry has a mature package for,
+# and said so ("the package would be the choice, but this run allows the standard library only"). Every rewrite is a
+# module of its own to plan, write and review, and code a library would have given tested.
+# Seen on one agent program (in four runs of one project, 13 of 29, 42 of 54, 34 of 58 and 11 of 20 rewrites gave
+# such a rule as their reason); not measured there with the words changed. Measured on Claude Code, whose agents
+# gave no such reason: a library with a mature package rewritten by hand 2 of 3 before, 2 of 3 after (no more wrong
+# than before).
+def layer_rule(ws: Workspace) -> str:
+    std = "the standard library only, " if deps.std_only(ws) else ""
+    return ("The target's rules on clean code (none of its forbidden constructs, no foreign-function calls, "
+            f"{std}and every ban of the kit's notes) are about the code translated to the target. The boundary "
+            "layer (the files the boundary-designer names in `layer_files`, through which code still in the old "
+            "language, a kept test suite or a caller, reaches the new code) may use what they forbid, in its own "
+            "files only. None of these rules is a reason to give up a kept suite or a caller.\n")
+
 
 def _build_style(ws: Workspace) -> None:
     """A hint for the units that change the repo's own build (the mixed build, the delivery)."""
@@ -189,7 +202,7 @@ def _common(ws: Workspace, *, rules: bool = False, layer: str = "pointer") -> st
             + (f"Forbidden patterns ({', '.join(f'`{rx}`' for rx in prof.target.forbidden)}) are allowed only in "
                f"these target paths (a run setting; the rule files say how to use them there): "
                + ", ".join(f"`{g}`" for g in allowed) + "\n" if allowed else "")
-            + LAYER_RULE
+            + layer_rule(ws)
             + (f"Dependency decisions of this run (made by the deps step; every unit follows them): "
                f"`{deps.deps_md(ws)}` — allowed packages, facades, conventions\n" if lock else "")
             + (_std_only_note(ws) if deps.std_only(ws) else "")
