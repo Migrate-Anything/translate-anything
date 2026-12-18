@@ -43,9 +43,8 @@ def test_a_line_with_a_line_separator_in_its_text_is_read(tmp_path):
 
 
 def test_the_readers_of_an_agent_programs_log_read_such_a_line(tmp_path):
-    """Claude Code writes its log and transcripts with such characters as they are (seen in 347 of 16,744 transcripts
-    of one machine): the message that holds one must count, and the watchdog must read the newest progress line, not
-    the one before it."""
+    """Claude Code writes its log and transcripts with such characters as they are: the message that holds one must
+    count, and the watchdog must read the newest progress line, not the one before it."""
     log = tmp_path / "agent.log"
     lines = [{"type": "system", "subtype": "init", "session_id": "s", "model": "m"},
              {"type": "assistant", "message": {"id": "m1", "model": "m", "usage": {"input_tokens": 3, "output_tokens": 5},

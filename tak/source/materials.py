@@ -73,9 +73,9 @@ GROUP_CHARS = 120_000          # the default of config materials.group_chars: a 
 # The roles whose files stay as they are: not translated, not made again by the target's build, not tests. A code
 # step carries some of them (a native group's crate copies the code it builds, a rewritten generator its inputs);
 # the ones the target does not hold when this step starts are in the inventory with their role, so the surveyor says
-# what happens to each. Before, no step asked: a copied statistics.py that a copied script imports (cmark), the
-# three JavaScript libraries of a docs site (jsonnet, 3,232 files), the docs inside a folder the old build does not
-# compile (zlib's win32/) were in no target, and the report said "left as is".
+# what happens to each. Without it no step asks: a copied file that a copied script imports, the JavaScript
+# libraries of a docs site, the docs inside a folder the old build does not compile are in no target, and the report
+# says "left as is".
 KEPT_ROLES = {"vendored": "another project's code copied into the repo",
               "unbuilt": "code the old build does not compile on this machine, not migrated",
               "interface": "an input file of a code generator",

@@ -12,11 +12,7 @@ value is a string; anything else stays as written. One pass, so that a value whi
 name, a folder's name) is not filled again. The JSON example of step 6 has braces too: no name follows them, so
 they stay.
 
-Each sentence of TEXT is one that agents read: a change to it is measured first (the step run again 5 times, before
-and after the change). The comment above a sentence says the error that asked for it and the commit that added it
-(its message has the whole story; the words came here from workflows/swarm.js, so `git blame` on these lines no
-longer finds it). None of them was measured that way: they are older than that rule. The counts given are those of
-the runs read then.
+Each sentence of TEXT is one that agents read. The comment above a sentence says the error that asked for it.
 """
 from __future__ import annotations
 
@@ -34,22 +30,21 @@ LINES = (
     "You are work unit `{id}` ({kind}, role `{agent}`) in phase `{phase}` of an automated {pair} repository migration.",
     "Workspace: {ws}",
     # No text said where the kit is, and briefs named its files by a relative path: agents searched the whole disk
-    # for them (`find / -name kept.py`, some 24 times in 8 runs, on a 938 GB disk; one search still ran hours after
-    # its run had stopped).
+    # for them (`find / -name kept.py`), and such a search can still run hours after its run has stopped.
     "Kit (read only): {kit}",
     "",
     # The first text said "Do exactly what the brief asks", and the briefs mixed the kit's drafts in as facts: an
     # agent that saw a draft was wrong (a scan that took `+` and `and` for package names) and said so still failed
-    # its check; the same was behind 58 + 55 failed tries counted on 45 runs. So: the brief gives the work and how to
-    # hand it in (steps 1, 2), the notes may be wrong (step 3), verify says whether the next step can read the answer
-    # and runs the measures (step 4).
+    # its check, and many tries failed for the same reason. So: the brief gives the work and how to hand it in
+    # (steps 1, 2), the notes may be wrong (step 3), verify says whether the next step can read the answer and runs
+    # the measures (step 4).
     ("1. Run `tak brief {phase} {id} --ws {ws}` and read it fully. It says the work to do, the files you own and "
      "how to hand in your answer (its verify command)."),
     "2. Do the work. Only edit files you own (or files the brief explicitly allows).",
-    # "its id exactly as in the note's heading": the book of notes set aside counted the agents' own words, 161 lines
-    # under 145 names in 8 runs, so the most wrong note looked wrong once. "List only a note that is
-    # wrong": about half of the 205 lines on one note came from units it was not about ("this unit writes no code"),
-    # and that noise hid the wrong notes. "When the brief ends with": with hints off there is no such section.
+    # "its id exactly as in the note's heading": the book of notes set aside counted the agents' own words, nearly
+    # every line under a name of its own, so the most wrong note looked wrong once. "List only a note that is
+    # wrong": many of the lines on a note came from units it was not about ("this unit writes no code"), and that
+    # noise hid the wrong notes. "When the brief ends with": with hints off there is no such section.
     ('3. When the brief ends with a "Hints" section, it holds notes of the kit (hand-written rules, drafts its code '
      "computed): they may be wrong. Use a note where it is right for the code; where it is wrong, set it aside and "
      "list it in `hints_ignored` of your result (step 6): its id exactly as in the note's heading, the part you set "
@@ -66,9 +61,9 @@ LINES = (
      "arguments, which you may run any time) is advice from rules that may be wrong: it never fails your answer. "
      "Act on what is right; set aside what is wrong and say why in `hints_ignored`, with the advice's `[id]` as the "
      "hint."),
-    # An agent's words went back through the driver, a model, which typed them again: of 4,014 results in 67 runs,
-    # 93% were typed inline, 65 came out changed, and 48 workflows were never reported (85 agents that had ended
-    # were counted as cut short). So each agent hands in its own words, and nothing reads its last reply.
+    # An agent's words went back through the driver, a model, which typed them again: some came out changed, and
+    # some workflows were never reported (agents that had ended were counted as cut short). So each agent hands in
+    # its own words, and nothing reads its last reply.
     ("6. Last of all, hand in your result, also when you stop with the verify command still failing. It is the one "
      "place your words are kept (for the next try at this work, and for the report); the reply you end with is not "
      "read:"),
@@ -88,14 +83,13 @@ LINES = (
     ("Look for files only in the folders the brief names and in the kit: never search from /, ~ or $HOME (it reads "
      "the whole machine and does not end). To find a tool, ask it (`command -v <tool>`, or the tool's own option "
      "that prints where it lives), not the disk."),
-    # Agents had no place for try-out files: one run left six of them in .tak/ (tak's own records), another a folder
-    # at the workspace root, and 53 units of one run called /tmp 693 times in 8,970 tool calls (on many machines
-    # /tmp is RAM shared by every user).
+    # Agents had no place for try-out files: they left them in .tak/ (tak's own records), in a folder at the
+    # workspace root, and very often in /tmp (on many machines /tmp is RAM shared by every user).
     ("Try-out files (test programs, copies, builds, notes) go only in the scratch folder the brief names: never in "
      "/tmp, the workspace root or .tak/."),
-    # An agent drafted a whole file in its head: one reply was a single thinking block of about 108,000 characters,
-    # cut at the output limit, four times, then the agent died with nothing on disk; 26 agents on 9 runs died
-    # this way. "Small steps", not "one part per Edit": 17 roles have no Edit tool.
+    # An agent drafted a whole file in its head: its reply was a single thinking block far over the output limit, cut
+    # there, again and again, then the agent died with nothing on disk. "Small steps", not "one part per Edit": 17
+    # roles have no Edit tool.
     ("Write big files in small steps (a short skeleton, then one function or one part at a time, building as you "
      "go). Never draft a whole file in your thinking or in one reply: a reply over the output limit is cut and all "
      "of it is lost."),

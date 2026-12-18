@@ -18,9 +18,7 @@ The master is sent twice, because the measure has two halves that can be built a
 
 The master takes the place of a chain of steps fixed by rules (a lister, the first writing, four lanes with their
 own reviewers, judges and one send-back each), started only once the new code was written: the steps that read only
-the old code waited for the new code, and many of the chain's dispatches held one agent. A trial on a copy of an old
-run (a small Python program rewritten in Rust, one agent per half, the cheap tier) built a measure that ran, faster
-than the same steps of the chain, with no answer written by hand and nothing written in the target by the early one.
+the old code waited for the new code, and many of the chain's dispatches held one agent.
 
 `parts` is what the measure of this run is made of, each part with the page that says how it is written (the
 brief of the unit that wrote it in the chain: `tak brief tests <unit>`), the command that checks or records it, and
@@ -33,8 +31,8 @@ acceptance cases (tak/testing/acceptance/checks.py). In the chain each was a ste
 the unit it named. Here the master is still in its session when it runs its check: the first time something is
 found the check fails and prints it, the master fixes what it agrees with and writes a line of `left.md` for what
 it leaves, and runs the check again. That is the one time: found again, it is advice and one line of the warnings
-book at the end of the phase (tak/phases/measure/step_measure.py), and no agent is sent for it. The trial's late agent ran none
-of these measures, and its difftest had no program that prints what a library's API gives back.
+book at the end of the phase (tak/phases/measure/step_measure.py), and no agent is sent for it. A master left to
+itself may run none of these measures.
 
 What the master hands in (its check, `verify`):
 - `left.md` in its scratch folder: one line for each part that is not in place, the part's key and why.
@@ -331,9 +329,9 @@ def verify(ws: Workspace, phase: str, uid: str = UID) -> dict:
             write_json(found_path(ws, phase), {"at": now(), "told": extra["found"]})
             probs.append(checks.fail(
                 ws, "measure.found", "tak's measures",
-                # Added for the kit, a design choice: the trial's late agent ran neither the
-                # runner's check of the maps nor the reach measure, so tak runs them and says what they find
-                # while the agent is still in its session. One try, one small repo.
+                # A design choice: a master left to itself may run neither the runner's check of the maps nor
+                # the reach measure, so tak runs them and says what they find while the agent is still in its
+                # session.
                 f"tak measured the measure you built and found {len(fs)} things:\n{shown}\nThis is the one time "
                 "tak says them. Fix what you agree with. For each one you leave, write a line in "
                 f"`{src}`: its name as printed here, then why. Then run this check again: what is still found "

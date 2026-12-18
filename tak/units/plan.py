@@ -222,7 +222,7 @@ def code_files(ws: Workspace, tree: ModuleTree) -> set[str]:
 
 def outside_tree(ws: Workspace, tree: ModuleTree) -> list[str]:
     """Files to migrate that CodeWiki's code graph has nothing of (a header of macros, a language it does not read):
-    ROOT's own code, so a unit translates them too (lua: 20 of its 62 files were in no unit)."""
+    ROOT's own code, so a unit translates them too."""
     def blank(f: str) -> bool:                # an empty file (a package's __init__.py): nothing to translate
         try:
             return not (ws.source / f).read_bytes().strip()
@@ -585,9 +585,9 @@ def _build(ws: Workspace, tree: ModuleTree):
     _follow(ws, units)
 
     # The order between nodes is what the plans write, nothing else: each plan's depends_on (a module that names
-    # ROOT waits for ROOT's "base" units only). A call edge of the source graph is no wait: on a C++ repo with a dense
-    # call graph, waits on call edges chained 18 of 22 units (1.4 agents at work at once), though each caller only
-    # needed signatures the scaffold had already written.
+    # ROOT waits for ROOT's "base" units only). A call edge of the source graph is no wait: on a repo with a dense
+    # call graph, waits on call edges chain most units one after another, though each caller only needs signatures
+    # the scaffold has already written.
     base = base_units(load_sidecar(ws, ROOT))
     edges: dict[str, set[str]] = {}
     for node in tree.nodes:

@@ -64,16 +64,11 @@ def _kept_block(ws, inv, kept) -> str:
     if not kept:
         return ""
     roles = "; ".join(f"`{r}`: {what}" for r, what in M.KEPT_ROLES.items() if any(f["role"] == r for f in kept))
-    # These files were in no inventory, so no agent gave them a verdict and no step carried them: in 15 of 15 old
-    # runs that had some, none was in the target (cmark: a copied `bench/stats.py` imports the copied library
-    # `bench/statistics.py`, which stayed behind; tinydb: a docs theme; zlib: the docs of a folder the old build
-    # does not compile; jsonnet: the three JavaScript libraries of its docs site, 3,232 files). The words say what
-    # the rows are and that they need a verdict; whether to copy or drop is the surveyor's. One row per entry of
-    # the analysis, not per directory: jsonnet's libraries are 1,029 directories.
-    # measured on cmark (C to Rust: files of role vendored, unbuilt and interface) and tinydb (Python to Kotlin: a
-    # docs theme): wrong 0 of 5 and 0 of 5 with the rows (with no rows no verdict can be given), where wrong is a
-    # plan that fails its check, a code file of these roles given `rewrite`, a script copied without the library
-    # it imports, or a theme dropped while the docs build that uses it is kept.
+    # These files were in no inventory, so no agent gave them a verdict and no step carried them: none was in the
+    # target (a library that a copied script imports, a docs theme, the docs of a folder the old build does not
+    # compile, the JavaScript libraries of a docs site). The words say what the rows are and that they need a
+    # verdict; whether to copy or drop is the surveyor's. One row per entry of the analysis, not per directory: one
+    # library can be very many directories.
     return (f"\nThe inventory also lists {len(kept)} files that the analysis said stay as they are and that no code step\n"
             f"put in the target ({roles}).\nGive each a verdict too. One row per entry of the analysis:\n"
             "\n| path | role | files | size | the analysis says |\n|---|---|---|---|---|\n"

@@ -222,11 +222,11 @@ def _run(ws: Workspace, cmd: str, timeout: int = LIST_TIMEOUT, env: dict | None 
 # an agent's test file that does not compile yet; running each again alone would put most lists back in one line.
 SLOT = "TAK_SLOT"
 _NAMES_SLOT = re.compile(r"\$\{?TAK_SLOT\b")
-# One compiler of a JVM language keeps 3 to 4 CPUs busy. Measured on 12 CPUs with a one-off script (since deleted):
-# three lists at once took 36% (Scala) and 38% (Kotlin) less time than one at a time and four no less than three,
-# while a call's own time doubled. The numbers are those two tools': they are used only for a list command that
-# names $TAK_SLOT, which today the three JVM targets do. A lister of another kind that names it should be measured
-# first; the run's config (tests.list_jobs) and $TAK_LIST_JOBS set the number without touching these.
+# One compiler of a JVM language keeps 3 to 4 CPUs busy: a few lists at once take less time than one at a time, and
+# more of them gain nothing while a call's own time grows. The numbers are those of the Scala and Kotlin tools: they
+# are used only for a list command that names $TAK_SLOT, which today the three JVM targets do. A lister of another
+# kind that names it should be measured first; the run's config (tests.list_jobs) and $TAK_LIST_JOBS set the number
+# without touching these.
 LIST_CPUS = 4
 LIST_JOBS_MOST = 4
 
@@ -407,8 +407,7 @@ def short_name(name: str) -> str:
 def defined_in(ws: Workspace, name: str, files: list[str], defs=None, text_only: bool = False) -> list[str]:
     """The files of `files` (target paths) that define the test `name` (its own name): the target's symbols tool,
     else the parser, when the name is a code name; else (a test named by a string, a target with neither,
-    `text_only`) the name outside comments. A name written only in a comment is no test (cJSON's translator did
-    that)."""
+    `text_only`) the name outside comments. A name written only in a comment is no test."""
     short = short_name(name)
     files = [f for f in files if (ws.target / f).is_file()]
     if not short:

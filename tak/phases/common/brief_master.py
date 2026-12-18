@@ -1,10 +1,8 @@
 """The brief of the master of a fix loop (tak/phases/common/master.py): one agent that owns the whole loop.
 
-The text is the one a trial ran on copies of three old runs (one agent with these words in place of the rule-driven
-fix rounds; on the two runs with a strong model every case passed in the end, 122 of 122 and 51 of
-51, and no answer was written by hand). What was added to it since has its own comment. It says what the measure is,
-the one rule (the answers come from the old code), and how to hand in. It says nothing of how to fix: that is the
-agent's.
+The text is the one a trial ran, one agent with these words in place of the rule-driven fix rounds. What was added to
+it since has its own comment. It says what the measure is, the one rule (the answers come from the old code), and how
+to hand in. It says nothing of how to fix: that is the agent's.
 
 Every sentence is one an agent reads: a change to it is measured first (the step run again 5 times, before and after
 the change).
@@ -31,11 +29,10 @@ REASON_MAX = 300        # characters of a reviewer's reason shown there; the who
 IN_CHARGE = ("You are in charge of the whole job. You decide what to look at, what to fix, in what order, and when "
              "you are done. " + SUB_AGENTS)
 # The same for the master of a fix loop, whose job has an end it does not choose: every case. The agent that owned
-# the fix loop of a big program stopped with 63 cases failing and wrote of most of them that a part of the old
+# the fix loop of a big program stopped with many cases failing and wrote of most of them that a part of the old
 # program (a file format's reader and writer) was not written in the new code yet: the words then said "you decide
 # ... when you are done", and its check asked only for a line per case left. So "and when you are done" is gone
 # here, and the brief says whose work an unwritten part is, and that sub agents are the way for a large one.
-# Seen in one run; not measured by tries (a try is a whole fix loop of a big program).
 ALL_OF_IT = ("You are in charge of the whole job. You decide what to look at, what to fix and in what order. "
              + SUB_AGENTS
              + "The job is every failing case. A case that fails because a part of the old program is not in the "
@@ -176,7 +173,6 @@ def _kept_files(ws: Workspace) -> str:
         # In a loop the delivery opened again, an agent moved files, and the deliverer's build file, kept and put
         # back on every round's tree, still listed the old paths; the agent took the kept file for not its own and
         # left the round failing. The hook lets it write that folder (tak/core/owned.py).
-        # measured: wrong 5 of 5 without this sentence, 0 of 5 with it.
         "Each round runs the contract with the files the delivery step wrote or changed besides the code (its build "
         f"files) put back from `{deliver.place.overlay_dir(top)}/files/` ("
         + ", ".join(f"`{f}`" for f in names[:8]) + (" ..." if len(names) > 8 else "") + ")"
@@ -257,8 +253,7 @@ def _review_notes(ws: Workspace, lp: master.Loop) -> str:
     return (
         "\n## What a code reviewer found\n"
         # Added for the kit, no error behind it: the reviewer reads each function once, and its findings come here.
-        # Not measured (a design choice: a trial would need a run stopped before this loop and many tries of a
-        # master). The words say what is true and ask for one line of `left.md`, so the report can show it.
+        # A design choice. The words say what is true and ask for one line of `left.md`, so the report can show it.
         "After the new code was written, and before the measure was run, a reviewer agent read each function of the "
         "old code next to the new code. It found that these do not do the old code's work. It may be wrong, and the "
         "measure may have no case that reaches them. The ones that name a case are also acceptance cases of the "
@@ -293,9 +288,9 @@ def _judge(ws: Workspace, lp: master.Loop) -> str:
 
 def _as_you_work(status, what: str) -> str:
     """A master's notes as it works (`what` it writes in them), then the heading of how it stops. Added for the kit.
-    In the trial three sessions of one agent died in the middle (a gateway that refused a long session, the account's
-    limit, the machine out of memory), and the agent sent after them found no word of what was done: it measured
-    again and started over, and the last one left code that did not build."""
+    A session can die in the middle (a gateway that refuses a long session, the account's limit, the machine out of
+    memory), and the agent sent after it found no word of what was done: it measured again and started over, on
+    code that may not build."""
     return (f"\n## As you work\nEach time a group of work is done, write `{status}` again: {what} and what is half "
             "done. If your session is cut, the agent sent after you starts from that file.\n\n## When you stop\n")
 
@@ -305,8 +300,7 @@ def _stop(ws: Workspace, phase: str) -> str:
     return (
         _as_you_work(status, "what you fixed, the last round you measured,")
         # The trial's words, with the kit's way to hand in (the trial's agent only replied). The first two sentences
-        # came later, with the words of the job above (the same run, not measured by tries): `left.md` was read as
-        # a place for the work not done yet.
+        # came later, with the words of the job above: `left.md` was read as a place for the work not done yet.
         + "You are done when every case passes. A case may be left only when nothing you may change makes it pass; "
         "that its fix is large, or not written yet, is no such reason. "
         f"Write `{left}`: one line for each case that still fails in the last round you measured, with its key and "
@@ -328,7 +322,7 @@ def _again(ws: Workspace, phase: str) -> str:
                + ", so the agent before you stopped in the middle of a change.")
     return (
         AGAIN
-        # Added for the kit: the same three cut sessions as above. The agent sent after a dead one was told only
+        # Added for the kit: the same cut sessions as above. The agent sent after a dead one was told only
         # "someone worked before you and left no notes"; it measured again from the start, and the code it found did
         # not build.
         + f"The code and the rounds it measured are as it left them. Read `{status}` first, if it is there: it says "

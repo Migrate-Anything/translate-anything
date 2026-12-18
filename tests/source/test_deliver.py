@@ -132,9 +132,9 @@ def test_a_keep_name_does_not_reach_into_a_folder_the_contract_deletes_whole():
 
 
 def test_the_files_both_lists_match_on_purpose_are_kept_as_before():
-    """What must not change: the 13 files of seven real contracts that match both lists and are meant to stay. No
-    folder above them is deleted whole (`*.h` and `Makefile` name files), or the kept folder is the one above, or
-    the `delete` pattern is read from the root and names another folder."""
+    """What must not change: the files that match both lists and are meant to stay. No folder above them is deleted
+    whole (`*.h` and `Makefile` name files), or the kept folder is the one above, or the `delete` pattern is read
+    from the root and names another folder."""
     K, D = delivercontract._kept, delivercontract._deletes
     c = _lists(["*.h", "*.cpp", "*.inc", "Makefile", ".travis.yml", "third_party/**"],
                ["src/cmark.h", "zlib.h", "test_cmd", "case_studies", "doc"])
@@ -560,9 +560,9 @@ def _nobodys(ws, monkeypatch, files=("err.txt", "Cargo.lock", "probe.rs")):
 
 
 def test_the_files_on_no_book_are_placed_named_and_the_deliverers_to_delete(ws, monkeypatch):
-    """What a command an agent ran in the target left behind (a real run: `./prog 2>err.txt`, seven files delivered
-    and called the product) is placed as every file is, since a real file no unit listed reads the same to tak:
-    placed.json names both, the deliverer may delete one, and REPORT.md says what was deleted and what ships."""
+    """What a command an agent ran in the target left behind (`./prog 2>err.txt`: files delivered and called the
+    product) is placed as every file is, since a real file no unit listed reads the same to tak: placed.json names
+    both, the deliverer may delete one, and REPORT.md says what was deleted and what ships."""
     from tak.run import trust
     contract_ws(ws)
     _nobodys(ws, monkeypatch)

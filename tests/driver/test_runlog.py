@@ -151,8 +151,8 @@ def test_a_module_of_a_clone_counts_from_the_clone(ws):
 
 def test_a_drivers_cache_writes_keep_their_kind(ws, claude_dir, tmp_path):
     """A result's `modelUsage` gives the cache writes of the 5-minute and of the 1-hour kind apart (a driver writes
-    its own for an hour, its agents theirs for 5 minutes). All of them were booked as the 5-minute kind: a real run's
-    5% of the 1-hour kind carried the wrong name. The cost is Claude Code's own and does not change."""
+    its own for an hour, its agents theirs for 5 minutes). All of them were booked as the 5-minute kind, so the
+    writes of the 1-hour kind carried the wrong name. The cost is Claude Code's own and does not change."""
     a = to_plan_root(ws)
     log = tmp_path / "test.log"
     driver_log(log, a["label"], [("ROOT", "a1")])
@@ -238,8 +238,8 @@ def test_a_driver_run_the_runner_never_read_is_read_once(ws, claude_dir, tmp_pat
 
 
 def test_a_renamed_workspaces_logs_are_not_read_again(ws, claude_dir, tmp_path):
-    """A workspace renamed with its logs (`out` to `out.r1`, seen on 295 saved logs) keeps its records under
-    the old names: a record of the same session is that log's, and reading it again would count its cost twice."""
+    """A workspace renamed with its logs (`out` to `out.r1`) keeps its records under the old names: a record of the
+    same session is that log's, and reading it again would count its cost twice."""
     a = to_plan_root(ws)
     old = tmp_path / "test.log"
     driver_log(old, a["label"], [("ROOT", "a1")])

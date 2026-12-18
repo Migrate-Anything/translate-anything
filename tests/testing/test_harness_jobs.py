@@ -1,11 +1,10 @@
 """The harness check measures its hand-written cases several at once, and tells an agent only what a case gives alone.
 
-In one run (a small Python tool to Rust) the 77 cases of the harness took 501 to 873 seconds, one after another:
-each run of the old program started an interpreter and loaded its libraries, while the corpus of the same harness
-ran one input per CPU. A case run beside others may answer otherwise than alone (two cases on one port, one file
-outside the case's folder), and a case called flaky for that alone is a false flaw sent to its writer. So a row is
-taken from the runs made side by side only when it is clean (one answer, exit 0, not weak, every listed file
-written); anything else is measured with the case alone.
+Run one after another, the cases of a harness take long: each run of the old program may start an interpreter and
+load its libraries, while the corpus of the same harness runs one input per CPU. A case run beside others may answer
+otherwise than alone (two cases on one port, one file outside the case's folder), and a case called flaky for that
+alone is a false flaw sent to its writer. So a row is taken from the runs made side by side only when it is clean (one
+answer, exit 0, not weak, every listed file written); anything else is measured with the case alone.
 """
 
 import json

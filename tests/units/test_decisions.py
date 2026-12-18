@@ -27,7 +27,7 @@ def lint(ws, node):
 def test_root_writes_its_decisions_with_the_lines_they_rest_on(dws):
     """What the briefs and the reviewer read is checked (a list of entries, each a new id with an answer, lines that
     are there); a short answer, no lines, the spec not looked at are advice. The profile's questions are a hint of
-    the brief, and no decision at all is no advice either (neither was seen in 79 runs)."""
+    the brief, and no decision at all is no advice either."""
     ws = dws
     plan_calc(ws)
     root_sidecar(ws)
@@ -96,7 +96,7 @@ def test_every_brief_that_writes_or_fixes_code_shows_roots_decisions_word_for_wo
     b = brief(ws, "plan", "Lexer")                    # the planner chooses what its node relies on: all, in full
     assert head in b and TEXT["answer"] in b and ALLOC["answer"] in b
     # the units that write or fix the code: the ones Lexer lists (`text`) word for word, the other one in a line
-    # (its id and question) with where it is in full (the whole list was 7 to 10 KB of each such brief)
+    # (its id and question) with where it is in full (the whole list was a big part of each such brief)
     b = brief(ws, "implement", "Lexer")
     assert head in b and TEXT["answer"] in b and ALLOC["answer"] not in b
     assert "- `alloc`: Can a caller give its own allocator?" in b

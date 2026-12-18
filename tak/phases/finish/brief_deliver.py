@@ -109,9 +109,8 @@ def _unheld_note(ws, p: dict) -> str:
         f", ... {len(un) - 30} more in `{delivercontract.ddir(ws) / 'placed.json'}` (`unheld`)" if len(un) > 30 else "")
     # The agent of a test-writing unit ran the new program in the target with `2>err.txt ... > out.txt`; such files
     # were committed, placed here and called the product, and the deliverer, told nothing of them, left them in. tak
-    # cannot delete them itself: in 95 old workspaces 11 hold such leftovers and 33 hold real code on no book (a
-    # header, test data), and nothing but reading a file tells the two apart.
-    # measured: wrong 5 of 5 without it, 0 of 5 with it (right = the leftovers gone, the real files still there).
+    # cannot delete them itself: a workspace can also hold real code on no book (a header, test data), and nothing
+    # but reading a file tells the two apart.
     return (f"\n\nThese {len(un)} files came with the target although no step of the migration lists them (no unit "
             f"owns them; no measure, test or docs step names them): {rows}. One that is only what a try-out command "
             "left behind (its output, a log, a dump) is not the product: delete it here. Any other stays as it is.")
@@ -131,7 +130,6 @@ def _own_tests_note(ws, p: dict) -> str:
     # it tripped on them. The deliverer was told nothing of them, and `deliver.code` refused a deleted code file. tak
     # cannot delete them itself: where a profile names no place for tests, a file of the book may hold code of the
     # product too, and nothing but reading it tells.
-    # measured: wrong 5 of 5 without it, 0 of 5 with it; on a second repo with one such file, 0 of 5 with it.
     return (f"\n\nThese {len(own)} files hold tests that units of the migration wrote to check their own code; the "
             f"source has no such tests: {rows}. One that holds nothing but such tests (and what only they use) is "
             "not the product: delete it here, and take it out of any manifest or build file that names it. One that "

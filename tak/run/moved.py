@@ -27,9 +27,7 @@ later module may plan a new file where an earlier one left a path, and until tha
 moved file.
 
 Why it holds for any repo: the evidence is git's own comparison of the text and a file name; no language, tool or
-folder is named, and no hint is read (it is the same with hints off). Measured on 41 saved runs: 36 have no path of a
-book missing from the target and follow nothing; 3 (the same C library, to Java) have 30, 17 and 18, and all 65 are
-followed, 64 by git's pairing and 1 by its name; the walk takes under 0.02 s on the largest target (3,545 files).
+folder is named, and no hint is read (it is the same with hints off).
 
 Not covered: a file split in two or two files made one (git names no pair); a move that is in no commit of tak's
 yet (the next round, or the loop's end, commits it); a move before the target's first commit (the units are still

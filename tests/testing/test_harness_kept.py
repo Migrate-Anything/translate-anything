@@ -1,9 +1,9 @@
 """`tak verify harness` asks the old program only what changed, and looks at what needs no run first.
 
 Without it, each check ran every case and the whole corpus on the old code again, even when nothing had changed, or
-only keys of the target side, one `normalize` rule or one param of one corpus entry: in one run (a small Python tool
-to Rust) that was most of the run's time, 14 checks, 10 of them after a change that needed little or none of it. One ran
-long before it said that a file path in config.json did not exist.
+only keys of the target side, one `normalize` rule or one param of one corpus entry: that could be most of a run's
+time, with most checks made after a change that needed little or none of it. A check could run long before it said
+that a file path in config.json did not exist.
 
 What is kept: per hand-written case, what it gave (difftest.rows_path); per corpus run, what the old program
 answered, raw, by what was run (corpus.raw_path). Both stand while the old side is the same (difftest.side_key).

@@ -54,9 +54,8 @@ def render(ws: Workspace, lock: dict, draft: bool) -> str:
                  f"{p.get('io', 'none')}{(' (' + ', '.join(p.get('env', [])) + ')') if p.get('env') else ''} | {note} |")
     # What every unit reads holds what a unit acts on. The packages dropped at listing and the names that are no
     # package are a line each here and whole in DROPPED.md; the gaps of a package behind a facade are in the facade's
-    # spec, which the unit that writes the facade reads. On a project of 174 packages this file was 145 KB, 108 KB
-    # of it such gaps and 22 KB the dropped packages, and each of some 700 agents read it whole: a fifth to two
-    # fifths of everything it read, the code it had to translate a tenth at most.
+    # spec, which the unit that writes the facade reads. On a project with many packages those two parts were most
+    # of this file, and every agent reads it whole.
     listed = sorted(n for n, p in pk.items() if p.get("by") == deps.LISTER)
     if listed:
         s += ["", (f"Dropped at listing ({len(listed)}; the code never imports them, or only its tests do): each "

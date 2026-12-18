@@ -419,8 +419,7 @@ class OutputCapped(subprocess.TimeoutExpired):
 # much more address space than they use (a VM, a garbage-collected heap) would die for nothing, and a failed
 # allocation would end the program with an answer of its own that tak could not tell from a real one.
 MEM_POLL = 0.1
-CASE_MEMORY_FLOOR = 4 << 30    # the least `auto` gives one case, however many run at once (the largest of 3,524
-                               # case runs of four saved runs held 678 MiB: a JVM case)
+CASE_MEMORY_FLOOR = 4 << 30    # the least `auto` gives one case, however many run at once
 CASE_MEMORY_SHARE = 0.5        # `auto`: this share of the machine's memory, split among the cases run at once
 CASE_MEMORY_ENV = "TAK_CASE_MEMORY"    # beats the config (one knob for a machine shared by runs); read, never set
 CASE_MEMORY_KEY = "tests.case_memory"

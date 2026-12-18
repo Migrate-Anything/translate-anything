@@ -402,9 +402,9 @@ def test_files_the_analysis_left_as_they_are_get_a_verdict_when_no_code_step_car
 
 
 def test_a_copied_library_of_many_folders_is_one_row_of_the_surveyors_brief(ws):
-    """jsonnet: doc/third_party/ (MathJax, CodeMirror, js-yaml) is 3,232 files in 1,029 folders. The brief's table
-    of the other files has a row per folder (103 KB there, when another analyst called the folder `material`);
-    the kept files have a row per entry of the analysis."""
+    """A copied library (the scripts of a docs site under doc/third_party/) can be thousands of files in many
+    folders. The brief's table of the other files has a row per folder; the kept files have a row per entry of the
+    analysis."""
     for i in range(300):
         put(ws.source, f"doc/third_party/mj/d{i}/x.js", f"var x{i};\n")
     put(ws.source, "doc/index.html", "<script src=third_party/mj/d0/x.js></script>\n")
@@ -424,7 +424,7 @@ def test_a_copied_library_of_many_folders_is_one_row_of_the_surveyors_brief(ws):
 
 
 def test_a_repo_with_no_file_left_as_it_is_gets_the_inventory_and_the_brief_it_got(ws):
-    """Roles with nothing to carry (the common case: 25 of 40 old runs): no file has a "role", the brief has no
+    """Roles with nothing to carry (the common case): no file has a "role", the brief has no
     second table, the report no sentence."""
     materials_ws(ws)
     analysis(ws, [*KEPT[:3], {"path": "README.md", "role": "material"}, {"path": "LICENSE", "role": "material"},

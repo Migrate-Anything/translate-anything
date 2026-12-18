@@ -134,7 +134,7 @@ api_note() { [[ -z ${DRIVER_END:-} ]] || field '("; " + d["note"]) if d.get("not
 # that config `models.map` does not name: tak would then record the tier alone (REPORT.md's Models table, the
 # dispatch records) while the run log's cost, tokens and answering models name the real one.
 # Also the driver's effort ($EFFORT, config models.driver.effort). CLAUDE_CODE_EFFORT_LEVEL wins over `claude -p
-# --effort` (measured: --effort max with the variable at low ran at low), so the config would not hold: unset, said.
+# --effort`, so the config would not hold: unset, said.
 # And the window Claude Code compacts at (CLAUDE_CODE_AUTO_COMPACT_WINDOW, config models.compact_window), when set.
 say_models() {
   local ws="$1" t v mapped

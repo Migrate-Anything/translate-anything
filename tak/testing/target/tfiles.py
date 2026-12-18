@@ -3,10 +3,10 @@
 The target (`<out>/target/`) is a git repo, and tak asks git for its files: to commit a test round, to see what a
 measure left behind, to choose what is delivered, to check what an agent changed. git answers by the repo's
 .gitignore, and that file is a file of the code: tak writes it once at init (the target profile's `gitignore` lines),
-then the integration unit owns it and its agent writes it again as it likes. In 28 saved runs, the agent added lines
-in 11 (`.venv/`, `*.class`, a publish folder: right, and useful), dropped the profile's line in 2 (the build
-folder, with tak's own symbols tool in it, was committed and delivered), and hid two files of a measure with a line
-of its own and `git rm --cached`.
+then the integration unit owns it and its agent writes it again as it likes. The agent adds lines (`.venv/`,
+`*.class`, a publish folder: right, and useful), sometimes drops the profile's line (the build folder, with tak's
+own symbols tool in it, is then committed and delivered), or hides files of a measure with a line of its own and
+`git rm --cached`.
 
 So a path of the target is one of three:
 
@@ -15,8 +15,7 @@ So a path of the target is one of three:
                                  profile's: there with hints off too), and the folder tak's own tool is built in
                                  (tak/testing/target/symbols.py out_dir): the fixed lines. And two kinds tak learns from
                                  the target itself, since the fixed lines are for one build folder, at the root, of
-                                 the target language (in 97 saved runs, 788 files of build output elsewhere were
-                                 committed and delivered):
+                                 the target language (build output elsewhere was committed and delivered):
                                  - a folder its tool tagged as a cache, anywhere below the root (a file CACHEDIR.TAG
                                    with the convention's signature: the build folder of a package inside the target).
                                    A fact on the disk: there with hints off, for any language. It lives as long as
@@ -40,9 +39,9 @@ So a path of the target is one of three:
   the rest                       the repo's .gitignore decides, as git reads it: a file no line of it names is
                                  committed and delivered. Many such files are right (a build tool's lock file, a
                                  header a unit wrote and did not list), some are what a command an agent ran in the
-                                 target left behind (`2>err.txt`), and no rule tells the two apart: in 95 saved runs,
-                                 33 had real code on no book, 11 had such leftovers, and none of 13 leftovers could be
-                                 put on one unit (several were at work when it was made). So tak stops none of them:
+                                 target left behind (`2>err.txt`), and no rule tells the two apart, nor can a
+                                 leftover be put on one unit (several are at work when it is made). So tak stops none
+                                 of them:
                                  `unheld` names them, for the people who read the report and for the one agent that
                                  works alone on what is delivered (tak/testing/deliver/place.py).
 
@@ -68,7 +67,7 @@ Not covered: a file nobody holds that an agent left outside the build folder (an
 there) is still committed, and delivered unless the deliverer deletes it (a run with no delivery contract has no
 deliverer: REPORT.md names the files, nobody deletes them); build output in a folder no line of tak's names is on
 no book either, and is named with them: the build folder an agent chose for a measure's program and a lone binary
-at the root (seen in some runs), a tool that writes no tag
+at the root, a tool that writes no tag
 (.NET, javac) when its language is not a source language of the run, a tag at the root (a line for it would take
 the whole repo), a source language with no target profile; a real file on no book under a source line (`/F/build`)
 is left out, with a word of the warnings only if git tracked it; source code held as a folder only gives no source

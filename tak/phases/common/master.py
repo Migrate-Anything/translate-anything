@@ -9,11 +9,9 @@ answer files and on tak's records: tak/core/owned.py).
 
 The master takes the place of a state machine of rules (a router agent placed each failing case on a unit, one fixer
 per unit had one try per round, a report of a wrong test or of a shared decision opened one more step with one more
-agent, and rules counted the rounds and said when to stop). On 7 runs that went to their end almost every dispatch of
-that loop held one agent, 4 of 10 fixer tries ended with no fix, and the tests and the fix loop took 44 to 77% of the
-run's time. A trial on copies of three old runs gave the same loops to one agent with a brief of 2.9 KB: both runs
-on a strong model ended with every case passing (122 of 122, 51 of 51; the rule loop had left 4 of the 51), 18 to
-40% cheaper, with no answer written by hand.
+agent, and rules counted the rounds and said when to stop). Almost every dispatch of that loop held one agent, many
+fixer tries ended with no fix, and the tests and the fix loop took a large part of the run's time. One agent given the
+same loops and a short brief left no more cases failing, for less, with no answer written by hand.
 
 What the master hands in (its check, `verify`, reads no more and runs nothing):
 - `left.md` in its scratch folder: one line for each case that still fails in the last round it measured, the case's
@@ -146,8 +144,8 @@ def built(ws: Workspace, phase: str) -> dict:
 
 def build_now(ws: Workspace, phase: str) -> dict:
     """`tak fix build <phase>` (a job): the whole target built as the master before left it, for the brief of the
-    master sent after it. In a trial, one of three masters cut in the middle left code that did not build, and the
-    agent sent next learned it only after it had measured. Nothing is judged: the result is a line of a brief.
+    master sent after it. A master cut in the middle can leave code that does not build, and the agent sent next
+    learned it only after it had measured. Nothing is judged: the result is a line of a brief.
     `tries`: the tries and interruptions the unit had when it ran, so `tak next` runs it once per re-send."""
     res = build(ws)
     out = {"tries": ws.tries(phase, UID), "ok": bool(res["ok"]),

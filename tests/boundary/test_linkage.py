@@ -122,7 +122,7 @@ def test_the_linkage_of_each_name_a_cpp_header_declares():
     """A C header's `extern "C"` guard, one `extern "C"` line, a class's members (in a namespace), a free C++
     function; a comment or a string with `extern "C" {` changes nothing. (One header holding both the guard and a
     class whose head has a macro word, `class API Reader`, is not read right: the parser's error recovery takes the
-    guard's `{` with it; seen on 2 of 123 real headers.)"""
+    guard's `{` with it.)"""
     guard = ('#ifdef __cplusplus\nextern "C" {\n#endif\nint ini_parse(const char *f);\n#ifdef __cplusplus\n}\n'
              '#endif\nextern "C" void one_c(void);\n// extern "C" { not a block\nconst char *s = "extern \\"C\\" {";\n'
              'int helper(std::string s);\n')

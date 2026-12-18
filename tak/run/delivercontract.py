@@ -240,9 +240,9 @@ def _judge(c: dict, rel: str) -> tuple[str | None, tuple[str, str] | None]:
     contract with `delete = ["third_party/**"]` and `keep = ["LICENSE", "examples"]`, meant for the repo's root,
     also keeps files deep in `third_party/` with those names, so no delivery can both delete the folder and keep
     them, and the deliverer fails every try. An entry with a `/` says where it is (`src/api.h` out of a deleted
-    `src`; `**/LICENSE` for every depth), and wins as ever. Measured on the seven contracts of a benchmark: 19
-    files of their sources match both lists, 13 meant to stay (`test_cmd/x.cpp`: the kept folder is above; `zlib.h`
-    and `*.h`: no folder is deleted) and they still do; the 6 above are now deleted."""
+    `src`; `**/LICENSE` for every depth), and wins as ever. A file that matches both lists still stays when the
+    kept folder is above the deleted one (`test_cmd/x.cpp`) or when no folder is deleted whole (`zlib.h` and
+    `*.h`)."""
     parts = PurePosixPath(rel).parts
     lost = None
     for k in c["keep"]:

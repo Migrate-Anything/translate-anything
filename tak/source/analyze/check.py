@@ -70,12 +70,11 @@ def join_kept(ws: Workspace) -> dict:
 
 def _must_look_problems(ws: Workspace, res: dict) -> list[str]:
     """A path in must_look whose files take role `migrate` only from an entry above it (a folder's role); a
-    generator's input with code in its rules that takes any role from a folder (php run 1: the grammar files went
-    to `build` with their folder, so PHP's parser would never have been translated). must_look is a draft of the
-    facts' rules (a hint, which the brief gives): only its generator inputs come back as advice
-    (`analyze.must_look`), never an error; in 81 runs a vendored or generated path of the draft taking a folder's
-    role was never seen, so that advice is gone. The paths the analyst listed in `found` itself
-    are its own word, not a draft: each needs its entry (an error)."""
+    generator's input with code in its rules that takes any role from a folder (grammar files that go to `build`
+    with their folder: the parser would never be translated). must_look is a draft of the facts' rules (a hint,
+    which the brief gives): only its generator inputs come back as advice (`analyze.must_look`), never an error.
+    The paths the analyst listed in `found` itself are its own word, not a draft: each needs its entry (an
+    error)."""
     look = must_look(ws)
     own = {x["path"] for x in found(ws)}
     for t in _must_look_text(ws, res, {p: w for p, w in look.items() if p not in own}, hint=True):

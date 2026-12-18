@@ -2,10 +2,8 @@
 
 A brief that needs a format names the command (`cmd`), never the kit's code file. A brief that points at a kit
 file's docstring sends the agent into the file: it reads the code around the docstring, then the other kit files the
-docstring names (the agent that builds the measure opened kit code in every one of seven runs, and kit code was a
-sixth of everything it read). Wrong = that agent or a sub agent of its opens a file of the kit's code; measured on one
-small Python repo: wrong 5 of 5 with the file pointers, 0 of 5 with the command (twice), and the agent writes as many
-cases in the same time.
+docstring names, and kit code becomes a good part of everything it reads. With the command the agent opens no file of
+the kit's code, and it writes as many cases in the same time.
 
 Each text is the constant SCHEMA of the module that reads the file, so it changes with the code. It is written for
 one reader, the agent that writes the file: the keys, how tak uses each one, what the check refuses. It names no

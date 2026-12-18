@@ -354,8 +354,8 @@ def test_a_build_that_sees_no_error_is_caught(ws):
 
 
 def test_a_reader_that_names_no_file_passes(ws):
-    """A build reader that places no error in a file is not checked (in 76 runs no recipe's reader missed the
-    sample's error); a failed build it cannot place goes to the failure-router."""
+    """A build reader that places no error in a file is not checked; a failed build it cannot place goes to the
+    failure-router."""
     _target_answer(ws, build={"cmd": "if grep -q COMPILE_ERROR src/lib.rs; then echo boom; exit 1; fi",
                               "reader": "text"})
     r = recipecheck.verify(ws, "target")

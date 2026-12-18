@@ -71,8 +71,8 @@ def test_parse_nextest_ignored_and_cut_short():
 
 
 def test_an_ignored_translated_test_counts_as_not_passed_unless_the_source_skips_it(ws):
-    """inih: the translator marked test_alloc #[ignore] and the round said 93/93; cJSON-sonnet2 hid 23 that way.
-    Now an ignored test counts as not passed; one the source skips too is a case of its unit's map (`skip`)."""
+    """A translator could mark a test #[ignore] and the round still said every test passed. Now an ignored test
+    counts as not passed; one the source skips too is a case of its unit's map (`skip`)."""
     from conftest import analysis
 
     from tak.phases.table import brief
@@ -104,7 +104,7 @@ def test_an_ignored_translated_test_counts_as_not_passed_unless_the_source_skips
     assert (r["total"], r["ignored_unexplained"], r["skipped_by_source"]) == (6, ["skip2"], ["skip1"])
     assert r["pass_rate"] == round(2 / 6, 4)
     assert '"skip"' in brief(ws, "tests", unit) and "tak tests map" in brief(ws, "tests", unit)
-    # a source case the target cannot have (cJSON-sonnet2: "Rust references cannot be NULL"): a `none` of the map,
+    # a source case the target cannot have (e.g. "Rust references cannot be NULL"): a `none` of the map,
     # out of the total only when the test-judge agrees
     from tak.phases.measure import measure
     from tak.testing.translated.tests import NA, na_verdict, verify_na
@@ -122,8 +122,8 @@ def test_an_ignored_translated_test_counts_as_not_passed_unless_the_source_skips
     na_verdict(ws, key, "agree", "eval_node takes &Node; no export layer: no caller can pass NULL")
     assert verify_na(ws)["ok"] and testmap.refused(ws, unit) == {}
     na_verdict(ws, key, "disagree", "the C-ABI export layer takes a pointer: a C caller can pass NULL")
-    # cJSON: the judge refused 9 claims whose tests were never written, and they left the total. Now a refused case
-    # the map still leaves out counts as not passed, and the page of its unit says so
+    # Claims the judge refused, whose tests were never written, left the total. Now a refused case the map still
+    # leaves out counts as not passed, and the page of its unit says so
     assert set(testmap.refused(ws, unit)) == {key}
     r = count_ignored(ws, read_nextest(s))
     assert r["not_written"] == [key] and r["total"] == 7

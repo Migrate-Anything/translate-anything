@@ -181,7 +181,7 @@ def test_a_resplit_answer_is_open_in_its_phase(tmp_path):
     assert g.write_denied(ws / ".tak" / "analyze" / "roles.json", r).rule == "analyze"
 
 
-# ---------------------------------------------------------------- Codex's hook input (seen on Codex 0.170.0)
+# ---------------------------------------------------------------- Codex's hook input
 CODEX = json.loads((ROOT / "tests" / "driver" / "logs" / "codex-hook-input.json").read_text())
 
 

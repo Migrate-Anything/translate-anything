@@ -338,8 +338,8 @@ def _loop_ends_with_the_rounds_failures(ws, text, code="pub fn eval() {}\n"):
 def test_a_contract_failure_the_delivered_repo_passes_is_no_known_failure(ws):
     """A round runs the contract on tak's own copy of what the delivery will be, before the deliverer wrote the
     repo's build for the new code: the command that needs it fails in every round, and the loop ends with it left.
-    The deliverer's check then runs the same command on the delivered repo. Two real runs were reported "delivered
-    with 3 known failures" for three such commands, though the delivered repo passed its check."""
+    The deliverer's check then runs the same command on the delivered repo. Such a run was reported "delivered
+    with known failures" for such commands, though the delivered repo passed its check."""
     keys = _loop_ends_with_the_rounds_failures(ws, GLUE)
     assert keys == ["deliver:main:command1"]
     (line,) = [x for x in trust.lines(ws) if (x["phase"], x["unit"]) == ("testfix", "final")]
@@ -430,10 +430,9 @@ def test_nothing_is_settled_by_a_check_that_ran_no_build_or_by_an_older_receipt(
 def test_the_agent_of_the_loop_that_ran_again_changes_the_deliverers_file_with_its_code(ws):
     """The fix loop runs again for a failure the deliverer said is the code's, and its agent moves a file of the
     code to fix it. The build file the deliverer wrote names the old path; tak keeps that file and puts it back on
-    every round's tree, so the round after the move fails the contract's build on it. In a C to Java run the agent
-    moved eighteen files, round 7 passed 4 of 12 runs of the contract (round 6: 10), and the agent, who could not
-    write the kept file, proved its fix in a scratch copy and left the round failing. The kept files are its to
-    change now: the next round runs on what it wrote, and so does the next delivery."""
+    every round's tree, so the round after the move fails the contract's build on it. The agent, who could not
+    write the kept file, could only prove its fix in a scratch copy and leave the round failing. The kept files are
+    its to change now: the next round runs on what it wrote, and so does the next delivery."""
     from helpers.acceptance import guard_says
     from helpers.fixloop import the_master
 

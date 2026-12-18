@@ -180,9 +180,9 @@ PLACES = {
         ("test", "build"): ("plain", ()),
         # {target_dir} (the target profile's folder) is filled in the profile's test and list commands when it is
         # loaded (tak/profiles/pairs.py fill_readers), so the draft names the kit's runner by its path, and the
-        # recipe-writer is not offered the name. The writers of 11 runs (6 target languages) read it as the build's output
-        # folder (in an acceptance case's target_flags it is that folder) and wrote another path in its place. tak
-        # still fills it when it runs these commands: a recipe frozen before keeps working.
+        # recipe-writer is not offered the name. Recipe-writers read it as the build's output folder (in an
+        # acceptance case's target_flags it is that folder) and wrote another path in its place. tak still fills it
+        # when it runs these commands: a recipe frozen before keeps working.
         ("test", "cmd"): ("replace", ("filter",)),
         ("test", "reader", "cmd"): ("plain", ()),
         ("run_one", "one"): ("format", ("name", "path", "binary", "leaf_re")),

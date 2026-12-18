@@ -125,8 +125,8 @@ def count_ignored(ws: Workspace, data: dict) -> dict:
     names = data.get("ignored_names") or []
     data["ignored_unexplained"] = [n for n in names if not leftout.match(skips, n)]
     data["skipped_by_source"] = [n for n in names if leftout.match(skips, n)]
-    # refused by the judge and never written (cJSON: 9 NULL-pointer tests): not passed, not out of the total; each
-    # record asked in its own workspace (a module's test map)
+    # refused by the judge and never written: not passed, not out of the total; each record asked in its own
+    # workspace (a module's test map)
     data["not_written"] = sorted(n for sp in leftout.spaces(ws)
                                  for n, e in (read_json(na_path(sp), default={}) or {}).items()
                                  if e.get("verdict") == "disagree" and e.get("unit") and still_none(sp, e))

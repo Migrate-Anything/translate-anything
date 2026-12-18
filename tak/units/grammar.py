@@ -186,7 +186,7 @@ def brief_section(ws: Workspace, node_sc: dict | None, owned: list[str], sources
                "measure it.\n") if free else ""
     if not gs:
         return loose
-    # These words say what the plan chose. Not measured: no saved run has a unit that takes a grammar file.
+    # These words say what the plan chose.
     rows = [f"- `{g['target']}` ({g.get('tool')}) from `{ws.source / str(g.get('source'))}` "
             f"({generator_of(ws, str(g.get('source')))})\n" for g in gs]
     return ("\n### Grammar files you write\n" + "".join(rows)

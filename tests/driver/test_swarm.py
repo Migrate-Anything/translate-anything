@@ -187,10 +187,10 @@ def test_what_an_agent_left_running_is_stopped_when_it_ends(pws, tmp_path, monke
 
 
 def test_an_agent_that_handed_in_and_stays_is_stopped_and_came_back(pws, tmp_path, monkeypatch):
-    """H hands in its words, then its process stays for two minutes (as a real agent's did: a `sleep 1800` it had
-    left in the background kept its session open for 28 minutes after `tak say`). After SAID_GRACE the job stops it
-    and what it left running, and the unit came back: a try, no interruption, not a stalled one. W says nothing and
-    works on to its own end."""
+    """H hands in its words, then its process stays for two minutes (as an agent's does when a `sleep` it left in
+    the background keeps its session open after `tak say`). After SAID_GRACE the job stops it and what it left
+    running, and the unit came back: a try, no interruption, not a stalled one. W says nothing and works on to its
+    own end."""
     monkeypatch.setattr(swarm, "SAID_GRACE", 0.3)
     said = pws.said_path("plan", "H")
     said.parent.mkdir(parents=True, exist_ok=True)
@@ -676,9 +676,9 @@ def test_a_model_codex_refuses_stops_the_run_at_once_and_no_network_waits(pws, t
 
 def test_how_the_calls_went_is_each_agents_logs_word_or_not_measured_never_zero(pws, tmp_path, monkeypatch):
     """The rows a driver's transcripts gave (models that answered, tool calls, context compactions, time waiting on
-    the model) once read 0 on the process route, which has no driver: a real run of 152 agents and 2,334 tool calls
-    said "Tool calls 0 (0 failed)". Each is now what the agents' own logs say, by the card's reader, and "not
-    measured" for what no log says: a card with no reader, Codex's log for the model and the time."""
+    the model) once read 0 on the process route, which has no driver: a run's report said "Tool calls 0 (0
+    failed)". Each is now what the agents' own logs say, by the card's reader, and "not measured" for what no log
+    says: a card with no reader, Codex's log for the model and the time."""
     from tak.cli.report import runlog
 
     def cells() -> dict:

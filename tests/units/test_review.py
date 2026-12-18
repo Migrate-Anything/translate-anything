@@ -146,7 +146,7 @@ def test_review_batches_follow_the_leaf_budget_and_can_be_turned_off(ws):
         f"src/parser.c::{n}" for n in ("parse_expr", "expr", "term", "node_free"))        # each once
     assert all(len(b["functions"]) == 1 or sum(tree.component_tokens(c) for c in b["functions"]) <= 300
                for b in parts)
-    # every function of a unit's files, not only the few CodeWiki's module tree lists (lua: 234 of 1,120)
+    # every function of a unit's files, not only the few CodeWiki's module tree lists
     g = next((ws.source_docs / "temp" / "dependency_graphs").glob("*.json"))
     graph = read_json(g)
     graph["src/eval.c::eval_helper"] = {"component_type": "function", "start_line": 30, "source_code": "int x;"}

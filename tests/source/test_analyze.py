@@ -326,8 +326,8 @@ def test_tests_written_in_the_code_files_are_a_suite_and_get_a_test_unit(aws):
 
 
 def test_a_file_with_an_unknown_ending_that_only_c_code_includes_is_part_of_that_code(aws):
-    """inih: examples/config.def (an X-macro list that C code #includes) stopped the run, as a file in a language
-    the kit has no profile for. A file that only code of one kit language includes is that language's in the draft
+    """A file such as examples/config.def (an X-macro list that C code #includes) stopped the run, as a file in a
+    language the kit has no profile for. A file that only code of one kit language includes is that language's in the draft
     (tak/source/analyze/langs.py); one nothing names goes back to the analyst, who can name it."""
     root = str(aws.root)
     srclock.unlock(aws)
@@ -352,7 +352,7 @@ def test_a_file_with_an_unknown_ending_that_only_c_code_includes_is_part_of_that
 
 def test_files_the_repo_marks_generated_or_vendored_and_big_files_get_their_own_entry(aws):
     """Paths .gitattributes marks generated or vendored and big code files are a hint in the brief (must_look);
-    the check no longer argues with an answer that leaves them to their folder (never seen in 81 runs)."""
+    the check no longer argues with an answer that leaves them to their folder."""
     import subprocess
     root = str(aws.root)
     srclock.unlock(aws)
@@ -641,10 +641,10 @@ def test_libraries_are_checked_shown_and_reach_the_deps_scan(aws):
 
 
 def test_a_git_submodule_is_a_dependency_not_files_of_the_repo(aws):
-    """wabt (7 submodules in third_party/): git lists a submodule as one line, tak took it for a file, the analysis
-    counted "7 files, 0 code lines" and `tak docs source` died copying a folder. A submodule's files are no files of
-    the repo: no role is asked for them (one at the repo's root could get none), CodeWiki does not read them, and
-    the library whose copy it is may name its folder; what the code uses of it reaches the deps scan by itself."""
+    """Git lists a submodule as one line: tak took it for a file, the analysis counted it as a file with no code
+    lines, and `tak docs source` died copying a folder. A submodule's files are no files of the repo: no role is
+    asked for them (one at the repo's root could get none), CodeWiki does not read them, and the library whose copy
+    it is may name its folder; what the code uses of it reaches the deps scan by itself."""
     from helpers.submodules import with_submodules
 
     from tak.driver import docs
@@ -835,11 +835,11 @@ def test_a_leafs_size_counts_only_the_code_it_migrates(ws, monkeypatch):
 
 
 def test_a_nodes_size_counts_every_component_of_its_code_not_only_the_ones_the_tree_lists(ws, tmp_path, monkeypatch):
-    """CodeWiki's module tree lists only some components of a file (lua: 339 of 1,251); the graph has them all. A
-    node's size counted the listed ones: lua's virtual_machine (lvm.c) was 87 tokens of 11,753, so the size rule
-    and small_leaf saw a tiny node. Now each graph component belongs to one node (full_owner): the node that lists
-    it, else the node of a listed component that holds it (a method of a listed class), else the node of the
-    nearest listed component of its file, else ROOT; and a component inside another one is not counted again."""
+    """CodeWiki's module tree lists only some components of a file; the graph has them all. A node's size counted
+    the listed ones: a node with one big file could count as a few tokens, so the size rule and small_leaf saw a
+    tiny node. Now each graph component belongs to one node (full_owner): the node that lists it, else the node of a
+    listed component that holds it (a method of a listed class), else the node of the nearest listed component of
+    its file, else ROOT; and a component inside another one is not counted again."""
     from helpers.flow import plan
 
     from tak.core.util import read_json
@@ -899,8 +899,8 @@ def test_a_nodes_size_counts_every_component_of_its_code_not_only_the_ones_the_t
 
 def test_code_the_tree_does_not_list_is_in_the_call_note_when_it_closes_no_cycle(ws):
     """Which node's code uses which (each unit's `uses`: a note and the contracts it reads, never a wait) read only
-    the components the module tree lists (lua: 32 edges; 116 over every component). An edge from the rest is added
-    when it closes no cycle: it adds to the note and never undoes a line of it."""
+    the components the module tree lists. An edge from the rest is added when it closes no cycle: it adds to the
+    note and never undoes a line of it."""
     from helpers.flow import do_plans
 
     from tak.core.util import read_json
@@ -1827,8 +1827,8 @@ def test_build_time_settings_the_tests_vary_become_runtime_settings(aws):
     assert 'needs "name", "file"' in errs[2]
     assert answer(aws, suites={**SUITES, "options": [opt]}) == 0
     assert analyze.base.options(aws) == [opt]
-    # an option only #if lines name, in a header the code graph leaves out, is ROOT's (inih: INI_CUSTOM_ALLOCATOR
-    # was dropped, the plan never covered it, the translator ignored its test)
+    # an option only #if lines name, in a header the code graph leaves out, is ROOT's (else it is dropped: the plan
+    # never covers it, and the translator ignores its test)
     from tak.units.plan import option_items
     hidden = {**opt, "name": "EVAL_TRACE", "file": "src/eval.h"}
     write_json(analyze.base.tests_path(aws), {**SUITES, "options": [opt, hidden]})
@@ -1848,10 +1848,9 @@ def test_build_time_settings_the_tests_vary_become_runtime_settings(aws):
 
 
 def test_a_name_the_plan_leaves_out_is_dropped_with_a_reason(aws):
-    """cJSON-sonnet2: the plan said the allocator hooks have no counterpart, the translator could not write their
-    13 tests and ignored them, and no one saw the choice. A name the target leaves out is in the plan's "dropped"
-    with a reason, shown in the REPORT; a test that needs a dropped name is not applicable with the plan's reason,
-    and no judge."""
+    """A plan said some names (allocator hooks) have no counterpart, the translator could not write their tests and
+    ignored them, and no one saw the choice. A name the target leaves out is in the plan's "dropped" with a reason,
+    shown in the REPORT; a test that needs a dropped name is not applicable with the plan's reason, and no judge."""
     from helpers.acceptance import plan_calc
 
     from tak.cli.report.reportmd import write_report

@@ -108,10 +108,8 @@ def _dep(ws, tree, uid, _r) -> str:
     # The row `keep`. When a library's callers stay in the old language, resolvers kept its packages of the old
     # language and called them through the interpreter, under the name `binding`, which the table gives to another
     # thing (a native library with bindings of the target). Keeping is a valid choice; the row gives it a name of its
-    # own, so that the steps after can tell the two. measured on a strong tier: kept under `binding` 4 of 5 without
-    # the row, under `keep` 5 of 5 with it; on the cheap tier, which rewrites the package for the target: kept 0 of 5
-    # without, 1 of 5 with, so the row names the choice and does not push toward it. A run with no caller in the old
-    # language has no such row.
+    # own, so that the steps after can tell the two. The row names the choice and does not push toward it. A run
+    # with no caller in the old language has no such row.
     offered = {s for s in deps.STRATEGIES if (not std_only or s in deps.STD_ONLY_STRATEGIES)
                and (s != "keep" or callers.callers(ws))}
     table = "\n".join(r for r in STRATEGY_TABLE.splitlines() if not r.startswith("| `") or r.split("`")[1] in offered

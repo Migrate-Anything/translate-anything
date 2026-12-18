@@ -1,12 +1,12 @@
 """How big a brief is, and which shared blocks each kind of brief carries.
 
 The fake run here is made to look like a real one where it matters for size: eight program-wide decisions of about
-600 characters (real runs: a block of 7 to 10 KB), a boundary-designer's answer with two groups, notes and layer files
-(real runs: 2.5 KB). CEIL is each brief's size measured on it plus 15%: a ratchet, so the kit's own words cannot grow
-back unseen. A change that needs more room first tries to drop an older sentence of that brief (the sentence whose
-comment names the oldest error, measured by running the step again 5 times without it), says in its commit which
-one it tried, and only then raises its number here, where a person sees it. In a real run
-nothing is refused: REPORT.md counts the briefs over the shell tool's cut (tak/phases/common/size.py).
+600 characters, a boundary-designer's answer with two groups, notes and layer files. CEIL is each brief's size
+measured on it plus 15%: a ratchet, so the kit's own words cannot grow back unseen. A change that needs more room
+first tries to drop an older sentence of that brief (the sentence whose comment names the oldest error, measured by
+running the step again 5 times without it), says in its commit which one it tried, and only then raises its number
+here, where a person sees it. In a real run nothing is refused: REPORT.md counts the briefs over the shell tool's cut
+(tak/phases/common/size.py).
 """
 import pytest
 from helpers.briefs import (
@@ -175,7 +175,7 @@ def give(ws, uid, files):
 
 
 def test_the_layers_notes_are_in_full_for_the_unit_that_owns_a_layer_file(run):
-    """The boundary-designer's answer (each group's way, files and notes) was in two briefs of three, 2.5 KB each.
+    """The boundary-designer's answer (each group's way, files and notes) was in two briefs of three.
     The unit that owns a layer file reads it in full; every other brief has one line saying where it is."""
     from tak.phases.common.briefing import _owns_layer
     notes, where = NOTES.strip(), f"the boundary-designer's answer, `{design.answer_path(run)}`"

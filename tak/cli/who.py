@@ -41,15 +41,13 @@ def rel(ws: Workspace, f: str) -> str:
         raise TakError(f"{f}: give a file of the target, as a path relative to {ws.target}")
     # a path given from the workspace's folder (`target/tests/x.rs`): the file it names is the target's. Agents sent a
     # translated test file back this way and it was booked as a file missing from the target, for ROOT's planner to
-    # give to a unit (measured: 2 of 5 for one fixer on Codex, 1 of 5 on Claude Code). Only when no such path is in the
-    # target and the shorter one is a file there: a target may hold a folder of that name (a build tool's).
+    # give to a unit. Only when no such path is in the target and the shorter one is a file there: a target may hold a
+    # folder of that name (a build tool's).
     # Or when the shorter one is not there yet and the target has no folder of that name with a file of the product
     # in it (tak/testing/target/tfiles.py has_product: a build tool's folder holds none). `tak own` names a file before it is
-    # written, so "the shorter one is a file" could not help it: a fixer on Claude Code typed `tak own <unit>
-    # target/<new file>`, the string was booked as it was, and the unit's check failed on "missing file
-    # target/<new file>" to its last try, its build passing; two agents then edited the book from the shell
-    # (measured: a ghost entry or a book written from the shell in 7 of the 8 tries that called `tak own` without
-    # it, 0 of 5 with it)
+    # written, so "the shorter one is a file" could not help it: a fixer that types `tak own <unit>
+    # target/<new file>` would have the string booked as it is, and the unit's check would fail on "missing file
+    # target/<new file>" to its last try, its build passing; agents then edit the book from the shell
     if len(rel.parts) > 1 and rel.parts[0] == ws.target.name and not (ws.target / rel).exists():
         short = PurePosixPath(*rel.parts[1:])
         if (ws.target / short).is_file() or not tfiles.has_product(ws, rel.parts[0]):
@@ -130,11 +128,9 @@ def drop_files(ws: Workspace, uid: str, files: list[str]) -> dict:
     own` wrote for a file that was never written: a file of the plan is the planner's, a file that is there stays
     its unit's, and a file the kit gave must be written (kit_given). An entry is found as the book holds it (an old
     book keeps the string an agent typed) or as tak reads the path today."""
-    # A fixer typed two paths wrong in `tak own`, gave the right ones next, and its check kept failing on "missing
-    # file" for the wrong ones, its build passing: it looked for an undo in `tak own --help` (3 of the 4 agents this
-    # happened to did), found none, and handed in "tak own has no undo"; two others rewrote the book from the shell
-    # (wrong 4 of 5 before `tak own` read a path given from the workspace's folder, 0 of 5 after). This command's
-    # words are not measured: with that fix, no try of the 5 had an entry to take back
+    # A fixer that types a path wrong in `tak own` and gives the right one next has its check keep failing on "missing
+    # file" for the wrong one, its build passing: it looks for an undo in `tak own --help`, finds none, and hands in
+    # "tak own has no undo", or rewrites the book from the shell
     rec = ownbook.record_of(ws, uid)
     have = rec["files"]
     unit = plan.find_unit(ws, moduletree.tree(ws), uid)

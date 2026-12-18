@@ -160,10 +160,9 @@ def size_flags(ws: Workspace, log: Path | None = None) -> list[str]:
     the code into modules, then lets the agent that documents a module of several files cut it into sub-modules once
     it holds that many tokens of code. Each leaf of the tree is the planner's draft of one unit, so the size from
     which a module may be cut again is the size tak says one unit may be, not CodeWiki's own number, which is the
-    size of a page a person reads (8,000 tokens; the smallest budget is 24,000). With CodeWiki's number a project of 500
-    small files went from 71 clustered modules to 116 leaves of about 5,000 tokens, and the planner made a unit of
-    nearly every leaf; replayed on the saved trees with the unit budget: 79 leaves there, 40 to 35 and 10 to 7 on two
-    other repos, no change on two repos whose modules were cut again only above the budget or not at all.
+    size of a page a person reads (8,000 tokens; the smallest budget is 24,000). With CodeWiki's number a project of
+    many small files gets far more leaves than its clustering made modules, and the planner makes a unit of nearly
+    every leaf.
     Not covered: the modules the clustering step makes (its own choice, often smaller than the budget); a single
     file is never cut, whatever its size; docs that are already made keep their tree; CodeWiki multiplies the number
     by the depth of the module, so a sub-module is cut again only from twice the budget. An older CodeWiki without
@@ -192,10 +191,8 @@ def leaf_min_tokens(ws: Workspace) -> int | None:
     joins a module its clustering made to the nearest one (in code, by folder; no model). A leaf of the tree is the
     planner's draft of a unit, and every unit costs about the same whatever its size (each agent reads the run's
     shared files, some hundred thousand characters, before its own code), so a run costs about its number of leaves.
-    CodeWiki's own minimum is 1,000 tokens. Seen with it, on 19 saved trees of 12 projects: in 17 of them four fifths
-    or more of the leaves were under 24,000 tokens right after the clustering (medians 3,000 to 15,000); a project
-    of 40,000 lines in 500 small files had 71 modules, one of 32,000 lines in 36 files had 16. Replayed with
-    CodeWiki's own joining at 24,000 tokens: 71 -> 20, 16 -> 3 and 30 -> 9 on a third project.
+    CodeWiki's own minimum is 1,000 tokens. With it most leaves of a project are far smaller than one unit may be
+    right after the clustering, and a project of many small files gets many modules.
     `auto` (the default) picks the minimum from the project's lines of code (Workspace.auto_size), so that a
     project ten times larger does not get ten times the leaves; a number is that many tokens; 0 leaves CodeWiki its
     own. With no lines counted (no line counter on the machine) nothing is passed. The unit budget's `auto` is the
@@ -203,7 +200,7 @@ def leaf_min_tokens(ws: Workspace) -> int | None:
     told the planner of every joined leaf to cut it again.
     Not covered: a project under two minimums is one module (the planner cuts it); the count of tokens is CodeWiki's
     (whole files), not the kit's; docs already made keep their tree; a planner still cuts a leaf under the budget
-    when it sees fit (seen in one run: 15 of 20 leaves made two or three units each, 2 of them over the advice)."""
+    when it sees fit."""
     v = ws.config["leaf_min_tokens"]
     if v != "auto":
         return int(v) or None
@@ -370,12 +367,11 @@ def _read_from(log: Path, start: int) -> str:
 # their doc page.
 #
 # Why `vendored` is not read. It was, as "copied code the translated code calls". But the analyst gives the role
-# for what the code is (another project's), not for who calls it. A run of jsonnet (C++ to C#) had the website's
-# JavaScript libraries under doc/third_party/ (MathJax, CodeMirror, js-yaml) as `vendored`: 2,595 of the 2,845
-# files CodeWiki could read, 43.7 MB against 0.5 MB of code to translate. CodeWiki spent hours on groups of font
-# files and had not written one page. The libraries the C++ code does call (a JSON parser, a YAML
-# parser, 191 files) were five times the code to translate too. An agent that needs a copied library reads its
-# files in the source repo.
+# for what the code is (another project's), not for who calls it. A project's website may keep JavaScript libraries
+# under its docs folder, and they are `vendored` too: they can be most of the files CodeWiki could read and many
+# times the code to translate, and CodeWiki spends hours on them before it writes one page. The libraries the code
+# does call can be several times the code to translate too. An agent that needs a copied library reads its files in
+# the source repo.
 DOC_ROLES = {
     "migrate": "the code to translate",
     "target": "code already in the target language that the translated code calls or is called by",
@@ -468,10 +464,9 @@ def sizes_line(s: dict) -> str:
 
 def mostly_context(s: dict) -> str:
     """Why what CodeWiki is given is worth a look ("" when it is not): the files the run does not translate weigh
-    more than the code it translates and the tests. Measured on the `src_view` of 99 old runs of about 25 repos:
-    6 runs of 3 repos were over (85 times, 2.2 times, 1.1 times) and each held copied code nothing translated
-    (web libraries, other projects' builds kept as benchmark input); the 93 others were under 0.5 times. Not said
-    when CodeWiki's endings cannot be told: images and data files would be counted as if it read them."""
+    more than the code it translates and the tests. Such a repo most often holds copied code nothing translates
+    (web libraries, other projects' builds kept as benchmark input). Not said when CodeWiki's endings cannot be
+    told: images and data files would be counted as if it read them."""
     code = sum(v["bytes"] for r, v in s["roles"].items() if r in TRANSLATED)
     other = s["bytes"] - code
     if not s["by_ending"] or other <= code:

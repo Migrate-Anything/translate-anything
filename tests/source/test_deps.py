@@ -771,8 +771,8 @@ def test_the_dependency_scan_reads_the_code_the_run_builds(pyws):
 def test_a_submodule_and_a_link_to_no_file_are_no_files_of_the_repo(tmp_path):
     """Git lists a submodule as one line for its whole folder, and a symbolic link as one line whatever it leads to.
     The list of the repo's files holds neither a submodule (checked out or not) nor a link to a folder or to
-    nothing; a link to a file stays. wabt (7 submodules under third_party/): `tak docs source` died copying
-    third_party/gtest as a file, and the analysis counted the folder as 7 files with no code."""
+    nothing; a link to a file stays. Before, `tak docs source` died copying a submodule's folder as a file, and the
+    analysis counted each submodule as a file with no code."""
     from helpers.submodules import with_submodules
 
     from tak.source.repo import listed, submodule_files, submodules
@@ -817,8 +817,8 @@ def test_a_walked_folder_does_not_list_the_git_file_of_a_checkout_inside_it(tmp_
 
 def test_what_the_code_names_inside_a_submodule_is_that_submodules_package(tmp_path):
     """A submodule is a dependency: an include no file of the repo answers that names a file inside one is its
-    package, with the lines that use it (wabt: `#include "picosha2.h"` was `local`, a quoted include, and the
-    library reached the deps step only by the analyst's word, with no use site). The repo's own file of the same
+    package, with the lines that use it (before, such a quoted include was `local`, and the library reached the
+    deps step only by the analyst's word, with no use site). The repo's own file of the same
     name is still the repo's; a submodule the code never names is declared and not imported."""
     from helpers.submodules import with_submodules
 

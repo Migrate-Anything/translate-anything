@@ -21,8 +21,8 @@ GONE_CONFIG = {k: "one agent owns a fix loop now and decides when it is done: no
 
 # Lines of code of the project (below) -> the size of one piece of it, in tokens of code: what `auto` stands for in
 # `leaf_token_budget` (what one unit may be) and in `leaf_min_tokens` (the smallest module of the docs' tree). In
-# lines: 2,000, 5,000, 10,000 and, from 500,000 lines up, 20,000, at about 12 tokens a line of code (measured 9.0
-# and 13.4 on two projects). The steps are a person's choice, not a fit.
+# lines: 2,000, 5,000, 10,000 and, from 500,000 lines up, 20,000, at about 12 tokens a line of code. The steps are a
+# person's choice, not a fit.
 SIZE_STEPS = ((50_000, 24_000), (200_000, 60_000), (500_000, 120_000))
 SIZE_TOP = 240_000
 SIZE_UNCOUNTED = 24_000                  # the unit budget of a project whose lines nobody counted
@@ -157,8 +157,8 @@ DEFAULT_CONFIG = {
         "mining": False,          # library / both: True = also find downstream repos that use the library
                                   # (source.dependents, e.g. GitHub) and turn them into cases. False (default):
                                   # acc.api.* units write API cases from the source repo itself (its headers, docs,
-                                  # examples). Off by default: of 13 library runs with it on, 6 got no repo
-                                  # case, one cloned 6 GB for none; what it finds beyond acc.api is not measured
+                                  # examples). Off by default: it often gets no repo case, and may clone
+                                  # gigabytes for none; what it finds beyond acc.api is not measured
         "api_batch": 4,           # acc.api.* units: API modules one unit writes cases for, at most
         "judge_threshold": 0.7,   # an llm-judged case passes at this score (0..1): not calibrated
         "cases_per_module": 3,    # library: stop mining a module once it has this many cases (a budget, not

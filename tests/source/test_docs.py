@@ -62,7 +62,7 @@ def test_codewiki_reads_the_code_and_what_it_works_with(ws, monkeypatch):
 
 def test_a_listed_path_that_is_no_file_is_left_out_and_named(ws, monkeypatch):
     """Git still lists a file that is gone from the disk. The copy CodeWiki reads leaves it out and the job says
-    so; it does not stop the docs (wabt: `tak docs source` died on a listed path that was a folder)."""
+    so; it does not stop the docs (before, `tak docs source` died on a listed path that was a folder)."""
     import subprocess
     roles(ws)
     subprocess.run(["git", "init", "-q", str(ws.source)], check=True)
@@ -112,9 +112,9 @@ def test_the_material_of_a_copied_project_is_not_read(ws):
 def test_another_projects_code_copied_in_is_not_read(ws):
     """`vendored` code is not given to CodeWiki, whatever the run does with it: a copy built next to the target
     (a native group), a copy in a language no native group takes (the docs site's theme), a copy a package
-    replaces. A copied project the run translates is read. A run of jsonnet (C++ to C#) had MathJax under
-    doc/third_party/ as `vendored`: 2,595 of the 2,845 files CodeWiki could read, and most of the docs' time and cost
-    went to them before one page was written."""
+    replaces. A copied project the run translates is read. Without this, a library copied under a docs folder can
+    be most of the files CodeWiki could read, and most of the docs' time and cost goes to them before one page is
+    written."""
     roles(ws)
     for f in ("vendor/zz/zz.c", "vendor/zz/zz.h", "doc/third_party/theme/theme.py", "third_party/yaml/yaml.c",
               "third_party/md5/md5.c"):
@@ -253,7 +253,7 @@ def test_a_module_of_tests_gets_no_plan(ws):
 
 def test_a_plan_may_not_write_another_stages_files(ws, monkeypatch):
     """A file in a generator's crate is the gen phase's (a file under the target's test folders is no longer looked
-    at: never seen in 79 runs)."""
+    at)."""
     from tak.units import gen
     plan(ws, "ROOT", {"target_module": "", "integration_files": INT["ROOT"]})
     monkeypatch.setattr(gen, "units", lambda w: {"gen.mktable": "tools/gen.py"})

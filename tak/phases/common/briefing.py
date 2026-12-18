@@ -33,8 +33,7 @@ def _paths(title: str, items) -> str:
 SUB_AGENTS = ("You may start sub agents, if your program has a tool for that, as many as you want and in whatever way "
               "you choose.\n")
 # The head of a master's "an agent worked on this before you" (tak/phases/common/brief_master.py `_again`, tak/phases/measure/brief_measure.py):
-# in a trial, three sessions of one agent were cut in the middle, and the agent sent after them found no word of
-# what was done.
+# an agent sent after a session cut in the middle found no word of what was done.
 AGAIN = ("\n## An agent worked on this before you\n"
          "Its session ended before the job was handed in (it was cut, or it came back without what the check asks). ")
 
@@ -64,10 +63,6 @@ def ran_last(rc: dict) -> str:
 # run: they rewrote, by hand and on the standard library, libraries the target's registry has a mature package for,
 # and said so ("the package would be the choice, but this run allows the standard library only"). Every rewrite is a
 # module of its own to plan, write and review, and code a library would have given tested.
-# Seen on one agent program (in four runs of one project, 13 of 29, 42 of 54, 34 of 58 and 11 of 20 rewrites gave
-# such a rule as their reason); not measured there with the words changed. Measured on Claude Code, whose agents
-# gave no such reason: a library with a mature package rewritten by hand 2 of 3 before, 2 of 3 after (no more wrong
-# than before).
 def layer_rule(ws: Workspace) -> str:
     std = "the standard library only, " if deps.std_only(ws) else ""
     return ("The target's rules on clean code (none of its forbidden constructs, no foreign-function calls, "
@@ -187,7 +182,7 @@ def _common(ws: Workspace, *, rules: bool = False, layer: str = "pointer") -> st
     of the boundary-designer's answer is shown: "full" for a unit that writes or builds the layer, "pointer" (one
     line: where the answer is) for the others, "own" for a builder that prints the designer's notes in its own
     text (ROOT's plan, the layer's review: they were printed twice). The lean form is the default, so a new builder
-    shows nothing it did not ask for. In real runs the full answer was 2.5 KB of two briefs in three."""
+    shows nothing it did not ask for."""
     prof = ws.profile
     if rules:
         _rules_hint(ws)

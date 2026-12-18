@@ -35,8 +35,7 @@ the variable the program's card names for it (`[harness.nicknames]`; tak/driver/
 set as the variable the card names (`compact_window`) by `tak models env`, for the driver and every agent. Claude
 Code knows the window of its own models only: for a model behind a gateway it takes a guess (1,000,000 tokens in
 2.1.330), and a session that never compacts dies when the gateway refuses a request. Set it well under the gateway's
-limit: a server may count more tokens than Claude Code does (about 14% more, once measured on DeepSeek). At least
-MIN_COMPACT_WINDOW.
+limit: a server may count more tokens than Claude Code does. At least MIN_COMPACT_WINDOW.
 `driver`: the effort of the headless driver the run scripts start (`claude -p --effort`); unset, `default.effort`
 (yours, else the built-in one). Without it the driver took the effortLevel of the machine's settings.json, so one
 command ran at two levels on two machines. Its model stays the scripts' --model flag.

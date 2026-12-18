@@ -155,7 +155,7 @@ def test_the_order_is_the_same_with_hints_on_and_off(ws):
 
 
 def test_a_file_codewiki_has_nothing_of_is_in_a_unit(ws, monkeypatch):
-    """lua: 20 of its 62 files (headers of macros, lctype.c) were in no unit and no one was told."""
+    """Files CodeWiki has nothing of (headers of macros) were in no unit and no one was told."""
     from tak.source import analyze
     files = ["src/eval.c", "src/eval.h", "src/lexer.c", "src/lexer.h", "src/main.c", "src/parser.c", "src/parser.h"]
     monkeypatch.setattr(analyze.base, "files_with", lambda w, *roles: files)
@@ -235,8 +235,8 @@ def _parent_writes_the_lexer(ws):
 def test_a_node_above_that_writes_the_file_of_a_node_with_no_source_is_the_one_sent_back(ws, monkeypatch):
     """A node with no source file of its own (a dependency facade) must keep a file of its own (plan.leaf_files), and
     no plan above can take it by `sources`; so when a unit of a node above writes its file, the plan above is sent
-    back, not the facade's, whatever their names (seen in a run: the facades' parent wrote one unit per facade file,
-    and every facade failed owned_once on all its tries). Protocol: hints off too."""
+    back, not the facade's, whatever their names (else, when the facades' parent writes one unit per facade file,
+    every facade fails owned_once on all its tries). Protocol: hints off too."""
     from tak.run import hints
     plan_calc(ws)
     _no_code(monkeypatch, "Lexer")

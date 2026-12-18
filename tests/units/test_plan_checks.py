@@ -118,7 +118,7 @@ def test_with_hints_off_a_bare_plan_is_accepted(ws, monkeypatch):
 
 
 def test_a_dependency_facade_that_writes_nothing_is_refused(ws, monkeypatch):
-    """Seen in a run: a facade leaf (no source file of its own) whose plan leaves its items to another node's file has no writer:
+    """A facade leaf (no source file of its own) whose plan leaves its items to another node's file has no writer:
     only a node's own units are given its contract, so the package's probe test does not build. It writes a file or a
     unit of its own, or the plan goes back (protocol, hints off too)."""
     from tak.run import hints
@@ -135,8 +135,8 @@ def test_a_dependency_facade_that_writes_nothing_is_refused(ws, monkeypatch):
 
 def test_a_facade_planner_is_told_to_write_a_file_and_what_dropped_holds(ws, monkeypatch):
     """The brief of a facade says it writes a file of its own, and that "dropped" holds names the source uses, not
-    the parts of the package the source never uses (seen in a run: six facades listed those, and plan.dropped then said each
-    is not in the source)."""
+    the parts of the package the source never uses (a facade that lists those is told by plan.dropped that each is
+    not in the source)."""
     from tak.phases.common import briefing
     from tak.source import deps
     monkeypatch.setattr(deps, "load_lock", lambda w: {"packages": {"PyYAML": {"strategy": "swap"}}})
@@ -150,8 +150,8 @@ def test_a_facade_planner_is_told_to_write_a_file_and_what_dropped_holds(ws, mon
 
 def test_an_internal_planner_is_told_its_children_plan_after_it_and_write_their_own_files(ws):
     """The planner of a node with modules below hears that they are planned after it and write their own files, so
-    a module below with no source file of its own (a facade) is not one of its units' work (seen in a run: the planner of the
-    facades' parent wrote a unit per facade file, and every facade's plan then failed on owned_once). A leaf's brief
+    a module below with no source file of its own (a facade) is not one of its units' work (else the planner of the
+    facades' parent writes a unit per facade file, and every facade's plan then fails on owned_once). A leaf's brief
     has no such line."""
     from tak.phases.table import brief
     plan_calc(ws)

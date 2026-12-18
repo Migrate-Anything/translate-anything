@@ -138,8 +138,8 @@ def run_ids(ws) -> dict[str, str]:
 def resolve(text: str, known: Iterable[str]) -> str | None:
     """The id an agent's words name: the words themselves, or a lint advice's `[id]` tag, or the word after a leading
     "lint" (`lint forbidden: ...`), the forms the verify command prints an advice in. None for anything else: an id
-    is never guessed out of a sentence. (Guessing was measured on 1,747 lines of 79 books: outside the lint forms
-    it placed one line, on the wrong hint.)"""
+    is never guessed out of a sentence (outside the lint forms a guess places next to nothing, and on the wrong
+    hint)."""
     t = one_line(str(text)).strip("`'\" ").strip()
     known = set(known)
     if t in known:

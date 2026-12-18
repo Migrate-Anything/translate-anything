@@ -67,7 +67,7 @@ from tak.units.route import Router
 # first (the step run again 5 times, before and after). Notes for who changes the code are in the module docstring.
 # "A case runs as `<the program's path> <args...>` ...", four lines under the case's keys: without them, the agent
 # that builds the measure searched the kit's code for the function that starts a case, to learn in which folder and
-# with which input its program runs (in four of seven runs); the counts are in tak/testing/schemas.py.
+# with which input its program runs.
 SCHEMA = r"""The differential test: the old and the new program run on the same inputs, and what the old one prints is the
 answer.
 
@@ -223,9 +223,8 @@ PROGRAM_FORM = '{"source": "<a path relative to the copy>", "target": "<a path r
 def programs_problems(cfg) -> list[str]:
     """What is wrong with the shape of the config's `programs`: the harness's check says it first and alone (every
     other reader takes such a config as one with no program, so its other problems would be of that)."""
-    # Not measured: these three sentences are printed only for a `programs` of another shape, which the step's agent
-    # was not seen to write. They came from reading the code: a list here (a kept suite's `programs` is one), or a
-    # program given as its path alone, raised in the check and in six other readers, with no receipt.
+    # A list here (a kept suite's `programs` is one), or a program given as its path alone, raised in the check and
+    # in six other readers, with no receipt.
     progs = cfg.get("programs") if isinstance(cfg, dict) else None
     if not progs:
         return []
@@ -435,7 +434,7 @@ def build(ws: Workspace, sides: tuple[str, ...] = DRIVER_SIDES) -> dict:
     The copy of the old code and its build are kept from one call to the next while the old side is the same
     (`side_key`: what the kept answers stand on too) and the copy is as its build left it (`_copy_stands`); the
     source step then says `kept`. Every harness check and every round copied the old code and built it again: on
-    a C++ repo with a copy of 156 MB that was the whole cost of a check that changed nothing."""
+    a large repo that was the whole cost of a check that changed nothing."""
     cfg = config(ws)
     key = side_key(ws, cfg)
     stands = _copy_stands(ws, cfg, key)

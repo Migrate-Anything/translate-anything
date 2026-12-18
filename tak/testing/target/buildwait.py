@@ -4,10 +4,9 @@ Many agents write one target at once. A unit's build check already tells its own
 (tak/run/build.py `scope_view`): an error in another unit's file fails that unit, not this one. The check of the tests
 a unit declares could not tell them apart. Where a test needs the whole build (one crate, one package, one binary
 that links every file), an error anywhere means no test of any unit runs, and "did not run" read as a failure of
-the unit that declared it. In one run two units ended with errors in their own files and a third changed a function
-other files call; from then on every unit that came back failed its check, 31 in a row over four hours, 36 of 44
-failures for files that were not the unit's. Each had lost a try and would have been sent to an agent again, to fix
-what it may not touch.
+the unit that declared it. Once a unit ends with errors in its own files, or changes a function other files call,
+every unit that comes back fails its check for files that are not its own. Each loses a try and would be sent to an
+agent again, to fix what it may not touch.
 
 So a declared test that does not run while the whole build fails outside the unit's files is the check
 `build.elsewhere`, and a receipt that fails on nothing else waits (tak/driver/dispatch.py `waiting`: its return is no
@@ -26,14 +25,14 @@ units it started, and the step sends the named units first. One hold per send of
 (`.tak/build/held.json`), so a file nobody fixes does not close a dispatch after every unit.
 
 The test command may do what the build check does not (it links the program, it compiles the test folder), so the
-tests can fail to build while the build check passes. In one run a unit called a function it declared and no file
-defined: every file compiled, and from then on no test program linked; 8 of the 8 units with tests that came back
-failed, 7 of them for a file that was not theirs. So when the build passes and a declared test does not run, the
-test command's output is read by the same reader as the build's (`load_errors`): errors in other units' files and
-none in the unit's own is `build.elsewhere` too (the receipt says `waits_on: tests`). The unit that owns the file
-may have passed its own check (it declares no test, so nothing built one): when the waiting units are checked
-again, a unit named whose receipt is ok fails the check `build.test_load` with the error's words
-(tak/phases/build/verify.py), and from then on its own check runs the tests that showed it.
+tests can fail to build while the build check passes. When a unit calls a function it declared and no file defines,
+every file compiles, and from then on no test program links: the units with tests that come back fail, most of them
+for a file that is not theirs. So when the build passes and a declared test does not run, the test command's output
+is read by the same reader as the build's (`load_errors`): errors in other units' files and none in the unit's own
+is `build.elsewhere` too (the receipt says `waits_on: tests`). The unit that owns the file may have passed its own
+check (it declares no test, so nothing built one): when the waiting units are checked again, a unit named whose
+receipt is ok fails the check `build.test_load` with the error's words (tak/phases/build/verify.py), and from then
+on its own check runs the tests that showed it.
 
 No language and no tool is named: where a test runs without the whole build, a declared test runs or fails as
 before and nothing here is reached. A target whose test command says its build errors in another shape than its

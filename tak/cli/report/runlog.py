@@ -12,8 +12,8 @@ Cost: a driver run's own count holds the exact cost per model for the whole sess
 tak/driver/programs/claude_code.py `driver_run`, and this module names no key of them). Each agent's share is split from it
 by its weighted tokens (from its transcript). The
 weights are Claude's price ratios (tak/driver/pricing.py `WEIGHTS`), the same for every model, so no price table is
-needed. Claude Code writes its `result` lines when its process ends (seen in a
-real log: all eleven on its last lines, with one total), so a run killed in the middle has none and is estimated:
+needed. Claude Code writes its `result` lines when its process ends, so a run killed in the middle has none and is
+estimated:
 the cost per weighted token seen in this workspace's other runs, else config `prices`; marked `estimated`.
 A model Claude Code has no price for (`costBasis: unknown`: a model behind a gateway, config `models.map`) is
 priced from its tokens with config `prices` (key = the model name, or a part of it); with no price there, Claude

@@ -348,11 +348,11 @@ def own_model(card: Card, ws, model: str | None, toolset: str | None) -> dict:
     the card (`nicknames`) pointed at it. The run's models are the user's to set (`tak models`), and a sub agent is
     started by its parent's program, with a model argument tak never sees.
 
-    With every agent of a run on a cheap model, the agent that owned the test-fix loop started one of its sub agents
-    with the model `opus`, and that one cost 86% of the loop's money. Tried on Claude Code 2.1.332, an agent on a
-    cheap model told to start a sub agent with the model `opus`: with no variable the sub agent ran on Opus; with
-    CLAUDE_CODE_SUBAGENT_MODEL set to the agent's model it still ran on Opus (the argument wins); with the
-    nickname's own variable pointed at the agent's model it ran on that model (the same for `sonnet` and `fable`).
+    Without them, in a run with every agent on a cheap model, an agent may start one of its sub agents with the
+    model `opus`, and that one can cost most of the step's money. On Claude Code, for an agent on a cheap model that
+    starts a sub agent with the model `opus`: with no variable the sub agent runs on Opus; with
+    CLAUDE_CODE_SUBAGENT_MODEL set to the agent's model it still runs on Opus (the argument wins); with the
+    nickname's own variable pointed at the agent's model it runs on that model (the same for `sonnet` and `fable`).
 
     None for an agent that starts no agents (its tool set, models.starts_agents: the variables also move the
     program's own small calls, so the others are left as they are), for one on the program's default model (no name

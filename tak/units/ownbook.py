@@ -68,11 +68,9 @@ def _files(ws: Workspace) -> list[Path]:
 def problems(ws: Workspace) -> list[str]:
     """What the book holds that no reader takes, one sentence a file: a broken record (left out whole), a record
     with entries that are no path (those entries left out)."""
-    # Agents that had typed a path wrong in `tak own` rewrote the book from their shell (the runs are told at
-    # tak/cli/who.py drop_files). A record broken that way gave the next reader a traceback ("KeyError: 'unit'"),
-    # at `tak who`, `tak own` and the plan's check alike, and the reader that lists who owns a file for a failed
-    # build swallowed it. These words are not measured: a step run again prints them only once an agent has broken
-    # a record by hand, which no rerun can be made to do
+    # Agents that had typed a path wrong in `tak own` rewrote the book from their shell. A record broken that way
+    # gave the next reader a traceback ("KeyError: 'unit'"), at `tak who`, `tak own` and the plan's check alike, and
+    # the reader that lists who owns a file for a failed build swallowed it.
     out = []
     for p in _files(ws):
         rec, _, wrong = _read(p)
@@ -138,7 +136,6 @@ def _clear(ws: Workspace, units) -> None:
             p.unlink()
         except OSError:
             continue
-        # Not measured: written only after an agent broke the book by hand (problems, above, tells of those runs)
         gone.append(f"the owners book's file {p} is removed: {wrong}, and no unit of the plan has its name, so "
                     "`tak own` could not mend it" + (f". It listed: {', '.join(listed[:10])}" if listed else ""))
     if gone:

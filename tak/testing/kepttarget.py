@@ -384,7 +384,7 @@ def _build_words(ws: Workspace, key: str, b: dict) -> dict:
         out["reason"] += (f" (errors in the suite's own test files that name what the old code hides from its users, "
                           f"members the layer does not give, are fixed in the suite's target build by {m['unit']}: "
                           f"it leaves those test files out, names their cases in target.json's `{NOT_BUILT}`, and "
-                          "the rest runs)")       # a few test files using hidden members stopped the whole build; not measured
+                          "the rest runs)")       # a few test files using hidden members stopped the whole build
     return out
 
 

@@ -5,7 +5,7 @@ that fails with no file of a unit named):
 1. the loop's first round is not on the disk: the measure is offered as a job;
 2. nothing fails in it and nothing waits for a judge: the loop is over, no agent is sent;
 3. the master is sent, a process of its own whatever route the run uses for its other agents (a session that owns
-   a loop is long, and may start sub agents: what a trial measured, tak/phases/common/master.py). A master sent again (its
+   a loop is long, and may start sub agents: tak/phases/common/master.py). A master sent again (its
    session was cut, or it came back without what its check asks) finds the result of a build of the code as it is
    now in its brief: tak runs that build first, as a job;
 4. the master is back, passed or out of tries: the loop is over. `history` reads every round the master measured

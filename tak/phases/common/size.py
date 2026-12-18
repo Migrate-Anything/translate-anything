@@ -13,8 +13,7 @@ from tak.core.util import now, read_jsonl
 from tak.driver.journal import append
 
 CUT = 30_000         # bytes: past this the agent's shell tool cuts what a command prints, and the agent reads a saved
-                     # file instead (seen on 10,081 briefs of 93 runs: the largest whole one 29,986, the smallest cut
-                     # one 30,002). A fact of the tool, the same for every repo.
+                     # file instead. A fact of the tool, the same for every repo.
 
 
 def path(ws) -> Path:

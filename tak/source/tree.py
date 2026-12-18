@@ -107,11 +107,10 @@ class ModuleTree:
     @cached_property
     def full_owner(self) -> dict[str, str]:
         """component id -> the node whose code holds it, for every component of the graph. The module tree lists only
-        some of a file's components (lua: 339 of 1,251; lvm.c's node, 87 tokens of 11,753), so one it does not list
-        goes to: the node of a listed component of its file that holds it (a method of a listed class), else the
-        node of the listed component of its file nearest to it (a file of one node is all that node's; a file
-        CodeWiki shared among nodes is cut where their components are), else ROOT (a file no module covers: ROOT's
-        own code when migrated)."""
+        some of a file's components, so one it does not list goes to: the node of a listed component of its file
+        that holds it (a method of a listed class), else the node of the listed component of its file nearest to
+        it (a file of one node is all that node's; a file CodeWiki shared among nodes is cut where their components
+        are), else ROOT (a file no module covers: ROOT's own code when migrated)."""
         own = dict(self.owner)
         listed: dict[str, list[tuple[int, int, str]]] = {}
         count: dict[str, dict[str, int]] = {}
@@ -275,7 +274,7 @@ class ModuleTree:
     def code_edges(self) -> dict[tuple[str, str], int]:
         """(a, b) -> how many times code of node a uses code of node b, over every component of the graph
         (full_owner; ROOT's own code left out: root_users). It holds module_edges' code edges and the ones from
-        components the module tree does not list (lua: 32 edges listed, 116 in all)."""
+        components the module tree does not list."""
         own = self.full_owner
         out: dict[tuple[str, str], int] = {}
         for cid, info in self.graph.items():

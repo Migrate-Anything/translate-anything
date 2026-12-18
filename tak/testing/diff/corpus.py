@@ -136,9 +136,8 @@ Such a program with any silent run
 fails the check, which names the inputs; `"silent_reason": {"<program>": "<why>"}` in config.json answers it.
 """
 
-# Default corpus budget: maximum runs and elapsed seconds. Measured on one repo (cmark C -> Rust):
-# 20,000 of 304,084 runs recorded in 23 s, a round in 17 s, and a 5,000-run sample already found all four byte bugs.
-# 300 s is a budget, not calibrated: it is a cap on a slow program, not a measured need.
+# Default corpus budget: maximum runs and elapsed seconds. 300 s is a budget, not calibrated: it is a cap on a slow
+# program, not a measured need.
 DEFAULT_BUDGET = {"runs": 20000, "seconds": 300}
 MAX_INPUT = 1 << 20        # bytes of one input
 MAX_OUTPUT = 256 << 20    # Maximum bytes per output stream; up to jobs() runs execute concurrently (util.CASE_OUTPUT_MAX).

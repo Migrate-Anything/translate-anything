@@ -44,8 +44,8 @@ from tak.core import lexical
 
 FILE = "syntax.scm"
 PIP = "pip install 'tree-sitter<0.26' 'tree-sitter-language-pack<0.9'"
-# py-tree-sitter versions that break: 0.26.0 frees memory twice in its query results (a random segfault on php-src's
-# headers, 11 runs in 20; 0 in 20 with 0.25.2)
+# py-tree-sitter versions that break: 0.26.0 frees memory twice in its query results (a random segfault; 0.25.2 does
+# not)
 BROKEN = ("0.26.",)
 KINDS = ("fn", "type", "const", "var", "field", "variant", "module", "macro")
 CAPTURES = frozenset({"import", "import.name", "import.full", "decl.symbol", "decl.type", "scope", "scope.name",
@@ -183,7 +183,7 @@ def _compile(grammar: str, text: str, notes: list, name: str):
         return None
     # each pattern's properties, read once: py-tree-sitter 0.26's pattern_settings hands back its own dict without
     # a reference of the caller's from the second call on, so reading it per match frees it under the query (a
-    # segfault, seen on php-src's headers)
+    # segfault)
     settings = [dict(q.pattern_settings(i) or {}) for i in range(q.pattern_count)]
     for i, props in enumerate(settings):
         if props.get("name"):
@@ -373,7 +373,7 @@ def _col(src: bytes, at: int, byte_col: int) -> int:
 
 def _errors(root) -> int:
     """The syntax errors the parser read past. A cursor walk: py-tree-sitter 0.26 crashes (a segfault while freeing)
-    once Node.children has cached its lists on a large tree with errors (seen on php-src's headers)."""
+    once Node.children has cached its lists on a large tree with errors."""
     if not root.has_error:
         return 0
     n, cur = 0, root.walk()

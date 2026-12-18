@@ -514,7 +514,7 @@ def test_a_suite_at_the_root_has_an_id_of_its_own():
 
 def test_a_runner_that_prints_its_time_is_not_flaky(ws):
     """php's run-tests.php prints the time it took: with check `exit`, only the exit code counts, so two runs that
-    print different times are the same run (231 of 257 .phpt cases were left out as flaky); stderr never counts."""
+    print different times are the same run (else nearly every case is left out as flaky); stderr never counts."""
     cfg = {"cases": [{"id": "time", "cmd": "echo took $(date +%N)", "check": "exit"},
                      {"id": "err", "cmd": "echo out; date +%N >&2", "check": "same"},
                      {"id": "clock", "cmd": "date +%N", "check": "same"}]}
@@ -956,8 +956,7 @@ def test_a_made_file_the_old_build_writes_is_made_again_by_the_target(ws):
 
 def test_the_files_of_a_git_submodule_are_not_files_the_old_build_wrote(ws):
     """The built copy of the source holds the submodules' files (a copy of the disk) and git lists none of them:
-    they are a dependency's, not new files the build wrote (wabt: 1258 of the 1261 "new" files were the
-    submodules')."""
+    they are a dependency's, not new files the build wrote."""
     import shutil
 
     from helpers.submodules import with_submodules

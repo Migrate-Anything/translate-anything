@@ -488,10 +488,10 @@ def test_same_mixed_build_failures_every_round_end_the_module_instead_of_a_respl
 
 
 def test_settings_cross_the_c_abi_and_a_missing_export_goes_to_the_export_layer(ws):
-    """inih: the tests build the C code with -D settings; the kept header forwards them to ini_parse_with_options,
-    which the plan never listed, so the Rust side did not export it and the hybrid-builder (who may not touch the
-    target) failed 3 times. Now the plan of a module with callers and settings lists the export that takes them, and
-    a mixed build that only lacks a target export goes to the unit that owns the export layer."""
+    """The tests build the C code with -D settings; the kept header forwards them to a function the plan never
+    listed, so the Rust side did not export it and the hybrid-builder (who may not touch the target) failed on every
+    try. Now the plan of a module with callers and settings lists the export that takes them, and a mixed build that
+    only lacks a target export goes to the unit that owns the export layer."""
     from tak.phases.build.verify import verify_plan
     root = str(ws.root)
     to_modules(ws)

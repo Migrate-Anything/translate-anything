@@ -77,8 +77,8 @@ def test_a_support_unit_asks_for_no_test_and_refuses_one_made_up(ws):
     testunits.register(ws, "t.tests_common.h", ["tests/common_check.rs"])
     r = testunits.verify_translation(ws, "t.tests_common.h")    # the analysis may be wrong about the file: advice
     assert r["ok"] and "but the runner sees 1 in your files" in r["lint"][0]["text"]
-    # a test unit with no test passes (the advice never spoke in 49 runs; a test file the map gives no case
-    # has no case for the rounds to run, which the measures count)
+    # a test unit with no test passes (a test file the map gives no case has no case for the rounds to run, which
+    # the measures count)
     (ws.target / "tests" / "eval.rs").write_text("mod common;\n")
     testunits.register(ws, "t.tests_test_eval.c", ["tests/eval.rs"])
     submit_map(ws, "t.tests_test_eval.c", {})

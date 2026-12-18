@@ -9,9 +9,8 @@ offers a job, `tak swarm run <label>` (`offer`): a job already has all a long st
 in the background, runs it with no time limit; `tak next` says `wait` while it runs). The job (`run`) does what the
 workflow did:
 - a unit starts once every unit it depends on has ended, however it ended (a failed dep does not hold it back);
-- at most config `swarm_agents` agents at once. 10 by default: in the driver logs of 88 old runs (a big repo, a
-  multi-language one, a small one) the Workflow tool never ran more than 10 agents at once, so the default gives the
-  machine the load it had;
+- at most config `swarm_agents` agents at once. 10 by default: the Workflow tool never ran more than 10 agents at
+  once, so the default gives the machine the load it had;
 - each agent gets the task every agent gets (tak/driver/task.py) and logs to `.tak/logs/agents/<label>/<unit>.jsonl`.
 And what the driver and its watchdog did around it:
 - an agent whose log and the run's files have not moved for `stall_minutes` is stopped, alone (the watchdog had to

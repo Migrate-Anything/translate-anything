@@ -193,12 +193,8 @@ def _order_note(ws, tree, node) -> str:
                     "it.")
     # The words about waits (from "Units are written at the same time" to "the unit waited for"): only the plan's
     # waits count, so the words say what a wait is for and what it costs. When every call edge of the source graph
-    # was a wait, the planner of a C++ repo with a dense call graph left most units in the chain the call graph
-    # made, and the units, which could run side by side, ran one after another. measured: wrong 0 of 5 on that
-    # repo's ROOT, 0 of 5 on two of its modules, 0 of 5 on ROOT of a JavaScript and of a small Python repo (wrong =
-    # the plan's waits cover the call graph: ROOT's longest chain of waits as long as the call graph's, 3 units or
-    # more; a module waits for every module it calls, 2 or more). No count without them: the words they replace
-    # described a rule under which the planner's own waits did not decide the order.
+    # was a wait, the planner of a repo with a dense call graph left most units in the chain the call graph made,
+    # and the units, which could run side by side, ran one after another.
     return ("\n### The units and their order are your answer\n"
             "Which units there are, which files each one translates, and which unit waits for which are yours to "
             "decide. The module tree is a draft. Units are written at the same time: a unit waits for another only "
@@ -368,7 +364,7 @@ def _plan(ws, tree, node, _r, finish: str = "") -> str:
                     'none>]' if decisions.active(ws) and decisions.answers(ws) else "")
         # the modules below plan after this one and write their own files: with no word of it, the planner of an
         # internal node with no code of its own wrote units for its children's files, and every child plan failed on
-        # owned_once. measured: wrong 5 of 10 without it, 0 of 5 with it.
+        # owned_once.
         below = (f" Each module below ({kids}) is planned after you, by its own planner, and writes its own files: "
                  "a unit of yours takes a module below only by taking its source files in `sources`, so a module "
                  "below with no source file of its own is never one of your units' work." if kids else "")

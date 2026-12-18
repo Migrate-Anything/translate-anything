@@ -88,17 +88,10 @@ fable = "ANTHROPIC_DEFAULT_FABLE_MODEL"
 #     waits longer on a single command (a long build) writes its words again. Needs Claude Code 2.1.242; an older one
 #     does not read the variable and runs as before. The agents that own a whole job have their own value
 #     (`toolset_env` below).
-#     Measured on Claude Code 2.1.330, an account on a plan, on one scaffold unit of a small run, 10 tries each way:
-#     without the line every cache write was the 1-hour kind (408,180 tokens), with it every one the 5-minute kind
-#     (429,233 tokens); the same tokens cost 19% less, and the agents took as many turns (17.5 and 18 in the
-#     middle). And in the transcripts of 60 saved runs of the Workflow route, whose 9,360 agents wrote the
-#     5-minute kind: 5.5% of the agents wrote their words again after a wait, and the 5-minute kind still cost about
-#     10% less than the 1-hour kind would have. It cost more in 3 of the 60 (by 3.6% at most), each with a target
-#     whose builds take long: there up to 30% of the agents waited near 10 minutes on a command.
 #   BASH_MAX_TIMEOUT_MS: the longest one shell command of an agent may run when the agent asks for it (Claude Code's
 #     own ceiling is 10 minutes). The agent that owns a fix loop runs the whole measure in one command
-#     (`tak check run <n>`): in a C++ to C# translation one measure took 7 to 11 minutes, and a second try at it
-#     could not end either. An hour; the default of a command that asks for no time stays Claude Code's.
+#     (`tak check run <n>`): a measure that takes longer than that ceiling is cut, and a second try at it cannot
+#     end either. An hour; the default of a command that asks for no time stays Claude Code's.
 [harness.env]
 CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS = "0"
 CLAUDE_CODE_PROMPT_CACHE_TTL = "5m"
@@ -111,16 +104,7 @@ BASH_MAX_TIMEOUT_MS = "3600000"
 #     minutes, with all it has read so far behind it: each such wait lets a 5-minute cache go, and the next question
 #     writes the whole conversation again where it would have read it (25 times the price of a read). The agents it
 #     starts keep the 5-minute kind (Claude Code's own rule for a sub agent; this variable is the main
-#     conversation's).
-#     Counted in the transcripts of 7 runs (7 repos of 3,000 to 18,000 source lines, 7 pairs of languages, all
-#     running on one machine at once): the 22 agents of this tool set waited over 5 minutes 63 times and wrote 22.6
-#     million tokens of cache, 16.5 million of them a conversation written again. One of them waited 501 seconds on
-#     one check with 549,000 tokens behind it: the next question cost 27 times what a cache read would have. At the
-#     1-hour kind their cache writes cost about half (that half is 5.7% of what the 7 runs cost). For every other
-#     tool set of those runs the 5-minute kind stayed the cheaper one or as cheap, as the 60 saved runs above said.
-#     The same count on 6 runs of the kit's small test repo: cheaper in 4, dearer in the 2 whose agent waited once
-#     or never (by a third, and by 60%: 2 against 1.25 times the input price is the most it can lose).
-#     Tried on Claude Code 2.1.333, an account on a plan, one short question each way: "1h" wrote the 1-hour kind,
-#     "5m" the 5-minute kind, and a question of one kind read the cache the other had written.
+#     conversation's). An agent that waits once or never pays more this way: 2 against 1.25 times the input price
+#     is the most it can lose.
 [harness.toolset_env.unit-master]
 CLAUDE_CODE_PROMPT_CACHE_TTL = "1h"

@@ -203,8 +203,8 @@ def _elsewhere_words(t: dict, said: str, outside: dict[str, list[str]]) -> str:
     where = "; ".join(f"{', '.join(fs)} (unit {uid})" for uid, fs in sorted(outside.items())[:buildwait.FILES_MAX])
     # The words of the check `build.elsewhere`. Without them an agent whose files built clean read "declared test
     # did not run (it does not build ...)" for every test it declared, was failed, and handed in a blocker that
-    # said other units did not compile: the check had no way to say so itself. Not measured on agents: the rule
-    # changed (the unit waits, no try is counted), and these words say the rule, as the words of `build.unplaced` do.
+    # said other units did not compile: the check had no way to say so itself. The words say the rule (the unit
+    # waits, no try is counted), as the words of `build.unplaced` do.
     return (f"declared test `{t['name']}` ({t['path']}){said} did not run: the build fails in files that are not "
             f"this unit's" + (f": {where}" if where else " (see the build's errors)") + ". Your files build clean, "
             "so this is not judged and your try is not counted: tak checks the unit again, with no agent, once the "
@@ -229,8 +229,8 @@ def test_load_problems(ws: Workspace, u: Unit, tests: list[dict], units: list[st
     who = f" (units {', '.join(units[:buildwait.FILES_MAX])})" if units else ""
     # The words of the check `build.test_load`. Without them the unit that owned such a file was done (its files
     # build, it declares no test that would be linked), the units that waited for it had nobody to wait for, and
-    # their tests never ran in this phase. Not measured on agents: the words say a rule that is new (a unit
-    # answers for what the test command finds in its files), as the words of `build.elsewhere` do.
+    # their tests never ran in this phase. The words say the rule (a unit answers for what the test command finds
+    # in its files), as the words of `build.elsewhere` do.
     return [checks.fail(ws, "build.test_load", f,
                         f"{f} is this unit's, and the tests of other units{who} cannot be built with it: the "
                         f"build check passes, the test command (`{cmd}`) does not. Its error in your file: "

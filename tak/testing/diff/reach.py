@@ -104,7 +104,7 @@ def api_rows(ws: Workspace) -> list[dict]:
         return []
     layer = _layer_files(ws)
     # a layer file's own folder, in a target whose module file keeps its parts there (the profile's module_dir:
-    # Rust's src/bin/bridge.rs and src/bin/bridge/; PHP -> Rust, 94 rows of the bridge's dispatch.rs, one per PHP
+    # Rust's src/bin/bridge.rs and src/bin/bridge/; PHP -> Rust, the rows of the bridge's dispatch.rs, one per PHP
     # name, next to the library's own). In any other target that folder is a package of its own.
     module_dir = bool(getattr(ws.profile.target, "module_dir", False))
     exts = tuple(getattr(ws.profile.target, "exts", None) or ())      # none known: every file is the target's
@@ -290,7 +290,7 @@ def _sh(ws: Workspace, cmd: str, env: dict | None = None, key: str = "reach") ->
 
 # Read coverage reports every CHUNK runs, accumulate hits, then remove per-process files.
 # An entry is reached if any chunk reaches it, bounding storage without changing coverage results.
-# 1000 is not calibrated: it bounds the files on disk (one per process under V8: 19,008 runs left 16,694 files, 2.8 GB).
+# 1000 is not calibrated: it bounds the files on disk (one per process under V8).
 CHUNK = 1000
 
 

@@ -18,7 +18,7 @@ from tak.testing import (
 # The compatibility layer must provide the names used by a kept suite.
 # "names their cases in target.json's `not_built`": the cases of a file left out had no place to be named, so they
 # came back to a fixer each round as a command that stopped part way. A change of the protocol (where the agent
-# writes), not of a judgment; not measured: no old run has a suite with such a file among its cases.
+# writes), not of a judgment.
 PUBLIC_NAMES_NOTE = ("The old tests use the old code's public classes, types and functions: they build them, check "
                      "the type or class of what they return, replace a method with a test double (a stub, a mock). "
                      "The layer gives those same names in the old language around the new code; an empty class or a "

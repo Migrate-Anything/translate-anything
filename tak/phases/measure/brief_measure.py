@@ -1,15 +1,13 @@
 """The brief of the master of the measure (tak/phases/measure/measure.py): one agent that builds what the new code is measured
 with, sent twice: early for the half the old code alone gives, late for the half that needs the new code.
 
-The text is the one a trial ran on a copy of an old run (a small program, one agent per half on the cheap tier,
-each with these words in place of the tests phase's chain of steps; both built a measure that ran, the early
-one touched nothing of the target, no answer was written by hand, and the late one started four sub agents for
-twelve test files with no word asking for it). The trial named the program's two languages and the parts of that
-one run; here the head every brief has names the languages, and the parts are listed from the run
-(`measure.parts`). What was added to the trial's words has its own comment. The brief says what the measure is, the
-one rule (an answer comes from the old code), and how to hand in. It says nothing of how to build a measure: that is
-the agent's, and the pages it points at (the briefs of the units that wrote each part before: `tak brief tests
-<part>`) hold the formats and the commands. They are not copied in: together they are about 48 KB.
+The text is the one a trial ran, one agent per half, each with these words in place of the tests phase's chain of
+steps. The trial named the program's two languages and the parts of its run; here the head every brief has names the
+languages, and the parts are listed from the run (`measure.parts`). What was added to the trial's words has its own
+comment. The brief says what the measure is, the one rule (an answer comes from the old code), and how to hand in. It
+says nothing of how to build a measure: that is the agent's, and the pages it points at (the briefs of the units that
+wrote each part before: `tak brief tests <part>`) hold the formats and the commands. They are not copied in: together
+they are about 48 KB.
 
 Every sentence is one an agent reads: a change to it is measured first (the step run again 5 times, before and after
 the change).
@@ -186,9 +184,9 @@ def _stop(ws: Workspace, phase: str) -> str:
         f"Keep `{status}` up to date: what is built and checked, what is half done. If your session is cut, the "
         "agent sent after you starts from it.\n"
         "\n## When you stop\n"
-        # The trial's words, with the kit's way to hand in (the trial's agents only replied). In the trial the late
-        # agent wrote both files into the early agent's folder (once, in one try: no word was added for it); the
-        # check reads this folder and says so when the file is not there.
+        # The trial's words, with the kit's way to hand in (the trial's agents only replied). A late agent may write
+        # both files into the early agent's folder (no word was added for it): the check reads this folder and says
+        # so when the file is not there.
         + ("Stop when every part the old code alone can give is in place and you would trust this measure to judge "
            "the new code, or when what is left cannot be built from the old code alone. " if early else
            "Stop when the measure runs on the new code and you would trust what it says, or when what is left "
@@ -199,8 +197,8 @@ def _stop(ws: Workspace, phase: str) -> str:
            else "; and one line for each failure of the last round that you say is the measure's and could not "
                 "fix. ")
         + f"Then run `tak verify master {phase} --ws {ws.root}`"
-        # Added for the kit, a design choice with no wrong decision of an agent behind it: the trial's
-        # late agent ran neither the runner's check of the maps nor the reach measure, so the check runs them.
+        # Added for the kit, a design choice with no wrong decision of an agent behind it: a late agent left to
+        # itself may run neither the runner's check of the maps nor the reach measure, so the check runs them.
         + (" (it also runs tak's own measures of your measure, which can take as long as a round, and prints "
            "what they find, once)" if measure.last_send(ws, phase) else "")
         + ", and hand in your result as your task says"

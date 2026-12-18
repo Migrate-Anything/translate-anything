@@ -367,9 +367,7 @@ def _harness_source(ws, tree) -> str:
     # source's own tests can all pass on the new code while tests no run saw fail, many for what a caller does to
     # an object and not for a value (a member with no setter, a class that is no base type, a copy handed back for
     # the object stored). The drivers printed only what the functions return: no member assigned or deleted, no
-    # weak reference taken. measured: wrong 4 of 4 without the hint (a fifth try wrote no driver), 2 of 5 with it
-    # (right = a driver that does two kinds of these things to the library's objects, and a case uses them); kept
-    # by a design choice, the two wrong tries being the cheap tier's. A driver that asked found real differences.
+    # weak reference taken. A driver that asked found real differences.
     if (use := ws.profile.source.caller_use) and callers.callers(ws):
         hints.offer(ws, "harness.caller_use", use, f"the {ws.profile.source.lang} profile's caller_use",
                     "What code that calls a library in this language does with its objects besides calling them. A "

@@ -155,8 +155,7 @@ def lang_problems(ws: Workspace, p: Path, lg: str) -> tuple[list[str], dict]:
         probs.append(f"import_form must be one of {', '.join(FORMS)}")
     # One check and one sentence for a regex field, the loader's (profilecheck). This check had words of its own
     # ("<field> does not compile: ..."), missed two fields the loader checks (write_call, manifest_deps[].block),
-    # and raised TypeError on a field that was a list. Not measured: the sentence is printed only for a drafted
-    # field that is no regex, which a trial of the step cannot be made to write
+    # and raised TypeError on a field that was a list.
     probs += profilecheck.regex_problems(s)
     if s.test_list:
         tl = s.test_list
