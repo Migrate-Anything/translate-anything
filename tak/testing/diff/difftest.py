@@ -282,7 +282,7 @@ def target_files_problems(ws: Workspace, cfg: dict) -> list[str]:
 
 def measure_owner(ws: Workspace, rel: str) -> str | None:
     """The program of the harness whose `target_files` hold this path of the target (a file, or one under a folder
-    it names): a file only the measure has, never a unit's (`tak own` refuses it). None when no program names it."""
+    it names): a file only the measure has, never a unit's. None when no program names it."""
     cfg = config_or_empty(ws)
     for name, p in programs(cfg).items():
         tf = p.get("target_files") if isinstance(p, dict) else None
@@ -622,7 +622,7 @@ def _round_cases(ws: Workspace, n: int) -> dict:
         if r.get("ok"):
             return run_cases(ws, n)
         trust.record(ws, "testfix", f"difftest.recheck_{n}",
-                     [f"round {n}: the harness, blocked by the target build in the tests phase, checked again: "
+                     [f"round {n}: the harness, blocked by the target build before, checked again: "
                       + "; ".join(str(e)[:300] for e in r.get("errors") or [])[:600]],
                      next="its cases are not run this round", kind="testfix.difftest_rechecked")
     why = "the difftest harness is not verified: its cases are not run"
@@ -802,12 +802,11 @@ class _SourceRuns:
             self.add(c, self.measure(c, name, env))
 
 
-def source_check(ws: Workspace, last: bool = False, stats: dict | None = None) -> tuple[list[str], list[str]]:
+def source_check(ws: Workspace, stats: dict | None = None) -> tuple[list[str], list[str]]:
     """Every case twice on the (built) source copy. A case whose two runs differ in what it compares
     (`flaky`), or that could not start or never ended both times (`did_not_run`), is not an answer: both runs are saved
     (`tak show source:diff:<id>`) and the harness-builder fixes it or answers it in the config's `cannot_run`
-    (tak/testing/answers.py); `last`: its tries are used up, so a case not answered is left out of each round as
-    unanswered. A case with one answer is tried with each stand-in (weak), and counted per program (`ran`), with
+    (tak/testing/answers.py). A case with one answer is tried with each stand-in (weak), and counted per program (`ran`), with
     those where the old code failed (`fails`, tak/testing/diff/reach.py). Written to source_check.json; a case that
     did not give one answer, unchanged on the same build since the last check, is not run again (its log stands).
     What each case gave is written as it comes (`rows_path`) and kept once the check ended: the next check runs
@@ -830,7 +829,7 @@ def source_check(ws: Workspace, last: bool = False, stats: dict | None = None) -
     counted: dict[str, dict] = {"ran": {}, "fails": {}, "wrote": {}}   # per program: settled cases, the old code
                                                                          # failing, files written no case compares
 
-    unwritten: list[str] = []          # a listed file the old program did not write: back while tries are left
+    unwritten: list[str] = []          # a listed file the old program did not write
 
     def go(env):
         recs, weak, ran, checked = {}, [], set(), {}
@@ -869,17 +868,15 @@ def source_check(ws: Workspace, last: bool = False, stats: dict | None = None) -
             counted["fails"][name] = counted["fails"].get(name, 0) + int(bool(row["failed"]))
             for w in row["wrote"]:
                 counted["wrote"].setdefault(name, {})[w] = counted["wrote"].get(name, {}).get(w, 0) + 1
-            if not last:
-                unwritten.extend(f"case {c['id']}: expect_files `{f}`: the old program wrote no such file in this "
-                                 "case (a wrong path? list what this case's run writes, in its folder)"
-                                 for f in row["missing"])
+            unwritten.extend(f"case {c['id']}: expect_files `{f}`: the old program wrote no such file in this "
+                             "case (a wrong path? list what this case's run writes, in its folder)"
+                             for f in row["missing"])
             if kind := row.get("weak"):      # kept with its record: a round reads it there and runs no stand-in again
                 why = row["why"]
                 recs[c["id"]] = {"id": c["id"], "sha": _sha(c), "weak": kind, "why": f"weak: {why}"}
-                if not last:
-                    weak.append(checks.fail(ws, "diff.normalize", c["id"], f"case {c['id']}: weak: {why}",
-                                            unit="difftest.harness") if kind == normalize.ERASED
-                                else f"case {c['id']}: weak: {why}")
+                weak.append(checks.fail(ws, "diff.normalize", c["id"], f"case {c['id']}: weak: {why}",
+                                        unit="difftest.harness") if kind == normalize.ERASED
+                            else f"case {c['id']}: weak: {why}")
         return recs, weak, ran, checked
     recs, weak, ran, checked = with_stubs(ws, go)
     if stats is not None:
@@ -890,7 +887,7 @@ def source_check(ws: Workspace, last: bool = False, stats: dict | None = None) -
     if not probs:
         uns = {i: r for i, r in recs.items() if r.get("state")}      # a weak case gave an answer: it is not answered
         probs = answers.settle(ws, "diff", [e for e in crs or [] if isinstance(e, dict)], uns, ran, "difftest",
-                               unit="difftest.harness", full=True, last=last,
+                               unit="difftest.harness", full=True,
                                fix="its args, files, `normalize` or `timeout`; a source program that cannot start "
                                    "needs a #! line and the exec bit, or a wrapper script, set by source_build",
                                every="both runs of each: `tak show source:diff:<id>`")
@@ -1059,7 +1056,7 @@ def weak_checked(ws: Workspace, cfg: dict) -> dict[tuple[str, str], bool]:
 
 def left_out(ws: Workspace) -> dict[str, dict]:
     """case id -> its `left_out` ({kind, why}) from the last source check, for the cases whose definition is the
-    same: an answer of `cannot_run`, or unanswered once the harness-builder's tries were used up."""
+    same: an answer of `cannot_run`."""
     d = read_json(check_path(ws), default={}) or {}
     shas = {c["id"]: _sha(c) for c in cases(ws)}
     return {i: r["left_out"] for i, r in (d.get("cases") or {}).items()

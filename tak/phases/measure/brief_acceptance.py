@@ -13,7 +13,6 @@ from tak.source.depscan import glob_files
 from tak.source.tree import ROOT, component_file
 from tak.testing import acceptance, answers, normalize, schemas, standin
 from tak.testing.diff import difftest
-from tak.testing.target import review
 
 
 # ---------------------------------------------------------------- acceptance tests
@@ -264,42 +263,6 @@ def _api(ws, tree, uid, _r) -> str:
     """acc.api.<n>: the API cases of a few modules."""
     _, fin, split, docs = _frame(ws, tree, uid)
     return _api_unit(ws, tree, uid, split, docs, fin)
-
-
-def _review_cases(ws, tree, uid, _r) -> str:
-    """acc.review.<unit>: the cases of the code review's findings that name an input."""
-    _, fin, _, _ = _frame(ws, tree, uid)
-    return _review_unit(ws, uid, fin)
-
-
-def _review_unit(ws, uid, fin) -> str:
-    """acc.review.<unit>: cases from the review's findings on a unit that name an input."""
-    fs = review.case_findings(ws).get(uid)
-    if fs is None:
-        raise TakError(f"unknown acceptance unit {uid}")
-    rows = "".join(f"- `{f['function']}` ({f['verdict']}): {f.get('reason', '')}\n  input the reviewer named: "
-                   f"{f['input']}\n" for f in fs)
-    return "".join([
-        f"# Acceptance cases from the review's findings: `{uid}`\n", _common(ws),
-        ("\nA reviewer read these source functions next to the target code and found them hollow (the target item "
-        "exists but does not do the work) or missing. "
-        # Was "The unit was sent back to its implementer and still has them": no unit is sent back after the review
-        # any more, and nobody has worked on the findings when this page is read. No error behind the change.
-        "Nobody has worked on them yet: the test loop after the tests fixes the code. "
-        "Turn each finding into a case that runs the input the reviewer named on the source, so that the fix round "
-        "has a failing test to make pass.\n" + rows),
-        ("\nFor each function write one case (a `cli` or `snippet` case, as the rules below say) that runs that "
-        "input through the program or the library, prints what it got in a plain, stable way, and reaches the "
-        "function. Check on the old code first (a scratch copy or the old build, never build in the source) that the "
-        "input does what the reviewer says. Each case says which finding it comes from: "
-        "`\"review\": {\"function\": \"<file>::<name>\"}` (keyed as listed), and "
-        "`\"from\": [\"<file>:<line>\", ...]`, lines of the source where the function is defined or called "
-        "(tak checks that the function's name is on them). `covers.modules` names the module of the function (a "
-        "name of module_tree.json).\n"),
-        ("If an input cannot be run from outside (it needs a state only the program's inside can make), write why "
-         f"(at least a sentence) to `{acceptance.base.api_notes_path(ws, uid)}` as "
-         '`{"<file>::<name>": "<why>"}`.\n'),
-        _acc_weak_note(ws, uid), _acc_rules(ws), fin])
 
 
 def _api_unit(ws, tree, uid, split, docs, fin) -> str:

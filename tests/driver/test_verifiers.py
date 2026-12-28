@@ -16,6 +16,7 @@ from tak.phases.analyze import kinds as analyze_kinds
 from tak.phases.build import kinds as build_kinds
 from tak.phases.common.record import Check, Kind
 from tak.phases.common.send import _settle
+from tak.phases.measure import kinds as measure_kinds
 from tak.run.ws import ModuleWorkspace
 
 
@@ -35,19 +36,16 @@ def test_a_unit_with_no_row_is_an_error_before_anything_runs(ws, capsys):
     with pytest.raises(TakError):
         table.check_of("nosuchphase", "x")
     assert table.check_of("testfix", "master").check.verb == "master"            # a fix loop's one agent
-    assert table.check_of("review", "Lexer").check.verb == "review"
+    assert table.check_of("scaffold", "Lexer").check.verb == "scaffold"
     assert tak("settle", "nosuchphase", "x", "--ws", str(ws.root)) == 2
     assert tak("settle", "plan", "--ws", str(ws.root)) == 2                      # no unit named
     assert "no check is known" in capsys.readouterr().out
 
 
 def test_the_agents_own_check_and_the_settle_are_the_same_row(ws):
-    """The places the tables disagreed: an implement batch is one build (`batch`), and the unit `tak verify` names
-    is the one settle checks."""
+    """The unit `tak verify` names is the one settle checks."""
     row, phase, uid = table.by_cli(ws, "master", "testfix", [])
     assert (phase, uid) == ("testfix", "master") and row is table.check_of("testfix", "master").check and not row.slow
-    row, phase, uid = table.by_cli(ws, "implement", "Lexer", [])
-    assert row is table.check_of("implement", "Lexer").check and row.batch is not None and row.slow
     assert table.by_cli(ws, "harness", "source", [])[1:] == ("tests", "difftest.source")
     assert table.by_cli(ws, "harness", "", [])[1:] == ("tests", "difftest.harness")
     assert table.by_cli(ws, "kept", "kept.tests", [])[0] is table.check_of("tests", "kept.tests").check
@@ -58,20 +56,21 @@ def test_the_agents_own_check_and_the_settle_are_the_same_row(ws):
         table.by_cli(ws, "master", "", [])                                   # usage: a phase
 
 
-def test_fast_checks_run_in_place_and_the_slow_ones_of_a_batch_go_in_one_job(ws):
-    """A scaffold unit's check reads its files; the gate builds the skeleton. Both returned without a receipt: the
-    first is checked inside `tak next`, the second is the job's, named in its command."""
+def test_fast_checks_run_in_place_and_the_slow_ones_go_in_one_job(ws):
+    """A scaffold unit's check reads its files; a harness's builds the old code. Both returned without a receipt: the first
+    is checked inside `tak next`, the second is the job's, named in its command."""
     plan_calc(ws)
-    for u in ("Lexer", "Parser", "gate"):
+    for u in ("Lexer", "Parser"):
         ws.bump_attempt("scaffold", u)
-    assert not table.slow("scaffold", "Lexer") and table.slow("scaffold", "gate")
-    a = _settle(ws, "scaffold", ["Lexer", "Parser", "Evaluator", "gate"], build_kinds.SCAFFOLD)
+    assert not table.slow("scaffold", "Lexer") and table.slow("tests", "difftest.source")
+    assert _settle(ws, "scaffold", ["Lexer", "Parser", "Evaluator"], build_kinds.SCAFFOLD) is None
     assert ws.receipt("scaffold", "Lexer") is not None and ws.receipt("scaffold", "Parser") is not None
     assert ws.receipt("scaffold", "Evaluator") is None                           # never sent: nothing to settle
-    assert a["action"] == "job" and a["cmd"] == f"tak settle scaffold gate --ws {ws.root}"
-    assert ws.receipt("scaffold", "gate") is None
-    assert run_job(a) == 0 and ws.receipt("scaffold", "gate") is not None        # a failed check is no failed job
-    assert _settle(ws, "scaffold", ["Lexer", "Parser", "Evaluator", "gate"], build_kinds.SCAFFOLD) is None
+    ws.bump_attempt("tests", "difftest.source")
+    a = _settle(ws, "tests", ["difftest.source"], measure_kinds.HARNESS_SOURCE)
+    assert a["action"] == "job" and a["cmd"] == f"tak settle tests difftest.source --ws {ws.root}"
+    assert ws.receipt("tests", "difftest.source") is None
+    assert run_job(a) == 0 and ws.receipt("tests", "difftest.source") is not None    # a failed check is no failed job
 
 
 def test_the_unit_ids_go_in_the_jobs_command_whatever_they_are(ws, monkeypatch):
@@ -145,7 +144,7 @@ def test_only_a_broken_file_is_turned_into_a_receipt(ws, monkeypatch):
 
 
 def test_a_batch_that_meets_a_broken_file_fails_that_unit_alone(ws, monkeypatch):
-    """One run checks a whole batch (implement: one build). When it stops on one unit's file, each unit is checked
+    """One run checks a whole batch (one build for all). When it stops on one unit's file, each unit is checked
     on its own: the broken one fails, the others get the receipt they would have had."""
     calls = []
 

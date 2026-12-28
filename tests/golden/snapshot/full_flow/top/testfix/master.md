@@ -1,4 +1,4 @@
-# Fix loop `testfix`, unit `master`: make the new code pass the measure
+# The new code, unit `master`: write it until it does what the old code does
 Workspace: `<ws>` (always pass `--ws <ws>` to tak)
 Source repo (READ-ONLY): `<source>`
 Target repo (write here): `<ws>/target`
@@ -13,21 +13,35 @@ When you run the old or the new program yourself to look at a case, give it a ti
 Its session ended before the job was handed in (it was cut, or it came back without what the check asks). The code and the rounds it measured are as it left them. Read `<ws>/.scratch/testfix.master/status.md` first, if it is there: it says what was fixed and what was half done.
 
 ## Your job
-A program was rewritten in another language. The new code is in `<ws>/target`. The old code is in `<source>` (read-only). A measure compares the new code with the old code, and some of its cases fail. Make the new code pass the measure.
+A program is being rewritten in another language. The old code is in `<source>` (read-only). The new code is in `<ws>/target`: now a skeleton, files with the signatures the parts call each other by and a stub in place of each body. You own the writing of it, until the new program does what the old one does.
 
-You are in charge of the whole job. You decide what to look at, what to fix and in what order. You may start sub agents, if your program has a tool for that, as many as you want and in whatever way you choose.
-The job is every failing case. A case that fails because a part of the old program is not in the new code yet is one of them: that part is yours to write, however large it is. When it is more than you can write in one session, split it and have sub agents write the pieces.
+You are in charge of the whole job. You decide what to write first, what to give to others and in what order. Nobody comes after you to finish it.
 
-The files you own: every file under `<ws>/target`, and the measure's own cases, commands and test files (below). No other unit works while you do.
+Get the program to build, start and answer one real input early, before most bodies are written, and keep it so. What breaks between two parts shows only when the whole runs, and it is yours whichever part it is in.
+
+The files you own: every file under `<ws>/target`, and the measure's own cases, commands and test files. The skeleton and the plan are a start, not a contract: change a signature, a file's place or the split when they are what is wrong.
+
+## What is there
+- The plan of each part, with what it must keep of the old code: `<ws>/.tak/plan/`.
+- What the old program does, module by module: `<ws>/.tak/source_docs/`.
+- The map of the work, `<ws>/.tak/work/map.json`: each part, the source files it translates, its target files, who is at it. `tak map show --ws <ws>` prints it, with the stub bodies and missing files tak counts in each part now. Keep it true: `tak map set --ws <ws> <<'EOF'` with `{"parts": {"<id>": {"state": "done"}}}` changes the fields you give (`sources`, `files`, `who`, `state`: open, doing or done, `note`), adds a part with a new id, and takes one away with `null`. A source file must be in a part, or in `dropped` with why (`{"dropped": {"<source file>": "<why>"}}`).
+- `tak build --ws <ws>` builds the whole and prints the errors.
+
+## Your team
+Write yourself what holds the parts together. Give the rest to agents that work at the same time as you:
+- `tak team give <name> [--part <id> ...] [--after <name> ...] --ws <ws> <<'EOF'` with the work in your words. tak starts an agent for it. It sees this text, the parts you name, and the repos; it does not see your session. Say what to write, what it must hold to, and how it knows it is done. `--after`: it starts when that one has ended.
+- `tak team wait --ws <ws>` waits until one ends and prints what it said. It comes back after a short while with `running` when none did: run it again, or do work of your own.
+- `tak team list --ws <ws>` prints them all; `tak team stop <name> --ws <ws>` stops one. `give` with the name of one that has ended goes on in its session: use it to send work back to the agent that knows it.
+At most 10 work at once; more wait in line. Give two agents no file in common. Read what they wrote before you build on it: an agent's word that a thing works is not a measure.
+Use this team, not sub agents of your own program, for work that writes files.
 
 ## The measure
-- `tak check run <n> --ws <ws>` runs the whole measure on the code as it is now and prints a summary. `<n>` is a round number. Round 0 has already been run. A round's results are kept, and running the same number again only reads them back: use a new number (1, 2, ...) every time you measure.
-- `tak check failing <n> --ws <ws>` prints the failing cases of round `<n>`: one key per case, grouped by the part of the measure it belongs to, and the totals of each part.
-- `tak show <key> --round <n> --ws <ws>` prints the whole output of one failing case.
-- `tak check again <n> --ws <ws>` runs the failing cases of round `<n>` on the old code once more and prints the ones the old code now answers otherwise, with both outputs: such a case's recorded answer does not hold.
-- The results of a round are also in files: `<ws>/.tak/tests/results_<n>.json`, `<ws>/.tak/difftest/results_<n>.json`.
-- To run only a part of the measure yourself, use the commands the measure uses. They are in its own files (`<ws>/.tak/difftest/config.json` and `<ws>/.tak/difftest/cases/`) and in the logs that `tak show` prints.
-- Two facts about `tak check run <n>`. Only one may run at a time in this workspace. And while it runs, it puts back every file under `<ws>/target` that changes, so an edit made during a run is lost. Each run also commits `<ws>/target` (tag `tak/test-round-<n>`).
+It compares the new program with the old one: the differential test, the acceptance cases, the source's own tests.
+- `tak check run <n> --ws <ws>` runs all of it on the code as it is. `<n>` is a round number, 2 next; use a new one every time you measure. It takes long: while you work on one thing, run that thing alone.
+- `tak check failing <n> --ws <ws>` prints the failing cases of a round; `tak show <key> --round <n> --ws <ws>` one case whole.
+- `tak check again <n> --ws <ws>` runs a round's failing cases on the old code once more: a case the old code answers otherwise now has an answer that does not hold.
+- The commands and cases of each part, to run one alone, are in `<ws>/.tak/difftest/config.json` and `<ws>/.tak/difftest/cases/`; the results of a round in `<ws>/.tak/tests/results_<n>.json`, `<ws>/.tak/difftest/results_<n>.json`.
+- One round runs at a time, and it puts back every file under `<ws>/target` that changes while it runs, so tak starts none while an agent of your team is at work. Each round commits the target.
 
 ## The one rule
 The answers of the measure come from the old code. Never write an answer by hand, and never change the old code. Everything else is yours to change when it is what is wrong: the new code, and also the measure's own cases, commands and test files.
@@ -37,43 +51,19 @@ The answers are these files: `<ws>/.tak/difftest/corpus/`, `<ws>/.tak/difftest/s
 The expected values inside the translated test files under `<ws>/target` came from the old program's own tests. Change one only when the old code, run by you, shows a different value.
 
 ## As you work
-Each time a group of work is done, write `<ws>/.scratch/testfix.master/status.md` again: what you fixed, the last round you measured, and what is half done. If your session is cut, the agent sent after you starts from that file.
+Each time a group of work is done, write `<ws>/.scratch/testfix.master/status.md` again: what works, what you found out that the code does not say, and what is half done. If your session is cut, the agent sent after you starts from that file.
 
 ## When you stop
-You are done when every case passes. A case may be left only when nothing you may change makes it pass; that its fix is large, or not written yet, is no such reason. Write `<ws>/.scratch/testfix.master/left.md`: one line for each case that still fails in the last round you measured, with its key and what keeps it from passing. Then run `tak verify master testfix --ws <ws>`, and hand in your result as your task says.
+You are done when `tak verify master testfix --ws <ws>` prints "ok": true. It looks for itself: the new code builds, no stub body is left, every part of the measure is in place, the last round ran on the code as it is, and no case fails.
+The cases are a sample. When all of them pass, run the old and the new program side by side on inputs no case has: wrong arguments, a missing or broken file, an empty input, options together. A difference is work left: fix it, and add it as a case.
+A case, or a part of the measure, may be left only when nothing you may change makes it pass; that its fix is large, or not written yet, is no such reason. Name those in `<ws>/.scratch/testfix.master/left.json` (`tak schema left` prints its format): the failing cases by their keys and the parts as `part:<id>`, in groups by cause, each with why and the kind of that cause.
+When to stop is your choice: once you hand in, tak sends nobody on with this job, and the code is delivered as it is. When the check still fails then, the run is reported as not finished.
 
 ## Where things are
 The kit (read only) is `<kit>`: every `tak/...` file this brief names is under it.
 
 ## Hints
 These are notes of the kit: rules its authors wrote by hand, and drafts its code computed on this repo. They save you a search in the usual cases, and they can be wrong or miss things. A note you set aside goes in `hints_ignored` of the result you hand in, under its id: the name in the note's heading, copied exactly and nothing more (e.g. `rules.files`); what you set aside goes in `part` and `why`. List only a note that is wrong for your work; a note that is right but does not bear on your work (it is about files or a step that are not yours) is not listed. `tak verify` never compares your answer with these notes. No note changes what the run's spec asks for (a signature it pins, a set of names it closes, a use it forbids): the spec is the user's word and wins. (all of them, in full: `<ws>/.tak/hints/testfix/master.json`)
-
-### `fix.owners` (from tak/units/route.py)
-A draft of where each failing case of round 0 may have its cause: the part of the plan (a unit, with its files) whose words are nearest the failure's. Many cases often share one cause somewhere else.
-```json
-[
- {
-  "unit": "Evaluator",
-  "files": [
-   "calc/src/eval.rs"
-  ],
-  "cases": 1,
-  "keys": [
-   "test:calc/eval_tests$test_div_zero"
-  ]
- },
- {
-  "unit": "CLI",
-  "files": [
-   "calc/src/main.rs"
-  ],
-  "cases": 1,
-  "keys": [
-   "diff:c4"
-  ]
- }
-]
-```
 
 ### `rules.files` (from the kit's profiles (the target's RULEBOOK.md, the bridge's RULES.md))
 The kit's notes on writing rust code from c code; read them before you write code. Order: spec > bridge > target when they disagree.

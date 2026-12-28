@@ -16,7 +16,7 @@ from tak.testing.acceptance import base, calls, checks, judge, mining, run  # no
 # first (the step run again 5 times, before and after). Notes for who changes the code are in the module docstring.
 SCHEMA = r"""Acceptance tests: can a user still do task X with option Y?
 
-Built in the tests phase, run and fixed in testfix. Three ways to find the cases (acceptance.kind app | library |
+Built with the measure, run in its rounds. Three ways to find the cases (acceptance.kind app | library |
 both, or auto: the `acc.features` agent picks one):
   kind               a source with no entry point is a library; else the `acc.features` unit decides (a test
                      program or a fuzzer with a `main` does not make a library an app)

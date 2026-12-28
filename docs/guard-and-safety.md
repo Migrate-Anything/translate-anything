@@ -6,12 +6,12 @@ Because TAK runs parallel coding agents in a shared workspace — often in unatt
 
 ## The Three-Layer Guard
 
-Some files are off-limits to agents during specific phases: translated tests, kept suites, differential-test corpora, and acceptance cases while production code is being repaired; approved analysis and dependency decisions; the target tree during delivery; the target's git history; and TAK's internal records. A verification artifact is unlocked only when TAK explicitly dispatches its owning writer to update it (e.g., a test under re-check, a rejected difftest harness, or a nondeterministic oracle case).
+Some files are off-limits to agents: the recorded answers of the original program (the test oracle) and TAK's internal records at all times; the source analysis and the dependency decisions once their phases are over; the target tree during delivery; and the target's git history while agents work. The lead that writes the new code also owns the measure's cases, commands, and test files, so it may correct those; a recorded answer is written only by the TAK command that asks the original program again.
 
 TAK enforces these rules through three complementary layers:
 
 1. **Pre-tool hook (`hooks/guard.py`):**
-   - Runs before tool execution (via the plugin hook on Claude Code and the harness card on Codex).
+   - Runs before tool execution (via the plugin hook on Claude Code and the harness card on Codex; mini-swe-agent has no such hook, so there only layers 2 and 3 apply).
    - Blocks disallowed file writes/edits and reads of `.tak/secrets.env`, returning an explicit explanation to the agent.
    - Every denial is logged to `.tak/guard/denied.jsonl`.
    - The hook inspects structured file paths rather than trying to parse arbitrary shell commands.
@@ -37,6 +37,7 @@ TAK enforces these rules through three complementary layers:
 ### Known Boundaries of the Guard
 
 Not covered by the guard:
+- Recorded answers and TAK's internal records changed by a shell command: the hook blocks file edits to them, but the post-dispatch check does not restore them.
 - Reads of `.tak/secrets.env` on a harness without a pre-tool hook (detected and logged post-hoc rather than blocked).
 - Writes outside the workspace via shell commands on a harness without OS sandboxing.
 - Uncommitted target working-tree edits lost to `rm` or `git clean` (which do not write inside `.git`), or edits another concurrent agent read before post-dispatch restoration ran.
@@ -46,7 +47,12 @@ Not covered by the guard:
 
 ## Source Repository Lock
 
-`tak init` removes write bits from git-tracked files in the source repository (leaving directories writable so caches like `__pycache__` still function), and `tak next` stops immediately if the source repository's `git status` changes unexpectedly.
+`tak init` removes write bits from git-tracked files in the source repository (leaving directories writable so caches like `__pycache__` still function), and `tak next` checks the source repository's `git status` at every step:
+
+- If the only change is new untracked files (for example, output a script wrote next to the code), TAK moves them to `.tak/source_strays/<time>/`, records a note, and continues. Nothing is deleted.
+- If a tracked file, the index, or `HEAD` changed, the run stops immediately.
+
+Managing the lock:
 
 - `tak report` restores original file permissions at the end of a run.
 - To unlock the source repository manually at any time:

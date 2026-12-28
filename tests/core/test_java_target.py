@@ -392,7 +392,6 @@ def test_java_items_come_from_the_jdks_parser_not_the_regex(jws):
     longest is the size. A file that does not parse reads the regexes."""
 
     from tak.testing.target import symbols
-    from tak.testing.target.review import fn_body_lines
     from tak.testing.target.symbols import Defs, defines
     symbols._MEMO.clear()
     f = MAIN + "Items.java"
@@ -406,14 +405,12 @@ def test_java_items_come_from_the_jdks_parser_not_the_regex(jws):
     b, = d.items(f, "B.fmt")
     assert (a["parent"], b["parent"]) == ("A", "B")
     assert d.body(b) == (2, True) and d.body(a) == (4, False)
-    assert fn_body_lines(jws, f, "B::fmt", d) == 2 and fn_body_lines(jws, f, "fmt", d) == 4
     # a constructor is a fn named after its class; both fields of one declaration; enum constants
     assert [it["kind"] for it in d.items(f, "Items::Items")] == ["fn"]
     assert sorted(it["kind"] for it in d.items(f, "Items")) == ["fn", "type"]
     assert {it["parent"] for it in d.items(f, "b")} == {"Items"}
     assert {(it["kind"], it["parent"]) for n in ("RED", "GREEN") for it in d.items(f, n)} == {("variant", "Color")}
     # overloads: the size is the longest; an empty one is empty
-    assert fn_body_lines(jws, f, "apply", d) == 7
     assert [d.body(x)[1] for x in d.items(f, "put", kind="fn")] == [False, True]
     # a test file is read; a file that does not parse reads the parser
     assert defines(jws, TESTS + "ItemsTest.java", "testCalls", d)

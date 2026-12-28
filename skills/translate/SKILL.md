@@ -1,6 +1,6 @@
 ---
 name: translate
-description: Run the full TranslateAnything pipeline resumably — source analysis (every file's role, how tests are handled) and third-party dependency decisions (each reviewed with the user in the session, or taken with --yolo), CodeWiki docs, top-down plan, contract scaffold, implementation with the units side by side (with a finishing step for leftover stubs), test-suite translation, acceptance tests (end-user use cases), test + differential + acceptance fix loop, the non-code files (README, docs, images: copied, rewritten for the target and reviewed), report.
+description: Run the full TranslateAnything pipeline resumably — source analysis (every file's role, how tests are handled) and third-party dependency decisions (each reviewed with the user in the session, or taken with --yolo), CodeWiki docs, top-down plan, contract scaffold, one lead agent (with a team it calls) that writes the code, translates the tests, builds the differential and acceptance tests and fixes until it chooses to stop, the non-code files (README, docs, images: copied, rewritten for the target and reviewed), report.
 argument-hint: <source-repo> --pair <source-lang>-<target> [--spec <file>] [--out <dir>] [--yolo] [--headless] [--set key=value ...]
 disable-model-invocation: true
 disallowed-tools: AskUserQuestion

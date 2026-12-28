@@ -14,23 +14,32 @@ fixer tries ended with no fix, and the tests and the fix loop took a large part 
 same loops and a short brief left no more cases failing, for less, with no answer written by hand.
 
 What the master hands in (its check, `verify`, reads no more and runs nothing):
-- `left.md` in its scratch folder: one line for each case that still fails in the last round it measured, the case's
-  key and why. The check copies it to `.tak/fix/<phase>/left.md` (the scratch folder goes when the unit passes); the
-  report prints each case with its line (`reasons`). In the test loop, also a line for each finding of the code review
-  it leaves (tak/phases/common/brief_master.py `_review_notes`; the review's part of the report reads it: tak/testing/target/review.py).
+- `left.json` in its scratch folder, a form: the cases that still fail in the last round it measured,
+  in groups (tak/testing/leftform.py), each group with one cause and the kind of that cause. A kind says whose the cause is: the master's
+  (`code`, `measure`) or not (`outside`, `platform`, `old_code`). The check copies the form to
+  `.tak/fix/<phase>/left.json` and writes `left.md` beside it, one line a case (the scratch folder goes when the unit
+  passes); the report prints each case with its line (`reasons`). 
 - its words (`tak say`), as every unit.
 The numbers of the report are those of the last round the master measured (tak measures nothing after it).
+
+The check fails while a case is left whose cause is the master's by its own form (or is in no group): a master that
+comes back so is sent again, its session summed up and gone on with where the agent program can
+(tak/phases/common/fixloop.py). So the form is what lets tak tell work not done from a case nothing can make pass,
+without reading a reason: the master says the kind, tak counts.
 
 Not covered: the master's sub agents have no record of their own (no tries, no row of the cost table: their cost is
 in the master's where the agent program counts it so, as Claude Code does); code the master changed after its last
 measure is newer than the report's numbers; a master that never stops is stopped by the user or by the account's
-limit, by no rule; an answer written by hand through a shell command is not seen (the hook reads file tools only).
+limit, by no rule; an answer written by hand through a shell command is not seen (the hook reads file tools only);
+a kind is the master's word: of the kinds that let a case stay only `outside` is checked (its file must be one the
+master may not write), so a master may still call its own work `platform` or `old_code`, and the report prints
+every such group for a person to read.
 """
 
 from __future__ import annotations
 
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from fnmatch import fnmatch
 from pathlib import Path
@@ -40,7 +49,7 @@ from tak.core.util import TakError, file_sha, one_line, read_json, write_json
 from tak.driver import dispatch
 from tak.run import scratch
 from tak.run.ws import Workspace
-from tak.testing import rounds
+from tak.testing import leftform, rounds
 from tak.testing.target.targetbuild import build
 from tak.testing.translated import testunits
 
@@ -48,6 +57,8 @@ UID = "master"
 KIND = "master"
 LEFT = "left.md"
 STATUS = "status.md"
+FORM, OWN, STAY, KINDS, NO_GROUP = leftform.FORM, leftform.OWN, leftform.STAY, leftform.KINDS, leftform.NO_GROUP
+read_form, group_of = leftform.read_form, leftform.group_of
 
 
 @dataclass(frozen=True)
@@ -94,12 +105,9 @@ def scratch_file(ws: Workspace, phase: str, name: str) -> Path:
 
 
 def base(ws: Workspace, lp: Loop) -> int:
-    """The round the loop's master starts from: 0; in the test-fix loop the round after the last one the agent that
-    built the measure ran for itself (`first_round` of the loop's state: tak/phases/measure/step_measure.py); or the round measured when
-    the loop was opened again (the delivery sent failures of its contract back to it: tak/phases/finish/step_finish.py
-    reopen_fix)."""
-    st = lp.state(ws)
-    return int((st.get("reopen") or {}).get("base", st.get("first_round", 0)))
+    """The round the loop's master starts from: 0; or the round measured when the loop was opened again (the delivery
+    sent failures of its contract back to it: tak/phases/finish/step_finish.py reopen_fix)."""
+    return int((lp.state(ws).get("reopen") or {}).get("base", 0))
 
 
 def last(ws: Workspace, lp: Loop) -> int | None:
@@ -203,24 +211,99 @@ def lines(p: Path, keys: list[str]) -> dict[str, str]:
     return out
 
 
-def verify(ws: Workspace, lp: Loop, uid: str = UID) -> dict:
-    """`tak verify master <phase>`: can the report read what the master hands in. It runs no measure and judges no
-    fix. `left.md` is copied from the master's scratch folder each time it is there. Failing: the last round measured
-    still has failing cases and no `left.md` says anything of them. A failing case with no line of its own is advice."""
+def form_path(ws: Workspace, phase: str) -> Path:
+    return home(ws, phase) / FORM
+
+
+def may_write(ws: Workspace, file: str) -> bool:
+    """A fix loop's master may change `file`: it is under the target, or under .tak/ where agents write (a case or a
+    command of the measure). A file tak alone writes, the old code, and anything outside the workspace are not its
+    own. A relative path is read from the workspace's root."""
+    p = Path(file)
+    p = (p if p.is_absolute() else ws.top.root / p).resolve()
+
+    def under(top) -> str | None:
+        try:
+            return p.relative_to(Path(top).resolve()).as_posix()
+        except ValueError:
+            return None
+    if (rel := under(ws.top.tak)) is not None:
+        parts = rel.split("/")
+        if parts[0] == "modules" and len(parts) > 2:      # a module's records follow the same rules
+            rel = "/".join(parts[2:])
+        return not owned.protected(rel)
+    if under(ws.source) is not None and under(ws.target) is None:
+        return False
+    return under(ws.target) is not None
+
+
+def own_kind(ws: Workspace, g: dict | None) -> str | None:
+    """Why the cases of the group `g` are the master's to make pass, in a word for its check's count (the kind it
+    gave them, no group, an `outside` whose file is its own to change); None when they may stay."""
+    if g is None:
+        return NO_GROUP
+    if g["kind"] in OWN:
+        return g["kind"]
+    if g["kind"] == "outside" and may_write(ws, g["file"]):
+        return "outside, a file you may change"
+    return None
+
+
+def _lines(groups: list[dict], by: dict[str, dict], keys: list[str]) -> str:
+    """tak's `left.md`, written from the form: a line for each failing case of a group (`key`: [kind] why), and one
+    for each name a group gives in full that is no failing case."""
+    rows = [(k, by[k]) for k in keys if k in by]
+    rows += [(k, g) for g in groups for k in g["keys"] if k not in by and "*" not in k]
+    return "".join(f"- `{k}`: [{g['kind']}] {g['why']}\n" for k, g in rows)
+
+
+def verify(ws: Workspace, lp: Loop, uid: str = UID, also: Iterable[str] = (), before: Iterable = (),
+           more: dict | None = None) -> dict:
+    """`tak verify master <phase>`: what the master hands in is read, and the cases it leaves are counted by the
+    kind it gave them. It runs no measure and judges no fix. The form is copied from the master's scratch folder
+    each time it is there, and `left.md` is written from it for the report. Failing: the last round measured still
+    has failing cases and there is no form, or the form cannot be read, or a case is left that is the master's to
+    make pass by its own form (`own_kind`): the loop goes on for it (tak/phases/common/fixloop.py). For a caller
+    that asks for more (tak/phases/measure/lead.py): `also`, names left beside the cases and read in the form as they
+    are; `before`, errors found already; `more`, put in the receipt."""
     phase = lp.phase
     n = last(ws, lp)
     keys = [it["key"] for it in lp.items(ws, n)] if n is not None else []
-    # only left.md is copied: the next master of this loop reads status.md in the scratch folder itself, which
-    # stays; a measure's hand-in (tak/phases/measure/measure.py) copies status.md too, because its scratch folder goes when
-    # the unit passes and a later send still reads the notes
-    probs, said, _ = handin(
-        ws, phase, left_path(ws, phase), (LEFT,), keys, ("master.left", "master.left_keys"),
-        lambda src: (f"round {n} (the last one measured) still has {len(keys)} failing cases, and there is no "
-                     f"`{src}`: write one line for each case that still fails (its key, then why it still fails), or "
-                     "fix them and measure again"),
-        lambda miss, src: f"{len(miss)} failing cases of round {n} have no line in `{src}`: " + some(miss))
-    return ws.write_receipt(phase, uid, not probs, {"errors": probs, "round": n, "failures": len(keys),
-                                                    "explained": len(said)})
+    src, dst = scratch_file(ws, phase, FORM), form_path(ws, phase)
+    if src.is_file():
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        dst.write_text(src.read_text(errors="replace"))
+    probs, by, own, cases = list(before), {}, {}, len(keys)
+    keys += also
+    what = f"{cases} cases that still fail in round {n}" + (f" and {len(keys) - cases} parts of the measure not in place"
+                                                            if len(keys) > cases else "")
+    if keys and not dst.exists():
+        probs.append(checks.fail(ws, "master.left", FORM, (
+            (f"round {n} (the last one measured) still has {len(keys)} failing cases" if len(keys) == cases else
+             f"{what} are left") + f", and there is no `{src}`: fix them and measure again, or write the form (`tak schema left` prints its format)")))
+    elif keys:
+        groups, bad = read_form(dst)
+        probs += [checks.fail(ws, "master.left_form", FORM, f"`{src}`: {b}") for b in bad]
+        by = group_of(groups, keys)
+        left_path(ws, phase).write_text(_lines(groups, by, keys))
+        for k in keys:
+            if w := own_kind(ws, by.get(k)):
+                own.setdefault(w, []).append(k)
+        if own:
+            m = sum(len(v) for v in own.values())
+            probs.append(checks.fail(ws, "master.left_own", FORM, (
+                f"{m} of the {what} are yours to make pass ("
+                + "; ".join(f"{len(v)} {w}: {some(v[:3])}" for w, v in own.items())
+                + "). Go on with them: fix, measure again, write the form again. A case may stay only under "
+                + ", ".join(f"`{x}`" for x in STAY) + ".")))
+    kinds: dict[str, int] = {}
+    for k in keys:
+        w = by[k]["kind"] if k in by else NO_GROUP
+        kinds[w] = kinds.get(w, 0) + 1
+    return ws.write_receipt(phase, uid, not probs, {
+        "errors": probs, "round": n, "failures": cases, "explained": len(by),
+        "own": sum(len(v) for v in own.values()), "kinds": kinds,
+        "own_kinds": {w: len(v) for w, v in own.items()}, **(more or {})})
 
 
 # ---------------------------------------------------------------- what the master changed of the measure

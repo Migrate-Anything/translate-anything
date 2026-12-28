@@ -174,7 +174,7 @@ def _calc_ws(ws, monkeypatch, snippet_run):
     good = dataclasses.replace(prof, target=dataclasses.replace(prof.target, snippet_run=snippet_run))
     monkeypatch.setattr(type(ws), "profile", property(lambda self: good))
     plan_py(ws)
-    ws.set_phase("tests")
+    ws.set_phase("testfix")
     builder_out(ws)                       # the agent that builds the measure is out: the test writes its cases
     write_json(acceptance.base.features_path(ws), {"kind": "app", "backends": [], "features": [
         {"id": "junk", "title": "save", "group": "use"}, {"id": "cfg", "title": "load", "group": "use"}]})

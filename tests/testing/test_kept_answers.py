@@ -45,10 +45,10 @@ def runs(path):
 
 def to_baseline(ws, cfg):
     root = str(ws.root)
-    to_tests(ws)
+    a = to_tests(ws)
     write_config(ws, cfg)
     assert tak("verify", "kept", "kept.tests", "--ws", root) == 0     # the first 5 cases pass
-    # the baseline is the next thing the agent that builds the measure runs (`tak kept baseline tests`)
+    return a                    # the baseline is the next thing the agent runs (`tak kept baseline tests`)
 
 
 def line_of(ws, log_id, words):
@@ -60,7 +60,7 @@ def test_cases_that_cannot_run_are_answered_not_capped(ws, tmp_path):
     """6 of 16 cases need the network (the old rule: more than 20%, the baseline fails and nothing can answer it)."""
     root = str(ws.root)
     mark = tmp_path / "runs"
-    to_baseline(ws, config([counted(mark, "count"), *(net(i) for i in range(6))]))
+    a = to_baseline(ws, config([counted(mark, "count"), *(net(i) for i in range(6))]))
     assert tak("kept", "baseline", "tests", "--ws", root) == 1
     rc = ws.receipt("tests", "kept.tests.baseline")
     assert {"check": "kept.unanswered", "case": "tests"} in rc["checks"]
@@ -92,11 +92,10 @@ def test_cases_that_cannot_run_are_answered_not_capped(ws, tmp_path):
     # the rounds and the report
     target_programs(ws, ANSWERS)
     write(ws, ".fake_tests.json", json.dumps({}))
-    from helpers.measure import hands_in
-    assert hands_in(ws) == 0
-    nxt(ws)
     assert tak("check", "run", "0", "--ws", root) == 0
     assert read_json(kepttarget.results_path(ws, 0))["total"] == 10
+    from helpers.fixloop import master_returns
+    master_returns(ws, a, measure=False)
     nxt(ws)                                              # the round goes in the history
     assert tak("report", "--ws", root) == 0
     rep = (ws.root / "REPORT.md").read_text()

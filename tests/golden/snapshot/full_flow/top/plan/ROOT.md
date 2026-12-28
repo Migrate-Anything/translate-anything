@@ -119,9 +119,9 @@ A name of the source code (a public name of this code) that the target leaves ou
      "file": "<one of this node's own implementation files that defines it>"}]
    One entry per public item of the source code this node translates: what other code or users call (names the
    interface files declare, exported functions, classes, constants). Contracts that say another node writes an
-   item put the entry in that node's plan. The implementers write each item in its file, and the review reads it
-   next to its source. A target is an item path, no prose: a source method that becomes a trait implementation or
-   a derive (equals, toString, hashCode, __eq__, operator==) maps to its type.
+   item put the entry in that node's plan. Each item is written in its file. A target is an item path, no prose: a
+   source method that becomes a trait implementation or a derive (equals, toString, hashCode, __eq__, operator==)
+   maps to its type.
 
 Finish: `tak verify plan ROOT --ws <ws>` must print "ok": true.
 

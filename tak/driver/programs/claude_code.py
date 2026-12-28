@@ -360,7 +360,8 @@ TURN_END = ("subtype", "stop_reason", "terminal_reason", "is_error", "api_error_
 
 
 def session(log: Path) -> str | None:
-    """The session a driver's log is of; None when Claude Code started none (the driver died first)."""
+    """The session a log is of (a driver's, or one agent's started as a process of its own: `--resume` goes on with
+    it); None when Claude Code started none (it died first)."""
     return parse_log(log)["session"]
 
 
@@ -428,6 +429,11 @@ def _result(log: Path) -> dict:
     if isinstance(d, list):
         d = next((x for x in reversed(d) if isinstance(x, dict) and x.get("type") == "result"), {})
     return d if isinstance(d, dict) else {}
+
+
+def last_text(log: Path) -> str:
+    """The last words the agent wrote."""
+    return str(_result(log).get("result") or "")
 
 
 def agent_end(log: Path, rc: int | None) -> dict:

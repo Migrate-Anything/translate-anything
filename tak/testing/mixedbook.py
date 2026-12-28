@@ -51,7 +51,7 @@ def patches(ws: Workspace):
     """(module, its patch) of each done module, in order, whose patch changes something (read as it is reached)."""
     for m in ws.modules_done:
         p = patch_path(ws, m)
-        if p.exists() and p.read_text().strip():
+        if p.exists() and p.read_bytes().strip():
             yield m, p
 
 

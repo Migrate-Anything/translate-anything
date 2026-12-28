@@ -34,6 +34,21 @@ args = ["exec", "--json", "--skip-git-repo-check", "-C", "{cwd}", "--dangerously
         "--dangerously-bypass-hook-trust",
         "-c", "hooks.PreToolUse=[{matcher=\"*\",hooks=[{type=\"command\",command=\"python3 '{kit}/hooks/guard.py'\"}]}]",
         ["-m", "{model}"], ["-c", "model_reasoning_effort=\"{effort}\""], "--", "{prompt}"]
+# An agent that goes on in the session it had (the agent that owns a fix loop, sent again after it came back):
+# `codex exec resume <session> <task>`, with the flags of `args` it takes (it has no -C: it runs in the folder tak
+# starts it in, the same as the first time). `codex exec` has no command that sums a session up: sent as a task,
+# `/compact` is words for the model. What it has is its own compaction, which runs at the start of a turn once
+# the session is longer than `model_auto_compact_token_limit`. So `compact` is one short turn with that limit set
+# low, and `resume` then runs without it, or every turn of the long session would be summed up. Tried on 0.178.0:
+# the session's file gets one `compacted` record at the start of that turn and none in the turn after it, and the
+# session still answers from what was said before.
+resume = ["exec", "resume", "--json", "--skip-git-repo-check", "--dangerously-bypass-approvals-and-sandbox",
+          "--dangerously-bypass-hook-trust",
+          "-c", "hooks.PreToolUse=[{matcher=\"*\",hooks=[{type=\"command\",command=\"python3 '{kit}/hooks/guard.py'\"}]}]",
+          ["-m", "{model}"], ["-c", "model_reasoning_effort=\"{effort}\""], "--", "{session}", "{prompt}"]
+compact = ["exec", "resume", "--json", "--skip-git-repo-check", "--dangerously-bypass-approvals-and-sandbox",
+           "--dangerously-bypass-hook-trust", "-c", "model_auto_compact_token_limit=1000", ["-m", "{model}"],
+           "--", "{session}", "Reply with the word ok."]
 # One short question to the model: no tool may write, no session kept
 probe = ["exec", "--json", "--ephemeral", "--skip-git-repo-check", "-s", "read-only", ["-m", "{model}"], "--",
          "{prompt}"]

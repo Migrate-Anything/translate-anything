@@ -15,7 +15,7 @@ from helpers.shell import fake_bin, lib_sh, watch_tak
 from tak.core import proc
 from tak.core.util import PLUGIN_ROOT, TakError, read_json
 from tak.driver import procs
-from tak.driver.programs import claude_code, codex, ends, harness, plain, usage
+from tak.driver.programs import claude_code, codex, ends, harness, mini, plain, usage
 from tak.run import models
 
 CARD = """[harness]
@@ -107,6 +107,17 @@ def test_a_group_goes_when_its_hole_has_no_value_and_a_hole_is_filled_once(ws):
         harness.command(c, prompt="p")
 
 
+def test_a_card_can_name_a_file_beside_the_agents_log(ws, tmp_path, monkeypatch):
+    """A program that writes what tak reads to a file of its own gets the file's place by `{log}`: the whole path of
+    the log the agent is started with, however the caller wrote it."""
+    c = harness.load(card_at(tmp_path / "mine", '[harness]\nprogram = "a"\nargs = ["{prompt}", "-o", "{log}.steps"]\n'))
+    monkeypatch.chdir(tmp_path)
+    assert harness.command(c, ws, prompt="p", log=Path("logs/A.jsonl")).argv == [
+        "a", "p", "-o", str(tmp_path / "logs" / "A.jsonl.steps")]
+    with pytest.raises(TakError, match=r"`args` needs \{log\}"):
+        harness.command(c, ws, prompt="p")
+
+
 def test_a_card_of_the_stdin_kind_gets_the_task_on_stdin(ws):
     got = harness.command(harness.load("fake-stdin"), ws, prompt="the task", model="m1")
     assert got.stdin == "the task" and "the task" not in got.argv
@@ -173,6 +184,7 @@ def test_a_card_says_all_that_is_wrong_with_it(tmp_path):
         'program = "a"\nprompt = "stdin"\nargs = ["{prompt}"]\n': 'prompt = "stdin": `args` takes no {prompt}',
         'program = "a"\nprompt = "file"\nargs = ["run"]\n': "`prompt` is one of arg, stdin",
         'program = "a"\nargs = ["{prompt}"]\nprobe = ["ask"]\n': "needs a {prompt} in `probe`",
+        'program = "a"\nargs = ["{prompt}"]\nprobe = ["{prompt}", "-o", "{log}"]\n': "`probe` asks for no agent",
         'program = "a"\nargs = ["{prompt}"]\n[harness.toolsets]\nunit-painter = "x"\n': "unknown tool set `unit-painter`",
         'program = "a"\nargs = ["{prompt}"]\n[harness.toolsets]\nunit-editor = "x"\n': "`args` has no {toolset}",
         'program = "a"\nargs = ["{prompt}"]\n[harness.env]\nN = 1\n': "`env` is a table",
@@ -701,3 +713,203 @@ def test_a_readers_calls_are_what_its_log_says_and_none_for_what_it_does_not(ws,
     assert harness.calls(harness.load("fake-codex"), log)["tool_errors"] == 1
     log.write_text('{"type":"item.completed","item":{"type":["not a name"]}}\n[1]\n')
     assert harness.calls(harness.load("fake-codex"), log)["tools"] == {}
+
+
+# ---------------------------------------------------------------- going on in a session the program kept
+GOES_ON = CARD + """reader = "codex"
+resume = ["again", "{session}", ["-m", "{model}"], "{prompt}"]
+compact = ["sum-up", "{session}", ["-m", "{model}"]]
+"""
+
+
+def test_a_card_says_how_to_go_on_in_a_session_and_how_to_sum_it_up(tmp_path, ws):
+    """`resume` and `compact` are filled as `args` is, with the session's name; `compact` sends no task. The
+    session's name is what the card's reader finds in the log of the session before. A card with neither starts
+    a new agent every time: it finds no session in any log."""
+    c = harness.load(card_at(tmp_path / "c", GOES_ON))
+    assert harness.command(c, ws, prompt="the task", model="m1", key="resume", session="s-7").argv == \
+        ["agent", "again", "s-7", "-m", "m1", "the task"]
+    got = harness.command(c, ws, prompt=None, key="compact", session="s-7")
+    assert got.argv == ["agent", "sum-up", "s-7"] and got.stdin is None
+    log = tmp_path / "a.jsonl"
+    log.write_text('{"type":"thread.started","thread_id":"s-7"}\n{"type":"turn.started"}\n')
+    assert harness.session_of(c, log) == "s-7" and harness.session_of(c, tmp_path / "none.jsonl") is None
+    plain = harness.load(card_at(tmp_path / "p", CARD + 'reader = "codex"\n'))
+    assert harness.session_of(plain, log) is None and harness.compact(ws, plain, "s-7", log=log, run_id="r") is None
+    for name in ("claude-code", "codex"):                   # the kit's two programs can both
+        k = harness.load(name)
+        assert k.resume and k.compact and callable(getattr(harness.reader(k), "session", None)), name
+        assert "s-7" in harness.command(k, ws, prompt="t", key="resume", session="s-7").argv
+        assert "t" not in harness.command(k, ws, prompt=None, key="compact", session="s-7").argv
+    bad = {
+        'resume = ["again", "{prompt}"]\n': "`resume` names the session it goes on with",
+        'resume = ["again", "{session}"]\n': 'prompt = "arg" needs a {prompt} in `resume`',
+        'resume = ["again", "{session}", "{prompt}"]\ncompact = ["sum", "{session}", "{prompt}"]\n':
+            "`compact` sends no task",
+        'compact = ["sum", "{session}"]\n': "a card with one has the other",
+    }
+    for more, word in bad.items():
+        with pytest.raises(TakError) as e:
+            harness.load(card_at(tmp_path / "bad", CARD + 'reader = "codex"\n' + more))
+        assert word in str(e.value), more
+    with pytest.raises(TakError) as e:
+        harness.load(card_at(tmp_path / "bad", CARD + 'resume = ["again", "{session}", "{prompt}"]\n'))
+    assert "`resume` needs a `reader`" in str(e.value)
+    with pytest.raises(TakError) as e:
+        harness.load(card_at(tmp_path / "bad", '[harness]\nprogram = "a"\nargs = ["{prompt}", "{session}"]\n'))
+    assert "`args` starts a new session" in str(e.value)
+
+
+def test_a_session_gone_on_with_counts_only_its_own_tokens(tmp_path):
+    """Codex prints a session's totals from its start, also in a session gone on with: the log of the second session
+    holds the first one's tokens too. With the log of the session before named beside it (`SINCE`), they are taken
+    out. A program whose counts are its own run's (no `TOTALS`) is left as it is."""
+    def log(name, used):
+        f = tmp_path / name
+        f.write_text('{"type":"thread.started","thread_id":"s-1"}\n'
+                     + json.dumps({"type": "turn.completed", "usage": used}) + "\n")
+        return f
+    first = log("a.jsonl", {"input_tokens": 1000, "cached_input_tokens": 600, "output_tokens": 50})
+    second = log("b.jsonl", {"input_tokens": 1500, "cached_input_tokens": 1000, "output_tokens": 80})
+    codex = harness.load("codex")
+    (tokens,) = [m["tokens"] for m in harness.usage(codex, second)["models"].values()]
+    assert (tokens["in"], tokens["cr"], tokens["out"]) == (500, 1000, 80)
+    Path(str(second) + harness.SINCE).write_text(f"{first}\n")
+    (tokens,) = [m["tokens"] for m in harness.usage(codex, second)["models"].values()]
+    assert (tokens["in"], tokens["cr"], tokens["out"]) == (100, 400, 30)
+    plain = harness.load(card_at(tmp_path / "p", CARD + 'reader = "plain"\n'))
+    assert not getattr(harness.reader(plain), "TOTALS", False)
+
+
+# ---------------------------------------------------------------- mini-swe-agent: its card and its reader
+MINI_DIR = PLUGIN_ROOT / "profiles" / "harnesses" / "mini-swe-agent"
+
+
+def mini_log(name):
+    """An agent's log; what it wrote (mini-swe-agent 3.1.0, long texts cut) is the file beside it."""
+    return LOGS / f"mini-{name}.jsonl"
+
+
+def test_the_mini_swe_agent_card_gives_mini_with_its_settings(ws, tmp_path):
+    """Argument by argument. The settings are choices that change what an agent can do and what it costs (how long a
+    command and a question may take, when the conversation is summed up, no retry that leaves no word): one changed is
+    a choice, made here too."""
+    c = harness.load("mini-swe-agent")
+    words = str(MINI_DIR / "agent.yaml")
+    log = tmp_path / "A.jsonl"
+    want = ["mini", "-m", "openai/m", "-t", "the task", "-y", "--exit-immediately", "-o", f"{log}.traj.json",
+            "-c", words, "-c", "agent.cost_limit=0", "-c", "agent.step_limit=0",
+            "-c", "environment.environment_class=tak_mini_shell.Shell", "-c", "environment.timeout=3600",
+            "-c", "model.context_window=400000", "-c", "model.cost_tracking=ignore_errors",
+            "-c", "model.model_kwargs.timeout=900", "-c", "model.model_kwargs.max_retries=0"]
+    how = {"prompt": "the task", "model": "openai/m", "log": log}
+    assert harness.command(c, ws, **how, effort="high", toolset="unit-editor", budget="0.3")[:2] == (
+        [*want, "-c", "model.model_kwargs.reasoning_effort=high"], None)
+    assert harness.command(c, ws, **how).argv == want
+    assert harness.command(c, prompt=harness.QUESTION, model="openai/m", key="probe").argv == [
+        "mini", "-m", "openai/m", "-t", "Reply with the word ok.", "-y", "--exit-immediately", "-o", "/dev/null",
+        "-c", words, "-c", "agent.max_consecutive_format_errors=1", "-c", "model.model_kwargs.tool_choice=none",
+        "-c", "model.context_window=400000", "-c", "model.cost_tracking=ignore_errors",
+        "-c", "model.model_kwargs.timeout=120", "-c", "model.model_kwargs.max_retries=0"]
+    assert c.env == {"MSWEA_CONFIGURED": "true", "MSWEA_SILENT_STARTUP": "1",
+                     "MSWEA_MODEL_RETRY_STOP_AFTER_ATTEMPT": "35", "LITELLM_LOCAL_MODEL_COST_MAP": "True"}
+    assert c.pythonpath == c.path.parent and (MINI_DIR / "tak_mini_shell.py").is_file()
+    # it has no model of its own: a run that names none is told so before an agent starts
+    with pytest.raises(TakError, match=r"`args` needs \{model\}"):
+        harness.command(c, ws, prompt="the task", log=log)
+    assert not (c.models or c.resume or c.compact or c.toolsets or c.nicknames)
+    # one question may hang no longer than an agent may stand still, or it is stopped before it asks again
+    from tak.run.config import DEFAULT_CONFIG
+    assert 900 < DEFAULT_CONFIG["stall_minutes"] * 60
+
+
+def test_the_words_an_agent_of_mini_swe_agent_gets_fit_the_program_and_the_briefs():
+    """The task stands as it is, first; the program's closing command is said; an output is cut where the kit's briefs
+    are made to fit (size.CUT), not at the program's own 10,000 characters, which would hide the middle of a brief."""
+    from tak.phases.common import size
+    t = (MINI_DIR / "agent.yaml").read_text()
+    assert "  instance_template: |\n    {{task}}\n" in t
+    assert t.count("`echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT`") == 2             # with the task, and after a mistake
+    assert f"length <= {size.CUT} -" in t and f"[:{size.CUT // 2}]" in t and f"[-{size.CUT // 2}:]" in t
+    assert f"over {size.CUT:,} characters you see the first and the last {size.CUT // 2:,}" in t
+
+
+@pytest.mark.parametrize("name, rc, end, status, kind", [
+    ("ok", 0, "success", None, None),
+    ("compacted", 0, "success", None, None),
+    ("overloaded", 1, "error", 503, "gateway_down"),
+    ("timed-out", 1, "error", None, "gateway_down"),
+    ("no-connection", 1, "error", None, "gateway_down"),
+    ("limit", 1, "error", 429, "session_limit"),
+    ("bad-key", 1, "error", 401, "refused"),
+    ("bad-model", 1, "error", 404, "refused"),
+    ("killed", 143, "exit 143", None, None),
+    ("killed", None, "no result", None, None),
+    ("not-there", 1, "exit 1", None, None),
+])
+def test_how_an_agent_of_mini_swe_agent_ended(name, rc, end, status, kind):
+    e = mini.agent_end(mini_log(name), rc)
+    assert (e["end"], e["status"]) == (end, status)
+    assert ends.kind(e["error"] or "", e["status"]) == kind
+    assert (e["error"] is None) == (end != "error")
+
+
+def test_the_errors_of_litellm_are_sorted_by_their_words_and_their_status():
+    """A gateway whose error is a list leaves the status alone in the words. A key used up for now is waited on, as
+    before; a question that is wrong is not."""
+    said = "litellm.{}: {}: OpenAIException - Error code: {}"
+    assert ends.kind(said.format(*["ServiceUnavailableError"] * 2, 503)) == "gateway_down"
+    assert ends.kind(said.format(*["RateLimitError"] * 2, 429)) == "session_limit"
+    assert ends.kind(said.format(*["AuthenticationError"] * 2, 401)) == "refused"
+    assert ends.kind("litellm.BadRequestError: OpenAIException - Error code: 400") == "bad_request"
+    assert ends.kind("litellm.BadRequestError: OpenAIException - Error code: 400 - User location is not supported for "
+                     "the API use.") == "gateway_down"
+    assert ends.kind("litellm.AuthenticationError: No active credentials for provider: x", 401) == "gateway_down"
+    assert ends.kind("litellm.ContextWindowExceededError: litellm.BadRequestError: This model's maximum context length "
+                     "is 1000 tokens.", 400) == "context_overflow"
+
+
+def test_replies_with_no_command_end_an_agent_of_mini_swe_agent_by_itself(tmp_path):
+    """An agent of another program ends its turn with a reply that calls no tool; here the third such reply in a row
+    does. A limit of the program's own is no end by itself, and a file cut in the middle is no end at all."""
+    log = tmp_path / "a.jsonl"
+    f = Path(str(log) + mini.FILE)
+
+    def ended(status):
+        f.write_text(json.dumps({"info": {"exit_status": status}, "messages": [
+            {"role": "exit", "extra": {"exit_status": status, "submission": ""}}]}))
+        return mini.agent_end(log, 0)["end"]
+    assert ended("RepeatedFormatError") == "success" and ended("TimeExceeded") == "TimeExceeded"
+    f.write_text(mini_log("ok").with_name("mini-ok.jsonl.traj.json").read_text()[:900])
+    assert mini.agent_end(log, -9)["end"] == "exit -9" and mini.usage(log) is None and mini.calls(log) is None
+    assert mini.actions(log) == {"commands": [], "writes": []}
+
+
+def test_the_tokens_of_mini_swe_agent_hold_the_thinking_and_the_summaries():
+    """The output is what the total has beyond the prompt: `completion_tokens` leaves the thinking out. A summary of the
+    conversation is a call like the others, kept in another place."""
+    got = {n: mini.usage(mini_log(n)) for n in ("ok", "compacted", "killed", "limit")}
+    tokens = {n: u and u["models"][None]["tokens"] for n, u in got.items()}
+    assert tokens == {"ok": usage.shape(**{"in": 7472, "out": 1239}), "compacted": usage.shape(**{"in": 18313, "out": 3728}),
+                      "killed": usage.shape(**{"in": 840, "out": 330}), "limit": None}
+    said = [r["usage"]["completion_tokens"] for r in mini._answers(mini.read(mini_log("ok")))]
+    assert sum(said) < 1239 and got["ok"]["turns"] == 5
+    assert [got[n]["ended"] for n in ("ok", "killed")] == [True, False] and got["ok"]["version"] == "3.1.0"
+    # input read from the cache is counted apart
+    u = {"prompt_tokens": 1000, "completion_tokens": 10, "total_tokens": 1110, "prompt_tokens_details": {"cached_tokens": 600}}
+    assert mini.tokens_of({"messages": [{"extra": {"response": {"usage": u}}}]}) == usage.shape(
+        **{"in": 400, "cr": 600, "out": 110})
+
+
+def test_the_calls_and_the_commands_of_mini_swe_agent(tmp_path):
+    """The closing command is written down with the exit code -1, as one that was not run: no failure."""
+    assert mini.calls(mini_log("compacted")) == {"answered": {"gemini-3.8-flash": 11}, "tools": {"bash": 9},
+                                                 "tool_errors": 0, "compactions": 2}
+    ran = [{"extra": {"returncode": n, "exception_info": why}} for n, why in (
+        (0, ""), (2, ""), (-1, "An error occurred while executing the command: timed out"), (-1, mini.NOT_RUN))]
+    log = tmp_path / "a.jsonl"
+    Path(str(log) + mini.FILE).write_text(json.dumps({"messages": ran}))
+    assert mini.calls(log) == {"answered": {}, "tools": {"bash": 4}, "tool_errors": 2, "compactions": 0}
+    did = mini.actions(mini_log("ok"))
+    assert did["writes"] == [] and did["commands"][0] == 'echo "17" > a.txt'
+    assert did["commands"][-1] == "echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT"

@@ -1,0 +1,71 @@
+# How tak starts one agent in mini-swe-agent (the program `mini`), as a process of its own with no person at the
+# keyboard. What each key means: profiles/harnesses/claude-code/harness.toml and tak/driver/programs/harness.py. Every
+# flag below was tried on 3.1.0 (`tested`); what it wrote is tests/driver/logs/mini-*.traj.json.
+#
+# mini-swe-agent has one tool, a shell command. It has no hook (the kit's guard stops nothing before it runs: tak's
+# check after the agents, tak/driver/frozen.py, is the only one), no tool sets, no sub agents, no session to go on in,
+# and no model of its own: a run names one for the three tiers (config `models.tiers`), as litellm writes it
+# (`<provider>/<model>`). The model's address and key are the environment's, as litellm reads them (README).
+[harness]
+program = "mini"
+# it has no --version: the first line of its help says it ("This is mini-swe-agent version 3.1.0.")
+version = ["--help"]
+tested = "3.1.0"
+# reads the file `-o` names: how the agent ended, its error's words and HTTP status, its tokens, its commands
+reader = "mini"
+prompt = "arg"
+# The arguments that start one agent:
+#   -m {model}: outside a group, so a run that names no model stops with that said; the program would only ask
+#   -y --exit-immediately: nobody is there to confirm a command or the end
+#   -o {log}.traj.json: the whole conversation, written again after every step. What the program prints is text for a
+#     person; it is the agent's log, and it grows with each step. That the model is asked again is a line of its
+#     errors (<log>.err)
+#   -c {kit}/.../agent.yaml: the words the agent gets around its task. By its whole path: the program looks for a bare
+#     name in the folder it is started in first. With any -c the program's own settings file is not read
+#   -c key=value: one setting each, put over the file's
+#     agent.cost_limit, agent.step_limit: 0 is no limit (its own are 3 dollars and none)
+#     environment.environment_class: the shell of tak_mini_shell.py beside this file (`pythonpath` below finds it): the
+#       program's own, but it keeps of an output what the agent sees, not all of it. The program's own keeps all, and an
+#       agent that searched the run's folder took every other agent's conversation into its own
+#     environment.timeout: the longest one shell command may run, in seconds (its own is 30). An hour, as the longest
+#       a Claude Code agent may ask for: the agent that owns a fix loop runs the whole measure in one command
+#     model.context_window: the program sums the conversation up at 90% of it. A model litellm's table does not know
+#       (any behind a gateway) must have it said, or the program stops at its first step. Well under the million tokens
+#       some models take, since every step sends the whole conversation again. A model with a smaller window needs a card
+#       of its own (config `harness` takes a path); config `models.compact_window` does nothing here
+#     model.cost_tracking: a model with no price in litellm's table is no error (tak prices tokens: config `prices`)
+#     model.model_kwargs.timeout: the longest one question to the model may wait for its answer, in seconds. Shorter
+#       than config `stall_minutes`, so an agent whose question hangs asks again before tak takes it for stuck
+#     model.model_kwargs.max_retries: 0 turns off the client library's own retries, which are said nowhere; the
+#       program's (MSWEA_MODEL_RETRY_STOP_AFTER_ATTEMPT below) say each one
+#     model.model_kwargs.reasoning_effort: the effort, in the kit's words. A model may take fewer than five
+args = ["-m", "{model}", "-t", "{prompt}", "-y", "--exit-immediately", "-o", "{log}.traj.json",
+        "-c", "{kit}/profiles/harnesses/mini-swe-agent/agent.yaml",
+        "-c", "agent.cost_limit=0", "-c", "agent.step_limit=0",
+        "-c", "environment.environment_class=tak_mini_shell.Shell", "-c", "environment.timeout=3600",
+        "-c", "model.context_window=400000", "-c", "model.cost_tracking=ignore_errors",
+        "-c", "model.model_kwargs.timeout=900", "-c", "model.model_kwargs.max_retries=0",
+        ["-c", "model.model_kwargs.reasoning_effort={effort}"]]
+# the folder of tak_mini_shell.py: this card's own
+pythonpath = "."
+# One short question to the model: it may call no tool (tool_choice), so its answer has no command, which the program
+# takes for a mistake and ends on at the first one (max_consecutive_format_errors), with the exit code 0. A question
+# with no answer ends with 1, or tak stops waiting for it.
+probe = ["-m", "{model}", "-t", "{prompt}", "-y", "--exit-immediately", "-o", "/dev/null",
+         "-c", "{kit}/profiles/harnesses/mini-swe-agent/agent.yaml",
+         "-c", "agent.max_consecutive_format_errors=1", "-c", "model.model_kwargs.tool_choice=none",
+         "-c", "model.context_window=400000", "-c", "model.cost_tracking=ignore_errors",
+         "-c", "model.model_kwargs.timeout=120", "-c", "model.model_kwargs.max_retries=0"]
+
+# Set in the agent's environment:
+#   MSWEA_CONFIGURED: the program asks no first questions about a model and a key
+#   MSWEA_SILENT_STARTUP: no greeting at the top of the log
+#   MSWEA_MODEL_RETRY_STOP_AFTER_ATTEMPT: how many times one question is asked before the agent ends on the model's
+#     API, 4 to 60 seconds apart: about half an hour of an API that refuses at once. Then the job waits (tak/driver/swarm.py)
+#     and the unit starts again, counting nothing
+#   LITELLM_LOCAL_MODEL_COST_MAP: litellm reads its table of models from its own files, not from the network
+[harness.env]
+MSWEA_CONFIGURED = "true"
+MSWEA_SILENT_STARTUP = "1"
+MSWEA_MODEL_RETRY_STOP_AFTER_ATTEMPT = "35"
+LITELLM_LOCAL_MODEL_COST_MAP = "True"

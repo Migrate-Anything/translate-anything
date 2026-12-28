@@ -110,12 +110,10 @@ def test_a_grammar_file_is_a_unit_s_source_and_its_tool_is_advice(ws):
 
 def test_a_grammar_file_of_a_tool_with_no_card_is_the_implementer_s(ws):
     """flex has no card: the plan takes the file with no entry (or a tool of its choice), the implementer's brief
-    says to choose how the target makes the parser, and with an entry it says the plan's tool; no check of the
-    implement step reads the grammar (the tests measure it)."""
+    says to choose how the target makes the parser, and with an entry it says the plan's tool (the tests measure it)."""
     from helpers.acceptance import plan_calc
     from helpers.flow import FILES, plan
 
-    from tak.core import checks_table
     from tak.phases.build.verify import verify_plan
     from tak.units.plan import load_sidecar, node_sources
     srclock.unlock(ws)
@@ -141,7 +139,6 @@ def test_a_grammar_file_of_a_tool_with_no_card_is_the_implementer_s(ws):
     s = grammar.brief_section(ws, load_sidecar(ws, node), owned, unit["sources"])
     assert "- `calc/src/scan.rs` (hand-written) from `" in s and "the run's tests measure it" in s
     assert "or code written by hand" not in s and "map" not in s
-    assert not [c for c in checks_table.CHECKS.values() if c.id.startswith("grammar.") and c.phase == "implement"]
 
 
 def test_a_plan_may_not_write_a_file_the_delivery_contract_deletes(ws):

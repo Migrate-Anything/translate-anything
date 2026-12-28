@@ -155,7 +155,6 @@ COVERAGE = "acc.coverage"       # the agent that fills the gaps of the coverage 
 NEEDS = "acc.needs"             # the agent that says how a person meets each need this machine lacks
 API = "acc.api."
 REPO = "acc.repo."              # + a downstream repo: the cases mined from it (tak/testing/acceptance/mining.py)
-REVIEW = "acc.review."          # + a reviewed unit: the cases of its findings that name an input (tak/testing/target/review.py)
 
 
 def api_units_path(ws: Workspace) -> Path:

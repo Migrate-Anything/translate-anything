@@ -40,13 +40,12 @@ from tak.phases.analyze.step_analyze import _analyze, _docs
 from tak.phases.analyze.step_recipes import reopen
 from tak.phases.analyze.step_resplit import _resplit
 from tak.phases.analyze.step_tools import wanted
-from tak.phases.build.step_build import _implement, _plan, _scaffold
+from tak.phases.build.step_build import _plan, _scaffold
 from tak.phases.deps import depsmd
 from tak.phases.deps.step_deps import _deps
 from tak.phases.finish.step_finish import _deliver, _done, _materials, _report
 from tak.phases.gen.step_gen import _gen
 from tak.phases.measure.step_measure import early as _measure_early
-from tak.phases.measure.step_measure import step as _tests
 from tak.phases.measure.step_testfix import _testfix
 from tak.phases.modules.step_modules import _integrate, _modules, _wire, gate_review
 from tak.run import srclock
@@ -86,10 +85,14 @@ def _stop_after(ws: Workspace) -> dict:
 
 
 def _source_moved(ws: Workspace) -> dict | None:
-    """The source is kept as the run found it: locked, the run in the guard's list, and a stop when it changed."""
+    """The source is kept as the run found it: locked, the run in the guard's list, new files moved out of it, and a
+    stop when it changed in any other way."""
     srclock.ensure(ws)
     ensure_registered(ws)        # the guard keeps the source, and lets the agents write, only for a run in its list
-    if moved := srclock.changed(ws):
+    moved = srclock.changed(ws)
+    if moved and srclock.tidy(ws, moved):
+        moved = srclock.changed(ws)
+    if moved:
         return {"action": "stop", "phase": ws.state["phase"],
                 "why": f"the source repo {ws.source} changed during the migration: {moved[:10]}",
                 "fix": f"undo the change (the source is the oracle), or `tak source accept --ws {ws.root}` "
@@ -131,7 +134,7 @@ def next_action(ws: Workspace) -> dict:
     raise TakError("phase machine did not converge")
 
 
-HANDLERS = {"analyze": _analyze, "gen": _gen, "docs": _docs, "deps": _deps, "plan": _plan, "scaffold": _scaffold, "implement": _implement,
-            "tests": _tests, "testfix": _testfix, "integrate": _integrate, "resplit": _resplit, "modules": _modules,
+HANDLERS = {"analyze": _analyze, "gen": _gen, "docs": _docs, "deps": _deps, "plan": _plan, "scaffold": _scaffold,
+            "testfix": _testfix, "integrate": _integrate, "resplit": _resplit, "modules": _modules,
             "wire": _wire,
             "materials": _materials, "deliver": _deliver, "report": _report, "done": _done}

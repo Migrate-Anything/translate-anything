@@ -22,7 +22,7 @@ PRIVATE = re.compile(r"`_[a-z]\w*`|\(_[a-z]\w*\)")
 # ceilings in bytes: each text as measured plus 15%, as a brief has one (tests/phases/test_brief_size.py). A text
 # that needs more room first loses an older sentence.
 MEASURED = {"difftest": 5108, "corpus": 7005, "reach": 3411, "stub": 1341, "acceptance": 12278, "kept": 5969,
-            "materials": 3139}
+            "materials": 3139, "left": 1583}
 
 
 @pytest.mark.parametrize("name", list(schemas.TEXTS))

@@ -25,8 +25,8 @@ from tak.phases.machine import next_action
 from tak.run import dispatched, runcopy
 
 KINDS = ("stop", "python error", "silent mismeasure", "forces the agent")
-# the config of a whole fake run after `hints=...`: no stop to wait for a person, the recipe and the review by agents
-RUN_SETS = ("yolo=true", "max_attempts=2", "difftest.min_cases=5", "rules.recipe=agent", "review.on=true")
+# the config of a whole fake run after `hints=...`: no stop to wait for a person, the recipe by an agent
+RUN_SETS = ("yolo=true", "max_attempts=2", "difftest.min_cases=5", "rules.recipe=agent")
 
 
 @dataclass

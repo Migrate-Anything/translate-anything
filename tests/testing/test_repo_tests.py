@@ -168,8 +168,8 @@ def test_one_module_kept_suite_source_half_right_after_the_analysis(ws):
     # the tests phase: only the target half is left to write
     docs.write_text(tree)
     plan_calc(ws)
-    ws.set_phase("tests")
-    from helpers.measure import hands_in, in_place, the_builder
+    ws.set_phase("testfix")
+    from helpers.measure import in_place, the_builder
 
     from tak.phases.measure import measure
     the_builder(nxt(ws))                                     # the one agent that builds the measure
@@ -186,9 +186,7 @@ def test_one_module_kept_suite_source_half_right_after_the_analysis(ws):
     from helpers.kept import ANSWERS
     target_programs(ws, ANSWERS)
     write(ws, ".fake_tests.json", json.dumps({}))
-    assert hands_in(ws) == 0
-    a = nxt(ws)
-    assert ws.state["phase"] == "testfix" and "the kept suites" in a["why"]
+    assert measure.todo(ws, "tests") == []
     assert tak("check", "run", "0", "--ws", root) == 0
     res = read_json(kepttarget.results_path(ws, 0))
     assert res["total"] == 9 and res["passed"] == 9          # the source half's cases, built by the target half
@@ -358,7 +356,8 @@ def test_a_module_no_code_calls_gets_a_mixed_build_for_its_tests(mws, monkeypatc
     assert f["key"] == "recheck:core:core/eval$mul" and "changed module core's files (core/src/fix.rs)" in f["why"]
     assert f["detail"] == "left: 5, right: 6" and "candidates" in f          # no plan here: no unit to rank
     # the agent hands in with that failure left: the loop is closed, and the change of a done module is a warning
-    master_returns(ws, a, left={f["key"]: "core's mul is wrong since my change"}, measure=False, phase="intfix")
+    left = {it["key"]: "the case of round 9" for it in hybrid.failures(cli, 9)}       # the newest round measured
+    master_returns(ws, a, left={**left, f["key"]: "core's mul is wrong since my change"}, measure=False, phase="intfix")
     nxt(ws)
     ws._state = None
     assert any("module core (done) was changed by module cli's" in n["msg"] and n["level"] == "warn"

@@ -37,7 +37,6 @@ from tak.units import decisions, gen, grammar, ownbook, plan
 from tak.units.plan import (
     _api,
     _build,
-    _test_ok,
     base_units,
     claims,
     file_tokens,
@@ -284,8 +283,6 @@ def _unit_shape_problems(tree: ModuleTree, node: str, sc: dict) -> list[str]:
         if u.get("base") and node != ROOT:
             errs.append(f'split unit {uid}: only ROOT\'s units may be "base" (a module\'s units are ordered '
                         'by "deps")')
-        errs += _tests_shape(u, f"split unit {uid}")
-    errs += _tests_shape(sc, "the node")
     ids = [u.get("id") for u in units if isinstance(u, dict)]
     if twice := sorted({i for i in ids if ids.count(i) > 1 and isinstance(i, str)}):
         errs.append(f"unit ids used twice: {twice}")
@@ -297,18 +294,6 @@ def _unit_shape_problems(tree: ModuleTree, node: str, sc: dict) -> list[str]:
                         f"{lone[:10]}: put each file in a unit's \"owned_files\" (a unit of its own when it calls "
                         "the others' code), or in \"integration_files\"")
     return errs
-
-
-def _tests_shape(d: dict, who: str) -> list[str]:
-    """`tests`: the target tests that show the unit works, [{"path": <file of the target>, "name": <test name as the
-    recipe's test reader gives it>}] (tak runs them with the recipe's run_one: tak/phases/build/verify.py)."""
-    if "tests" not in d:
-        return []
-    t = d["tests"]
-    if not isinstance(t, list) or not all(_test_ok(x) for x in t):
-        return [(f'{who}: "tests" must be a list of {{"path", "name"}} (a target test file and a test name as the '
-                 "recipe's test reader gives it)")]
-    return []
 
 
 def graph_problems_of(ws: Workspace, tree: ModuleTree, node: str, sc: dict) -> list:

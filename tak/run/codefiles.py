@@ -1,6 +1,6 @@
 """The code files of a side, and the target's production code: which files they are, and what a scan finds in them.
 
-Read by the checks of a unit's files (tak/phases/build/verify.py), the review (tak/testing/target/review.py), the design's and the
+Read by the checks of a unit's files (tak/phases/build/verify.py), the design's and the
 target profile's checks, the symbols table and the run log's counts. Nothing here knows a language: the extensions,
 the test globs and the folders to skip are the profile's, the forbidden patterns' exceptions the caller's.
 """
@@ -54,3 +54,15 @@ def scan_markers(ws: Workspace, literals: list[str] = (), regexes: dict | None =
         for n, rx in {} if skip_rx else (regexes or {}).items():
             counts[n] += len(re.findall(rx, txt))
     return counts
+
+
+STUB_TAG = "tak: todo"          # the comment every scaffold's stub body ends with (the profiles' prompts/scaffold.md)
+
+
+def tagged_stubs(text: str, markers) -> int:
+    """The stub bodies of a scaffold still in a file's text: the lines that hold a stub marker of the target and the
+    scaffold's own tag. The marker alone can be code of the repo (an abstract method raises the same error); with
+    the tag it is a body the scaffold wrote and nobody replaced."""
+    if STUB_TAG not in text:
+        return 0
+    return sum(1 for line in text.splitlines() if STUB_TAG in line and any(m in line for m in markers))

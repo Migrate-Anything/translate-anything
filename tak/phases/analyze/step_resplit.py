@@ -32,11 +32,11 @@ def _resplit(ws):
 
 
 def _no_resplit(ws, why: str) -> None:
-    """A failed module that cannot be split again goes on as it is: back to the phase it failed in (implement: its
-    units delivered as they are; integrate: done with its mixed-build failures), with the reason in the warnings."""
+    """A failed module that cannot be split again goes on as it is: back to its mixed build, done with the
+    failures left there, with the reason in the warnings."""
     trust.record(ws, "resplit", f"resplit.{ws.module}", [f"the module failed ({ws.state.get('resplit_why')}) and {why}"],
                  next="the module goes on as it is", kind="resplit.off")
     ws.state["resplit_off"] = why
     ws.save()
-    back = next((h["phase"] for h in reversed(ws.state.get("history", [])) if h["phase"] != "resplit"), "implement")
+    back = next((h["phase"] for h in reversed(ws.state.get("history", [])) if h["phase"] != "resplit"), "integrate")
     ws.set_phase(back)

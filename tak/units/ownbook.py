@@ -1,10 +1,10 @@
 """The book `.tak/owners`: the files a unit owns beyond its plan.
 
-One file a unit, `.tak/owners/<unit>.json`, {"unit": "<id>", "files": [...]}. Two writers: an agent that needs a new
-file asks `tak own <unit> <file>...` (tak/cli/who.py: `own`, and `drop_files` to take an entry back), and the kit
-gives ROOT's integration unit the layer files the boundary-designer named that no plan took (`give_files`). Every
+One file a unit, `.tak/owners/<unit>.json`, {"unit": "<id>", "files": [...]}. One writer: the kit gives ROOT's
+integration unit the layer files the boundary-designer named that no plan took (`give_files`). Once the code is being
+written the map says who owns a file (tak/units/workmap.py), and nobody reads this book for it. Every
 reader goes through `records` (who owns a file and the units of the plan, tak/units/plan.py `ownership` and
-`_build`; the list of what the book gives, `by_file`), and both writers through `record_of`.
+`_build`; the list of what the book gives, `by_file`), and the writer through `record_of`.
 
 An agent may write the book from its shell, so a record can be broken. One rule for every reader (`_read`): a
 record that is no JSON object, names no unit or has no list of files is left out, and so is a file that cannot be
@@ -14,10 +14,10 @@ out is said twice: `problems` gives one sentence a file, which the plan's check 
 
 The book keeps the path as it was given. A file that was moved after that (the agent of a fix loop may move any
 file) is read under the path it has now by the readers of who owns a file (tak/units/plan.py `_follow`, `ownership`;
-tak/run/moved.py finds the move); `record_of`, `add` and `drop_files` work on what is written.
+tak/run/moved.py finds the move); `record_of` works on what is written.
 
 This file is below tak/units/plan.py, which reads the book: it imports nothing of the plans' model. What needs the
-plans too is above it: `give_layer_files` (tak/phases/build/plancheck.py) and `drop_files` (tak/cli/who.py)."""
+plans too is above it: `give_layer_files` (tak/phases/build/plancheck.py)."""
 
 from __future__ import annotations
 
@@ -68,19 +68,17 @@ def _files(ws: Workspace) -> list[Path]:
 def problems(ws: Workspace) -> list[str]:
     """What the book holds that no reader takes, one sentence a file: a broken record (left out whole), a record
     with entries that are no path (those entries left out)."""
-    # Agents that had typed a path wrong in `tak own` rewrote the book from their shell. A record broken that way
-    # gave the next reader a traceback ("KeyError: 'unit'"), at `tak who`, `tak own` and the plan's check alike, and
-    # the reader that lists who owns a file for a failed build swallowed it.
+    # An agent rewrote the book from its shell. A record broken that way gave the next reader a traceback ("KeyError:
+    # 'unit'"), and the reader that lists who owns a file for a failed build swallowed it.
     out = []
     for p in _files(ws):
         rec, _, wrong = _read(p)
         if wrong and rec is None:
-            out.append(f"the owners book's record {p} is left out: {wrong}. The files it lists have no owner until "
-                       "`tak own <unit> <file>...` gives them again (it writes the record itself: do not write "
-                       "`.tak/owners` by hand)")
+            out.append(f"the owners book's record {p} is left out: {wrong}. The files it lists have no owner (do "
+                       "not write `.tak/owners` by hand)")
         elif wrong:
-            out.append(f"the owners book's record {p} is read without them: {wrong}. `tak own <unit> <file>...` "
-                       "writes an entry (do not write `.tak/owners` by hand)")
+            out.append(f"the owners book's record {p} is read without them: {wrong} (do not write "
+                       "`.tak/owners` by hand)")
     return out
 
 
@@ -100,48 +98,15 @@ def records(ws: Workspace) -> list[dict]:
 
 def record_of(ws: Workspace, uid: str) -> dict:
     """The unit's own record, to write into: as the book holds it when it is sound; else a new one, with the paths
-    a broken one still lists (so `tak own` mends a record written by hand)."""
+    a broken one still lists (so the next write mends a record written by hand)."""
     p = path(ws, uid)
     rec, files, _ = _read(p) if p.exists() or p.is_symlink() else (None, [], "")
     return rec if rec is not None else {"unit": uid, "files": files}
 
 
 def by_file(ws: Workspace) -> dict[str, str]:
-    """The files `.tak/owners/<unit>.json` gives a unit beyond its plan (`tak own`, give_layer_files): file -> unit."""
+    """The files `.tak/owners/<unit>.json` gives a unit beyond its plan (give_layer_files): file -> unit."""
     return {f: rec["unit"] for rec in records(ws) for f in rec["files"]}
-
-
-def add(ws: Workspace, uid: str, files, units=None) -> dict:
-    """These files written into the unit's record, which is returned. `units` (the plan's unit ids, from a writer
-    that knows them): the book's broken files that are no unit's are cleared on the way (`_clear`)."""
-    rec = record_of(ws, uid)
-    rec["files"] = sorted(set(rec["files"]) | set(files))
-    write_json(path(ws, uid), rec)
-    if units is not None:
-        _clear(ws, units)
-    return rec
-
-
-def _clear(ws: Workspace, units) -> None:
-    """A broken record whose file is some unit's `<unit>.json` is mended by that unit's next `tak own` (record_of).
-    One with another name is nobody's to mend, and no agent may write the book: it is removed here, and what it
-    listed is kept in the run's warnings book."""
-    mine = {path(ws, u).name for u in units}
-    gone = []
-    for p in _files(ws):
-        rec, listed, wrong = _read(p)
-        if rec is not None or p.name in mine:
-            continue
-        try:
-            p.unlink()
-        except OSError:
-            continue
-        gone.append(f"the owners book's file {p} is removed: {wrong}, and no unit of the plan has its name, so "
-                    "`tak own` could not mend it" + (f". It listed: {', '.join(listed[:10])}" if listed else ""))
-    if gone:
-        trust.record(ws, "plan", "owners:removed", gone,
-                     next="the files it listed have no owner until `tak own <unit> <file>...` gives them",
-                     kind="plan.owners_removed")
 
 
 def give_files(ws: Workspace, files: list[str]) -> str:
@@ -149,5 +114,6 @@ def give_files(ws: Workspace, files: list[str]) -> str:
     tree, so the code they call is there) in `.tak/owners` (the caller writes the line of the warnings book: layer
     files). Returns the unit."""
     uid = int_id(ROOT)
-    add(ws, uid, files)
+    rec = record_of(ws, uid)
+    write_json(path(ws, uid), {**rec, "files": sorted(set(rec["files"]) | set(files))})
     return uid

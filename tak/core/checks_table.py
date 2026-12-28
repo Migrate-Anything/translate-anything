@@ -468,7 +468,7 @@ CHECKS = {c.id: c for c in [
           "rule of the profile; the mixed build is what shows a wrong name)."),
     Check("layout.draft", "scaffold", "lint",
           "The C layout checks file is tak's draft (the target's `layout` table on the old build's debug info), "
-          "declared in the export layer: a scaffolder that changes or drops a check leaves a struct C code reads "
+          "declared in the export layer: an agent that changes or drops a check leaves a struct C code reads "
           "unchecked at build time."),
     Check("layout.owned", "plan", "lint",
           "A unit owns the C layout checks file (the draft's path), so a scaffolder writes it."),
@@ -502,7 +502,7 @@ CHECKS = {c.id: c for c in [
           "A unit owns each layer file the boundary-designer named, so someone writes it (after the tries the kit "
           "gives the rest to ROOT's integration unit)."),
     Check("plan.owners_book", "plan", "lint",
-          "Each record of the book of files a unit owns beyond its plan (`.tak/owners`, written by `tak own`) reads: "
+          "Each record of the book of files a unit owns beyond its plan (`.tak/owners`) reads: "
           "a JSON object with a unit and a list of files. Advice: a record written by hand that does not read is "
           "left out by every reader (the files it lists then have no owner), and the run goes on with the others."),
     Check("plan.skip_used", "plan", "lint",
@@ -525,26 +525,10 @@ CHECKS = {c.id: c for c in [
     Check("decisions.used", "plan", "lint",
           "A node with code lists in decisions_used the ids of ROOT's decisions it relies on (without the list it is "
           "planned again when any decision changes)."),
-    Check("build", "", "outcome", "The unit's files build with the target's build command."),
-    Check("implement.tests", "", "outcome",
-          "The tests a unit declares (its plan's `tests`, the implementer's .tak/implement/tests/<uid>.json) run with "
-          "the recipe's test command and pass: a declared test that does not run is no pass."),
-    Check("build.unplaced", "", "outcome",
-          "The whole workspace builds. A failed build none of whose errors a reader of the tool's format puts in a "
-          "unit's file waits for the one agent that owns the whole build (tak/testing/target/buildplace.py): not a try of the "
-          "check that holds it."),
-    Check("build.elsewhere", "", "outcome",
-          "A test a unit declares could be built. One that did not run while the whole build fails with no error in "
-          "the unit's own files is not judged: the unit waits for the units whose files hold the errors "
-          "(tak/testing/target/buildwait.py), and its return is not a try."),
-    Check("build.test_load", "", "outcome",
-          "No file of the unit stops the tests other units declare from being built by the test command, where the "
-          "build check passes (a call to a function no file defines, seen when a test program is linked). Found "
-          "when the units that wait for it are checked again; from then on the unit's own check runs those tests "
-          "(tak/testing/target/buildwait.py)."),
-    Check("build.placed", "", "outcome",
-          "A build failure that names no file of a unit, given to the agent that owns the whole build (or left with "
-          "the ROOT integrator when that agent did not fix it), is gone from the next build."),
+    Check("stub.left", "", "protocol",
+          "No stub body the scaffold wrote is left in the unit's files: a line that holds a stub marker of the "
+          "target and the scaffold's own tag. The tag is the scaffold's word that a body is not written, so the "
+          "steps after would read code that only raises. The marker without the tag is the lint `stub`."),
     Check("stub", "", "lint",
           "No stub marker of the target (its profile's stub_markers: the text a scaffold's stub body holds) is left "
           "in the unit's files. It guesses that a marker in code is an unfinished stub; code of the repo that "
@@ -567,10 +551,36 @@ CHECKS = {c.id: c for c in [
           "another tool is measured by the tests."),
     Check("master.left", "", "protocol",
           "The master of a fix loop (tak/phases/common/master.py) whose last measured round still has failing cases hands in "
-          "`left.md`, a line per case with its reason: the report prints them, and tak measures nothing after it."),
-    Check("master.left_keys", "", "lint",
-          "Each case still failing in the master's last round has a line of its own in `left.md`: a case with none "
-          "is in the report with no reason."),
+          "the form `left.json` (tak/testing/leftform.py): the cases in groups, each with its cause and the kind of "
+          "that cause. The report prints them, and tak measures nothing after it."),
+    Check("master.left_form", "", "protocol",
+          "The form can be read: each group has a kind of the list, a reason and its cases' keys, and a group of "
+          "kind `outside` names the file the cause is in. A group that cannot be read counts for no case."),
+    Check("master.left_own", "", "protocol",
+          "No case is left whose cause is the master's to fix by its own form: one under `code` or `measure`, one in "
+          "no group, one under `outside` whose file the master may change. While one is, the master is not done: it "
+          "goes on in its session, and one that comes back so is sent again (tak/phases/common/fixloop.py). A reason "
+          "is not read: the master says the kind, the check counts."),
+    Check("lead.team", "", "protocol",
+          "The agent that owns the writing of the code (tak/phases/measure/lead.py) hands in with no agent of its team "
+          "still at work: they end with its session, in the middle of what they write."),
+    Check("lead.build", "", "outcome",
+          "The new code builds, when the agent that owns the writing of it hands in."),
+    Check("lead.stubs", "", "protocol",
+          "No stub body the scaffold wrote is left in any code file of the target (as `stub.left`, for the whole)."),
+    Check("lead.round", "", "protocol",
+          "The last round of the measure ran on the code as it is now: the numbers the run ends with are those of the "
+          "code it delivers, not of an older one."),
+    Check("lead.judge", "", "protocol",
+          "No case of the last round waits for a judge's score: such a case is neither passed nor failed, and the "
+          "code would be called done with it unread."),
+    Check("member.files", "", "protocol",
+          "The target files of the parts an agent of a team was given (tak/driver/team.py) are there."),
+    Check("member.stubs", "", "protocol",
+          "No stub body the scaffold wrote is left in those files."),
+    Check("member.build", "", "outcome",
+          "The build has no error in those files. Errors in files of others, at work at the same time, count for "
+          "nothing."),
     Check("measure.left", "", "protocol",
           "The master of the measure (tak/phases/measure/measure.py) that leaves parts of the measure not in place hands in "
           "`left.md`, a line per part with its reason: the agent sent after it and the report read them."),
@@ -578,7 +588,7 @@ CHECKS = {c.id: c for c in [
           "Each part of the measure that is not in place has a line of its own in the master's `left.md`: a part "
           "with none is in the report with no reason."),
     Check("measure.found", "", "protocol",
-          "When the late master of the measure hands in, tak runs its own measures of the measure once (the "
+          "When the agent that writes the code hands in, tak runs its own measures of the measure once (the "
           "runner's list against the maps, what the differential test reaches, the coverage of the acceptance "
           "cases) and says what they find, this one time, while the master is in its session: a flaw found in an "
           "agent's work goes back to that agent with the reason."),

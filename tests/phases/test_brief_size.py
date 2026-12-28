@@ -25,27 +25,23 @@ from tak.boundary import design
 from tak.core.util import PLUGIN_ROOT, write_json
 from tak.phases.common import size
 from tak.phases.table import brief
-from tak.source import moduletree
 
-PHASES = [("plan", "ROOT"), ("plan", "Lexer"), ("scaffold", "Lexer"), ("implement", "Lexer"), ("decide", "decisions.review"),
-          ("review", "Lexer"), ("materials", "plan"), ("testfix", "master"), ("measure", "master"),
-          ("tests", "master")]
+MEMBER = "team.lexer"         # an agent of the lead's team, given the part Lexer
+PHASES = [("plan", "ROOT"), ("plan", "Lexer"), ("scaffold", "Lexer"), ("testfix", MEMBER), ("decide", "decisions.review"),
+          ("materials", "plan"), ("testfix", "master"), ("measure", "master")]
 # bytes. MEASURED: each brief of this fake run, as it is built now. CEIL: that plus 15%, the room a brief has to
-# grow before a person must look. testfix:master is the brief of the one agent that owns a fix loop
-# (tak/phases/common/brief_master.py): its own words, the head every brief has, and the three findings of the code
-# review the fake run carries (`_review_notes`: a few lines of words, then a line per finding, at most REVIEW_MAX
-# lines of REASON_MAX characters of reason); a real run has such a block. measure:master and tests:master are the
-# two briefs of the one agent that builds the measure (tak/phases/measure/brief_measure.py), early and late (the
-# late one lists four parts here), each with the head every brief has.
-MEASURED = {"plan:ROOT": 14388, "plan:Lexer": 15353, "scaffold:Lexer": 4069, "implement:Lexer": 7914,
-            "decide:decisions.review": 9476, "review:Lexer": 5043, "materials:plan": 5523, "testfix:master": 8086,
-            "measure:master": 5867, "tests:master": 8153}
+# grow before a person must look. testfix:master is the brief of the agent that owns the writing of the code
+# (tak/phases/measure/brief_lead.py), measure:master the one of the agent that builds the old code's half of the measure
+# (tak/phases/measure/brief_measure.py), each with the head every brief has.
+MEASURED = {"plan:ROOT": 14377, "plan:Lexer": 14819, "scaffold:Lexer": 4017, "testfix:team.lexer": 6728,
+            "decide:decisions.review": 9449, "materials:plan": 5488, "testfix:master": 10935,
+            "measure:master": 6068}
 # The pages of the measure (`tak brief tests <part>`): what its master, or a sub agent it gives a part to, reads to
 # write one part. Measured with their pointers to the formats as `tak schema <name>`, not to the kit's code.
 PAGES = [("tests", "difftest.source"), ("tests", "difftest.harness"), ("tests", "acc.features"),
          ("tests", "source_rule"), ("tests", "t.tests_test_eval.c")]
-MEASURED |= {"tests:difftest.source": 11339, "tests:difftest.harness": 7242, "tests:acc.features": 6043,
-             "tests:source_rule": 4916, "tests:t.tests_test_eval.c": 11385}
+MEASURED |= {"tests:difftest.source": 11312, "tests:difftest.harness": 7215, "tests:acc.features": 6016,
+             "tests:source_rule": 4889, "tests:t.tests_test_eval.c": 11358}
 CEIL = {k: round(n * 1.15) for k, n in MEASURED.items()}
 
 
@@ -77,7 +73,7 @@ def test_no_brief_grows_past_its_ceiling(run):
 
 def test_the_blocks_are_in_the_fake_run(run):
     """The fake run carries what makes a real brief big, so the ceilings mean something."""
-    b = brief(run, "implement", "Lexer")
+    b = brief(run, "testfix", MEMBER)
     assert "## Program-wide decisions" in b and MORE[0]["answer"] in b and MORE[0]["answer"] in brief(run, "plan", "Lexer")
     assert design.notes_text(run) and NOTES.strip() in design.notes_text(run)
     assert "### `rules.files`" in b
@@ -89,19 +85,19 @@ def test_tak_brief_books_its_size_and_the_report_counts_the_cut_ones(run, capsys
     from tak.cli import main
     root = str(run.root)
     assert size.report_section(run) == []
-    assert main(["brief", "implement", "Lexer", "--ws", root]) in (0, None)
+    assert main(["brief", "testfix", MEMBER, "--ws", root]) in (0, None)
     small = capsys.readouterr().out
     root_sidecar(run, decisions=[TEXT, ALLOC, *MORE, {"id": "big", "answer": "It is long. " * 3000}])
     assert main(["brief", "plan", "Lexer", "--ws", root]) in (0, None)
     big = capsys.readouterr().out
     rows = size.rows(run)
     assert [(r["phase"], r["unit"], r["bytes"]) for r in rows] == [
-        ("implement", "Lexer", len(small.encode()) - 1), ("plan", "Lexer", len(big.encode()) - 1)]   # print's newline
+        ("testfix", MEMBER, len(small.encode()) - 1), ("plan", "Lexer", len(big.encode()) - 1)]   # print's newline
     assert rows[1]["bytes"] > size.CUT > rows[0]["bytes"]
     rep = "\n".join(size.report_section(run))
     assert "## Brief sizes" in rep and "1 of 2 here" in rep
     assert f"| plan | 1 | {rows[1]['bytes']} | {rows[1]['bytes']} | 1 |" in rep
-    assert f"| implement | 1 | {rows[0]['bytes']} | {rows[0]['bytes']} | 0 |" in rep
+    assert f"| testfix | 1 | {rows[0]['bytes']} | {rows[0]['bytes']} | 0 |" in rep
 
 
 # ---------------------------------------------------------------- the kit's rule files: for who writes target code
@@ -113,10 +109,10 @@ def test_the_rule_files_are_offered_to_the_units_that_write_target_code(run):
     """`rules.files` (and `profile.drafted` with it) is about writing code of the target language. The planner (it
     writes the target's signatures) and the units that write or fix that code get it; a reviewer, a docs unit, the
     decisions' reviewer do not: to them it could only be noise in the book of hints set aside."""
-    for phase, uid in (("plan", "ROOT"), ("plan", "Lexer"), ("scaffold", "Lexer"), ("implement", "Lexer"),
-                       ("scaffold", "gate")):
+    for phase, uid in (("plan", "ROOT"), ("plan", "Lexer"), ("scaffold", "Lexer"), ("testfix", MEMBER),
+                       ("testfix", "master")):
         assert "### `rules.files`" in hints_of(brief(run, phase, uid)), (phase, uid)
-    for phase, uid in (("review", "Lexer"), ("materials", "plan"), ("decide", "decisions.review")):
+    for phase, uid in (("materials", "plan"), ("decide", "decisions.review")):
         b = brief(run, phase, uid)
         assert "### `rules.files`" not in b and "RULEBOOK.md" not in b, (phase, uid)
 
@@ -140,12 +136,11 @@ def test_a_code_brief_shows_in_full_the_decisions_its_node_relies_on(run):
     them all. Its planner, who chooses the list, reads all of them in full."""
     from tak.units import decisions
     d3, d4 = MORE[0]["answer"], MORE[1]["answer"]
-    for phase in ("implement",):
-        b = brief(run, phase, "Lexer")
-        assert TEXT["answer"] in b and d3 in b and ALLOC["answer"] not in b and d4 not in b, phase
-        assert "- `alloc`: Can a caller give its own allocator?" in b
-        assert f"- `d4`: {d4[:decisions.SHORT].rstrip()} ...\n" in b
-        assert f"key `decisions` of `{run.plan_json('ROOT')}`" in b
+    b = brief(run, "testfix", MEMBER)
+    assert TEXT["answer"] in b and d3 in b and ALLOC["answer"] not in b and d4 not in b
+    assert "- `alloc`: Can a caller give its own allocator?" in b
+    assert f"- `d4`: {d4[:decisions.SHORT].rstrip()} ...\n" in b
+    assert f"key `decisions` of `{run.plan_json('ROOT')}`" in b
     b = brief(run, "plan", "Lexer")
     assert all(d["answer"] in b for d in (TEXT, ALLOC, *MORE))
 
@@ -157,13 +152,13 @@ def test_a_node_with_no_list_shows_every_decision_and_an_empty_list_shows_each_i
     sc = read_json(run.plan_json("Lexer"))
     del sc["decisions_used"]
     write_json(run.plan_json("Lexer"), sc)
-    b = brief(run, "implement", "Lexer")
+    b = brief(run, "testfix", MEMBER)
     assert all(d["answer"] in b for d in (TEXT, ALLOC, *MORE)) and "in short" not in b
-    b = brief(run, "implement", "CLI")
+    b = brief(run, "testfix", "team.cli")
     assert not any(d["answer"] in b for d in (TEXT, ALLOC, *MORE))
     assert "Your node's plan lists none of them as relied on; in short" in b and "- `d8`: " in b
     used(run, "CLI", ["gone", "text"])
-    b = brief(run, "implement", "CLI")
+    b = brief(run, "testfix", "team.cli")
     assert TEXT["answer"] in b and "gone" not in b
 
 
@@ -178,40 +173,37 @@ def test_the_layers_notes_are_in_full_for_the_unit_that_owns_a_layer_file(run):
     """The boundary-designer's answer (each group's way, files and notes) was in two briefs of three.
     The unit that owns a layer file reads it in full; every other brief has one line saying where it is."""
     from tak.phases.common.briefing import _owns_layer
+    from tak.source import moduletree
+    from tak.units import workmap
+    from tak.units.plan import seed_map
     notes, where = NOTES.strip(), f"the boundary-designer's answer, `{design.answer_path(run)}`"
-    for phase, uid in (("scaffold", "Lexer"), ("implement", "Lexer"),
-                       ("plan", "Lexer"), ("review", "Lexer"), ("materials", "plan"), ("decide", "decisions.review")):
+    for phase, uid in (("scaffold", "Lexer"), ("testfix", MEMBER),
+                       ("plan", "Lexer"), ("materials", "plan"), ("decide", "decisions.review")):
         b = brief(run, phase, uid)
         assert notes not in b and where in b and f"layer files `{LAYER}`" in b and "ways `c-abi`" in b, (phase, uid)
     assert _owns_layer(run, "Parser", ["a.rs", LAYER]) and not _owns_layer(run, "Parser", ["a.rs"])   # by its plan
     give(run, "Lexer", [LAYER])                                                             # or given by the kit
-    for phase in ("scaffold", "implement"):
-        b = brief(run, phase, "Lexer")
+    workmap.path(run).unlink()                                                              # (the map is made after it)
+    seed_map(run, moduletree.tree(run))
+    for phase, uid in (("scaffold", "Lexer"), ("testfix", MEMBER)):
+        b = brief(run, phase, uid)
         assert b.count(notes) == 1 and "Read it when your work comes near" not in b, phase
-    assert notes not in brief(run, "implement", "Parser")
+    assert notes not in brief(run, "scaffold", "Parser")
 
 
-def test_roots_plan_and_the_layers_review_show_the_notes_once(run, monkeypatch):
-    """Both printed the answer in their own text and in the head again."""
+def test_roots_plan_shows_the_notes_once(run, monkeypatch):
+    """It printed the answer in its own text and in the head again."""
     notes = NOTES.strip()
     assert brief(run, "plan", "ROOT").count(notes) == 1                # no caller read yet: the head has it
     monkeypatch.setattr("tak.boundary.callers.callers", lambda w: [
         {"from": SUITE, "to": "root", "kind": "c-abi", "surface": [{"name": "calc_eval"}], "kept_suite": "tests/"}])
     b = brief(run, "plan", "ROOT")
     assert b.count(notes) == 1 and f"Give the layer files (`{LAYER}`) to a unit" in b
-    from helpers.flow import write
-
-    from tak.testing.target import review
-    give(run, "Lexer", [LAYER])
-    write(run, LAYER, "pub fn calc_eval() {}\n")
-    [batch] = review.layer_batches(run, moduletree.tree(run))
-    b = brief(run, "review", batch["id"])
-    assert b.count(notes) == 1 and "does the layer only forward to the new code?" in b
 
 
 def test_with_no_answer_no_brief_speaks_of_one(run):
     design.answer_path(run).unlink()
-    for phase, uid in (("implement", "Lexer"), ("plan", "ROOT"), ("materials", "plan")):
+    for phase, uid in (("testfix", MEMBER), ("plan", "ROOT"), ("materials", "plan")):
         assert "boundary-designer's answer" not in brief(run, phase, uid)
 
 

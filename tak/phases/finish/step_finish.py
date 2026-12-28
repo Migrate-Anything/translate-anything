@@ -7,6 +7,7 @@ from tak.phases.common import fixloop, master
 from tak.phases.common.send import _errors, _job, _out, _send, _settle, forget
 from tak.phases.finish import kinds as K
 from tak.phases.finish import matcheck
+from tak.phases.measure import lead
 from tak.phases.measure.loops import TESTFIX
 from tak.phases.modules.loops import WIREFIX
 from tak.run import delivercontract, trust
@@ -139,19 +140,17 @@ REOPEN_MAX = 1          # times the delivery sends the code back to the fix loop
 
 def reopen_fix(ws) -> bool:
     """The deliverer said failures of the contract are the target's code (`tak deliver code-bug`): it may not fix
-    them, so the fix loop runs again with them, once per run, then the delivery starts over.
+    them, so in a repo split in modules the final check (the loop `wire`, on the whole target:
+    tak/phases/modules/wire.py) runs again with them, once per run, then the delivery starts over.
     tak measures one more round (the round's measure of the contract, tak/testing/deliver/rounds.py check_round, runs on
     the tree the delivery will be: what the deliverer did is kept, save_overlay), and the loop's master is sent once
-    more from that round, its brief naming the failures (`reopen`: {after, base, keys}; tak/phases/measure/step_testfix.py _testfix). A
-    repo split in modules goes back to its final check instead (the loop `wire`, on the whole target:
-    tak/phases/modules/wire.py), with its own master. False: the loop was opened again once already (the deliverer goes on
-    with its tries)."""
-    split = deliver.rounds.wire_active(ws)
-    loop = "wire" if split else "testfix"
-    st = ws.state.get(loop) or {}
+    more from that round, its brief naming the failures (`reopen`: {after, base, keys}). False: the loop was opened
+    again once already, or the repo is in one piece, whose code is the lead's, and the lead chose when to stop
+    (tak/phases/measure/step_lead.py): the deliverer goes on with its tries."""
+    st = ws.state.get("wire") or {}
     hist = st.get("history") or []
     d = ws.state.setdefault("deliver", {})
-    if ws.module or not hist or d.get("reopened", 0) >= REOPEN_MAX or not deliver.rounds.measured(ws):
+    if not deliver.rounds.wire_active(ws) or not hist or d.get("reopened", 0) >= REOPEN_MAX or not deliver.rounds.measured(ws):
         return False
     keys = deliver.rounds.mark_bugs(ws, "open", "sent")
     deliver.place.save_overlay(ws)
@@ -159,7 +158,8 @@ def reopen_fix(ws) -> bool:
     # the loop's master once more, from a round measured now
     st["reopen"] = {"after": last, "base": last + 1, "keys": keys}
     st.pop("closed", None)
-    forget(ws, "wirefix" if split else "testfix", master.UID)
+    st.pop("sends", None)          # the sessions of the loop that ended are not this one's (fixloop.spent)
+    forget(ws, WIREFIX.phase, master.UID)
     d["reopened"] = d.get("reopened", 0) + 1
     d["prepared"] = False
     rmtree(delivercontract.delivered(ws), ignore_errors=True)
@@ -167,12 +167,11 @@ def reopen_fix(ws) -> bool:
     trust.record(ws, delivercontract.PHASE, f"{delivercontract.UID}:reopen",
                  [f"the deliverer says {len(keys)} failures of the delivery contract are the code's: "
                   + ", ".join(keys[:5])],
-                 next=f"the {'final check' if split else 'fix loop'} runs again from round {last + 1}, then the "
-                      "delivery starts over",
+                 next=f"the final check runs again from round {last + 1}, then the delivery starts over",
                  action="gone_on", kind="deliver.reopened")
     ws.note(f"delivery: {len(keys)} failures of the contract are the code's (the deliverer): the "
-            f"{'final check' if split else 'fix loop'} runs again from round {last + 1}", "warn", once=True)
-    ws.set_phase(loop)
+            f"final check runs again from round {last + 1}", "warn", once=True)
+    ws.set_phase("wire")
     return True
 
 
@@ -183,4 +182,5 @@ def _report(ws):
 def _done(ws):
     for d in (ws.tak,) if ws.module else (ws.tak, ws.target):   # servers its builds left (util.stop_inside)
         stop_inside(d)
-    return {"action": "done", "report": str(ws.root / "REPORT.md")}
+    why = lead.unfinished(ws)
+    return {"action": "done", "report": str(ws.root / "REPORT.md"), **({"not_finished": why} if why else {})}

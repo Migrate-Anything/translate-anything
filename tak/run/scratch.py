@@ -40,6 +40,7 @@ DIR = ".scratch"
 ROOT_NAMES = frozenset({".tak", "target", "delivered", "REPORT.md", ".gitignore", DIR})
 TAK_NAMES = owned.NAMES                            # every name that may sit right under .tak/
 OWN = frozenset({".units", "tmp", "strays"})      # tak's own entries of .scratch/ (the rest: unit folders or strays)
+CACHE_TAG = "CACHEDIR.TAG"
 WALK_MAX = 2000                                    # entries read to date a stray folder
 
 
@@ -161,6 +162,20 @@ def at_work(ws: Workspace, phase: str, uids: list[str], t: float) -> list[str]:
                 and r.get("at", 0) - 1 <= t and (not r.get("ended") or r["ended"] + 1 >= t):
             out.append(r["unit"])
     return sorted(set(out))
+
+
+def drop_caches(ws: Workspace, phase: str, uid: str) -> int:
+    """The build caches of a unit's scratch folder are deleted, its notes and probes stay; how many there were. For an
+    agent of a team (tak/driver/team.py): its folder is kept, since its lead may send it on in its session, and with a
+    build of its own in each, the folders of one team filled the disk. A cache is a folder that says so itself, by the
+    file build tools and backup programs agreed on (CACHE_TAG). Not covered: a tool that marks none."""
+    n, top = 0, root(ws) / key(ws, phase, uid)
+    for d, ds, fs in os.walk(top):
+        if CACHE_TAG in fs and Path(d) != top:
+            ds[:] = []
+            rmtree(d, ignore_errors=True)
+            n += 1
+    return n
 
 
 def _end(ws: Workspace, k: str, rec: dict) -> None:

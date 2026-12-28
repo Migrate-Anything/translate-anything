@@ -9,7 +9,6 @@ from helpers.survive import plan_root, to_plan_root
 
 from tak.cli import main
 from tak.cli.setup import parse_sets
-from tak.core import util
 from tak.driver import dispatch, modeltable
 from tak.driver.programs import harness
 from tak.run import dispatched, models
@@ -30,7 +29,7 @@ def test_most_specific_wins_field_by_field():
     assert models.resolve(M, "plan", "planner") == {"model": "opus", "effort": "high"}
     assert models.resolve(M, "scaffold", "scaffolder") == {"model": "sonnet", "effort": "high"}
     assert models.resolve(M, "scaffold", "integrator") == {"model": "haiku", "effort": "low"}
-    assert models.resolve(M, "implement", "integrator") == {"model": "haiku", "effort": "low"}   # the same in every phase
+    assert models.resolve(M, "integrate", "integrator") == {"model": "haiku", "effort": "low"}   # the same in every phase
     assert models.resolve({}, "plan", "planner") == {}            # inherit the driver's
 
 
@@ -285,24 +284,6 @@ def test_a_codewiki_that_cannot_tell_its_config_has_no_provider(ws, tmp_path, mo
     assert not any(k.startswith("codewiki provider set") for k in warn)
 
 
-def test_small_leaf():
-    B = models.DEFAULT_MODELS
-    r = lambda m, **k: models.resolve(m, k.pop("phase", "implement"), k.pop("agent", "implementer"), base=B, **k)
-    assert r({}, size=500) == {"model": "mid", "effort": "high"}
-    assert r({}, size=50_000)["model"] == "strong"
-    assert r({}, size=None)["model"] == "strong"                       # size unknown: no rule
-    assert r({}, size=500, phase="complete")["model"] == "mid"
-    assert r({}, size=500, agent="integrator")["model"] == "mid"  # its own default, not the rule
-    assert r({}, size=500, phase="plan", agent="planner")["model"] == "strong"
-    assert r({}, size=500, attempts=1)["model"] == "strong"            # retry escalates
-    assert r({"small_leaf": None}, size=500)["model"] == "strong"     # turned off
-    assert r({"small_leaf": {"max_tokens": 100}}, size=500)["model"] == "strong"
-    assert r({"small_leaf": {"model": "haiku"}}, size=500)["model"] == "haiku"
-    assert r({"default": {"model": "haiku"}}, size=500)["model"] == "haiku"    # user config beats built-ins
-    assert models.validate({"small_leaf": {"max_tokens": -1}}) == ["models.small_leaf.max_tokens must be an integer >= 0"]
-    assert models.validate(util.merge(B, {"small_leaf": None})) == []
-
-
 def test_map_runs_tiers_on_gateway_models(ws, capsys):
     """models.map: units still name tiers (full claude ids become their tier); `tak models env` points each
     tier at its mapped model for Claude Code, by the variables Claude Code's card names. The lines are the ones the
@@ -425,13 +406,13 @@ def test_the_driver_runs_at_the_configured_effort(ws, capsys, tmp_path):
     assert r.stdout.splitlines()[-1] == "left="
 
 
-CHEAP = {"default": {"model": "haiku", "effort": "medium"}, "escalate": {"model": "haiku"}, "small_leaf": None}
+CHEAP = {"default": {"model": "haiku", "effort": "medium"}, "escalate": {"model": "haiku"}}
 MAP = {"map": {"opus": "fai/Big", "sonnet": "fai/Mid", "haiku": "fai/Small"}}
 
 
 def _snapshot(ws, cfg: dict) -> dict:
     """What a run of this config gets: the `tak models` table (CodeWiki's row left out: it reads the machine's own
-    config) and the model and effort of units the small-leaf and retry rules pick for."""
+    config) and the model and effort of units the retry rule picks for."""
     ws.state["config"]["models"] = cfg
     rows = {f"{r['phase']}/{r['agent']}": " ".join(r[k] for k in ("model", "effort", "runs_on") if r.get(k))
             for r in modeltable.table(ws) if r["agent"] != "codewiki"}
@@ -440,10 +421,9 @@ def _snapshot(ws, cfg: dict) -> dict:
         while ws.attempts(p, uid) < retries:
             ws.bump_attempt(p, uid)
         return uid
-    units = {f"{p}/{a}/{size}/{retries}": " ".join(for_unit(ws, p, tried(p, retries), a, size).values())
-             for p, a, size, retries in (("plan", "planner", None, 0), ("scaffold", "scaffolder", None, 0),
-                                         ("implement", "implementer", 500, 0), ("implement", "implementer", 50_000, 0),
-                                         ("implement", "implementer", 500, 1), ("testfix", "master-fixer", None, 1))}
+    units = {f"{p}/{a}/{retries}": " ".join(for_unit(ws, p, tried(p, retries), a).values())
+             for p, a, retries in (("plan", "planner", 0), ("scaffold", "scaffolder", 0),
+                                   ("testfix", "master-fixer", 1))}
     return {"rows": rows, "units": units}
 
 

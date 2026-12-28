@@ -130,6 +130,7 @@ def where(root) -> dict:
     s = status(ws)
     if s["phase"] == "done":
         return base | {"state": "done", "report": str(ws.top.root / "REPORT.md"),
+                       "not_finished": s.get("not_finished") or "",
                        "known_failures": s.get("known_failures") or 0,
                        "warnings": (s.get("warnings") or {}).get("total", 0)}
     if s.get("stopped_after"):
@@ -175,6 +176,8 @@ def text(d: dict) -> str:
         body = [f"phase: {d['phase'] or '-'}", d["job"], f"log: {d['log']}", *d["last"]]
     elif st == "done":
         body = [f"report: {d['report']}"]
+        if d.get("not_finished"):
+            body.append("the new code is NOT FINISHED (REPORT.md, Not finished)")
         if d["known_failures"]:
             body.append(f"delivered with {d['known_failures']} known failures (REPORT.md, Known failures)")
         if d["warnings"]:

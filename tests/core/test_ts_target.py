@@ -318,7 +318,6 @@ def test_ts_items_come_from_the_compilers_parser_not_the_regex(tsws):
     signatures as items with no body. A test file is read; a file that does not parse reads the regexes."""
 
     from tak.testing.target import symbols
-    from tak.testing.target.review import fn_body_lines
     from tak.testing.target.symbols import Defs, defines, file_items
     symbols._MEMO.clear()
     put(tsws, {"src/items.ts": TS_ITEMS, "test/items.test.ts": 'import { calls } from "../src/items";\n'
@@ -334,16 +333,14 @@ def test_ts_items_come_from_the_compilers_parser_not_the_regex(tsws):
     b, = d.items("src/items.ts", "B::fmt")
     assert (a["parent"], b["parent"]) == ("A", "B")
     assert d.body(b) == (2, True) and d.body(a) == (4, False)
-    assert fn_body_lines(tsws, "src/items.ts", "B.fmt", d) == 2 and fn_body_lines(tsws, "src/items.ts", "fmt", d) == 4
     # an arrow function is a function, and empty
     later, = d.items("src/items.ts", "later", kind="fn")
     assert d.body(later)[1] is True
     # overloads: two signatures with no body and the implementation; none is empty, the size is the body's
     gs = d.items("src/items.ts", "g", kind="fn")
     assert len(gs) == 3 and [d.body(x)[1] for x in gs] == [None, None, False]
-    assert fn_body_lines(tsws, "src/items.ts", "g", d) == 3
     # a test file is read; a file that does not parse reads the parser, and the receipt says which
     assert defines(tsws, "test/items.test.ts", "check", d)
-    assert not d.covered("src/bad.ts") and fn_body_lines(tsws, "src/bad.ts", "C.m", d) == 4
+    assert not d.covered("src/bad.ts")
     assert d.receipt() == {"defs_by": "symbols", "defs_by_syntax": ["src/bad.ts"]}
     assert {(i["name"], i["parent"]) for i in file_items(tsws, "src/items.ts")["items"]} >= {("fmt", "A"), ("fmt", "B")}

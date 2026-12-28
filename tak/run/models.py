@@ -4,7 +4,6 @@
     "default":  {"model": "strong", "effort": "high"},
     "agent":    {"scaffolder": {"model": "mid"}, "integrator": {"effort": "medium"}},
     "escalate": {"after_attempts": 1, "model": "strong", "effort": "high"},
-    "small_leaf": {"max_tokens": 4000, "model": "mid"},
     "tiers":    {"strong": "gpt-6.2-sol"},
     "external": {"codewiki": {"main_model": "claude-sonnet-5-5", "cluster_model": "claude-sonnet-5-5"}},
     "map":      {"opus": "fai/DeepSeek-V4-Pro", "sonnet": "fai/DeepSeek-V4-Flash", "haiku": "fai/DeepSeek-V4-Flash"},
@@ -17,13 +16,10 @@ A model is a tier (`strong`, `mid`, `cheap`) or any name the run's agent program
 Opus, Sonnet, Haiku), else not at all: the agent runs on the program's own default model. A name is passed on as
 written; the program, not the kit, says whether it has it. The built-in block names tiers only, so it holds for every
 program. An effort is one of EFFORTS; the card turns it into the program's word (`[harness.efforts]`).
-Most specific wins, field by field: escalate -> small_leaf -> agent -> default -> the driver's model.
+Most specific wins, field by field: escalate -> agent -> default -> the driver's model.
 Anything set in the workspace config beats the built-in DEFAULT_MODELS (so a `default` set by you wins over the
 built-in `agent.scaffolder`). The built-in block names only the agents that do not run on its default.
 `escalate`: a unit that already had `after_attempts` tries runs its next try on the stronger model.
-`small_leaf`: an implementer unit (implement, or `complete`: the key of the build-fix step) whose source is at most
-`max_tokens` (the plan's token estimate) runs on this model. `escalate` still moves its retry up. `"small_leaf": null`
-turns it off.
 `tiers`: the name of a tier for this run, over the card's (an account without the card's model of a tier).
 `external.codewiki`: models for `codewiki generate` (`--main-model/--cluster-model/--fallback-model`);
 unset fields keep CodeWiki's own `~/.codewiki/config.json`. Any model name its provider takes.
@@ -63,8 +59,6 @@ DEFAULT_MODELS = {
         "materials-writer":   {"model": "mid", "effort": "high"},
     },
     "escalate": {"after_attempts": 1, "model": "strong", "effort": "high"},
-    # small implement units are short, simple work; a miss costs one cheap try, then `escalate`
-    "small_leaf": {"max_tokens": 6000, "model": "mid", "effort": "high"},
 }
 
 # (phase, agent) pairs `tak next` can send out
@@ -72,18 +66,15 @@ DISPATCHED = [("analyze", "source-analyst"), ("analyze", "module-splitter"), ("a
               ("analyze", "lang-profiler"), ("analyze", "recipe-writer"),
               ("analyze", "bridge-writer"), ("analyze", "test-judge"), ("gen", "generator-porter"), ("gen", "integrator"), ("deps", "dep-lister"), ("deps", "dep-resolver"), ("deps", "dep-architect"), ("boundary", "boundary-designer"), ("env", "env-installer"), ("plan", "planner"),
               ("decide", "decision-reviewer"), ("decide", "planner"),
-              ("scaffold", "scaffolder"), ("scaffold", "integrator"),
-              ("implement", "implementer"), ("implement", "integrator"),
-              ("complete", "implementer"), ("complete", "integrator"), ("complete", "master-fixer"),
-              ("review", "code-reviewer"),
+              ("scaffold", "scaffolder"),
               ("tests", "harness-builder"), ("tests", "measure-master"),
-              ("testfix", "master-fixer"),
+              ("testfix", "master-fixer"), ("testfix", "implementer"),
               ("integrate", "hybrid-builder"), ("integrate", "master-fixer"),
               ("resplit", "module-splitter"),
               ("materials", "materials-surveyor"), ("materials", "materials-writer"), ("materials", "materials-reviewer"),
               ("deliver", "deliverer")]
 EFFORTS = ["low", "medium", "high", "xhigh", "max"]
-KEYS = {"default", "agent", "escalate", "small_leaf", "tiers", "external", "map", "compact_window", "driver"}
+KEYS = {"default", "agent", "escalate", "tiers", "external", "map", "compact_window", "driver"}
 # Claude Code reads a smaller window (the variable its card names as `compact_window`) as this one, with no word
 MIN_COMPACT_WINDOW = 100_000
 # The tiers the kit's models are named by: an agent program's card (`[harness.models]`) or config `tiers` gives each
@@ -91,7 +82,6 @@ MIN_COMPACT_WINDOW = 100_000
 TIERS = ("strong", "mid", "cheap")
 MAP_TIERS = ("opus", "sonnet", "haiku")       # the tiers Claude Code lets an env var point at another model
 TIER_RE = re.compile(r"^claude-(opus|sonnet|haiku)-")
-SMALL_LEAF_PHASES = ("implement", "complete")
 EXTERNAL = {"codewiki": ("main_model", "cluster_model", "fallback_model")}
 
 
@@ -116,7 +106,7 @@ ROLE_TYPE = {
     **dict.fromkeys(("acceptance-builder", "deliverer", "dep-architect", "dep-lister", "dep-resolver",
                      "generator-porter", "harness-builder", "hybrid-builder", "implementer", "integrator",
                      "materials-writer", "planner", "scaffolder"), "unit-editor"),
-    **dict.fromkeys(("boundary-designer", "bridge-writer", "code-reviewer", "decision-reviewer",
+    **dict.fromkeys(("boundary-designer", "bridge-writer", "decision-reviewer",
                      "env-installer", "lang-profiler", "materials-reviewer", "materials-surveyor", "module-splitter",
                      "recipe-writer", "source-analyst"), "unit-writer"),
     **dict.fromkeys(("test-judge", "test-placer"), "unit-reader"),
@@ -142,10 +132,8 @@ def phase_key(phase: str) -> str:
     one of a module's mixed build (`intfix`) shares `integrate`."""
     if phase == "intfix":
         return "integrate"
-    if phase == "buildfix":                     # the agent that owns a build no unit's file breaks
-        return "complete"                       # (tak/testing/target/buildplace.py) is completing the code
-    if phase == "measure":                      # the half of the measure built beside the phases
-        return "tests"                          # (tak/phases/measure/measure.py) is the tests phase's work, done early
+    if phase == "measure":                      # the agent that builds the old code's half of the measure
+        return "tests"                          # (tak/phases/measure/measure.py) writes its parts, units of `tests`
     return "testfix" if phase == "wirefix" else phase
 
 
@@ -153,34 +141,17 @@ def pick(spec: dict | None) -> dict:
     return {k: spec[k] for k in ("model", "effort") if isinstance(spec, dict) and spec.get(k)}
 
 
-def _chain(models: dict, agent: str, small: bool = False) -> dict:
+def _chain(models: dict, agent: str) -> dict:
     out = {}
-    for spec in (models.get("default"), (models.get("agent") or {}).get(agent),
-                 models.get("small_leaf") if small else None):
+    for spec in (models.get("default"), (models.get("agent") or {}).get(agent)):
         out |= pick(spec)
     return out
 
 
-def small_leaf(models: dict, base: dict | None = None) -> dict:
-    """The small-leaf rule in force ({} when off): the user's block wins over the built-in one, field by field."""
-    if "small_leaf" in models and not models["small_leaf"]:
-        return {}
-    return merge((base or {}).get("small_leaf") or {}, models.get("small_leaf") or {})
-
-
-def is_small(models: dict, phase: str, agent: str, size: int | None, base: dict | None = None) -> bool:
-    sl = small_leaf(models, base)
-    return (bool(sl) and size is not None and agent == "implementer" and phase_key(phase) in SMALL_LEAF_PHASES
-            and size <= int(sl.get("max_tokens") or 0))
-
-
-def resolve(models: dict, phase: str, agent: str, attempts: int = 0, base: dict | None = None,
-            size: int | None = None) -> dict:
+def resolve(models: dict, phase: str, agent: str, attempts: int = 0, base: dict | None = None) -> dict:
     """{"model", "effort"} for one unit; a missing field means "inherit the driver's".
-    `models` is the user's block; `base` (the built-in defaults) only fills what it leaves open.
-    `size`: the unit's source tokens, for `small_leaf`."""
-    small = is_small(models, phase, agent, size, base)
-    out = _chain(base or {}, agent, small) | _chain(models, agent, small)
+    `models` is the user's block; `base` (the built-in defaults) only fills what it leaves open."""
+    out = _chain(base or {}, agent) | _chain(models, agent)
     esc = {} if "escalate" in models and not models["escalate"] else \
         merge((base or {}).get("escalate") or {}, models.get("escalate") or {})
     if esc and attempts >= int(esc.get("after_attempts", 1)):
@@ -213,11 +184,11 @@ def named(ws, spec: dict, card) -> dict:
     return {**spec, "model": tier(ws, m)} if m else {**{k: v for k, v in spec.items() if k != "model"}, "default": True}
 
 
-def for_unit(ws, phase: str, uid: str, agent: str, size: int | None = None, *, card) -> dict:
+def for_unit(ws, phase: str, uid: str, agent: str, *, card) -> dict:
     """The model and effort of a unit that goes out: its own tries of this phase are counted here (`escalate`).
     `card`: the run's agent program (tak/driver/programs/harness.py `of`), read once by a caller that names many units. No
     model: the program's default."""
-    out = resolve(user_models(ws), phase, agent, ws.attempts(phase, uid), base=DEFAULT_MODELS, size=size)
+    out = resolve(user_models(ws), phase, agent, ws.attempts(phase, uid), base=DEFAULT_MODELS)
     out = named(ws, out, card)
     out.pop("default", None)
     return out
@@ -290,10 +261,6 @@ def validate(models) -> list[str]:
         if a not in names:
             errs.append(f"models.agent: unknown agent '{a}' (an agent name, the same in every phase: {sorted(names)})")
         spec(f"models.agent.{a}", s)
-    if sl := models.get("small_leaf"):
-        spec("models.small_leaf", sl, extra=("max_tokens",))
-        if isinstance(sl, dict) and not (isinstance(sl.get("max_tokens", 0), int) and sl.get("max_tokens", 0) >= 0):
-            errs.append("models.small_leaf.max_tokens must be an integer >= 0")
     if esc := models.get("escalate"):
         spec("models.escalate", esc, extra=("after_attempts",))
         if isinstance(esc, dict) and not (isinstance(esc.get("after_attempts", 1), int) and esc.get("after_attempts", 1) >= 1):

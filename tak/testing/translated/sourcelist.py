@@ -41,7 +41,7 @@ from tak.run.ws import Workspace
 from tak.source import analyze, deps
 from tak.testing.translated import junit, runnerlist, testunits
 
-LIST = "source_list"            # the job's receipt (tests phase): the runner's listing of the source tests
+LIST = "source_list"            # the job's receipt: the runner's listing of the source tests
 RULE = "source_rule"            # the part of the measure that says what each source test file is (tak/phases/measure/measure.py)
 FILE_KINDS = ("tests", "support", "skip")
 LIST_TIMEOUT = runnerlist.LIST_TIMEOUT

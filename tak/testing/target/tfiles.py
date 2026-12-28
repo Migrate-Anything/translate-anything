@@ -25,7 +25,7 @@ So a path of the target is one of three:
                                    mixed build, a shim: an interpreter's cache, a compiler's object folder beside
                                    it), never for the root (`_source_lines`).
                                  `excludes`: gitignore lines, matched by git alone.
-  held (on tak's books)          a file a unit of the plan owns (its integration files and `tak own` too), a file of
+  held (on tak's books)          a file a unit of the plan owns (its integration files too), a file of
                                  a measure (a difftest driver, an acceptance snippet), a translated test a test unit
                                  registered, a file the materials step copies or rewrites, code kept as it was.
                                  `held`. It is listed, committed and checked whatever the .gitignore or git's index
@@ -57,8 +57,8 @@ a line git lists it no more, so the line must be kept), and the source folders a
 nowhere else (`_stored`, `_known`): `excludes` and `status` read them from there with no walk of the target and no
 book read, and a target with nothing to learn has the file it always had. `unheld` and `has_product` learn in memory.
 
-`has_product` answers "does this folder hold a file of the product" for a command that only reads (how `tak own`,
-`tak who` and `tak own` read a path that starts with the target folder's own name: tak/cli/who.py rel).
+`has_product` answers "does this folder hold a file of the product" for a command that only reads (how
+`tak who` reads a path that starts with the target folder's own name: tak/cli/who.py rel).
 
 Every function takes any workspace of the run and works on the one target repo (a module of a split repo has the top
 workspace's).

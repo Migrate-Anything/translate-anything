@@ -177,12 +177,13 @@ def ws_line(ws: Workspace) -> str:
     return f"Workspace: `{ws.root}` (always pass `--ws {ws.root}` to tak)\n"
 
 
-def _common(ws: Workspace, *, rules: bool = False, layer: str = "pointer") -> str:
+def _common(ws: Workspace, *, rules: bool = False, layer: str = "pointer", recipe_note: str | None = None) -> str:
     """The head of every brief. `rules`: the unit writes code of the target language (_rules_hint). `layer`, how much
     of the boundary-designer's answer is shown: "full" for a unit that writes or builds the layer, "pointer" (one
     line: where the answer is) for the others, "own" for a builder that prints the designer's notes in its own
     text (ROOT's plan, the layer's review: they were printed twice). The lean form is the default, so a new builder
-    shows nothing it did not ask for."""
+    shows nothing it did not ask for. `recipe_note`: the words on the target's recipe of a unit that does not report a
+    wrong command and wait (the lead and its team, tak/phases/measure/brief_lead.py), in place of `_recipe_note`."""
     prof = ws.profile
     if rules:
         _rules_hint(ws)
@@ -203,7 +204,7 @@ def _common(ws: Workspace, *, rules: bool = False, layer: str = "pointer") -> st
             + (_std_only_note(ws) if deps.std_only(ws) else "")
             + (_module_note(ws, layer) if ws.module else _layer_note(ws, layer)) + _kept_code_note(ws)
             + _tools_note(ws)
-            + _recipe_note(ws) + LONG_RULE)
+            + (_recipe_note(ws) if recipe_note is None else recipe_note) + LONG_RULE)
 
 
 def _recipe_note(ws: Workspace) -> str:

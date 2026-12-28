@@ -54,9 +54,7 @@ A name of the source code (a public name of this code) that the target leaves ou
 3. `<ws>/.tak/plan/CLI.json` sidecar, schema:
    {"node": "CLI", "target_module": "<dir or file>", "owned_files": [...], "integration_files": [...],
     "units": [{"id": "CLI__<part>", "sources": [...], "owned_files": [...], "summary": "...",
-               "deps": [<units or nodes it waits for>],                            # to split the code
-               "tests": [{"path": "<target test file>", "name": "<test>"}]}],      # optional, see below
-    "tests": [{"path": "<target test file>", "name": "<test>"}],                   # optional: owned_files' tests
+               "deps": [<units or nodes it waits for>]}],                          # to split the code
     "depends_on": [<other module names>],                                           # optional ("ROOT": only its
                                                                                     #   "base" units, see ROOT's plan)
     "skip": {<vendored child>: "<why it is not translated>"},                      # optional
@@ -66,17 +64,14 @@ A name of the source code (a public name of this code) that the target leaves ou
    - Internal: integration_files (module wiring); units only for code of the modules below that you take (each
      with its `sources`). Each module below (n/a) picks its own place under your target_module.
    - Paths are relative to the target repo root; never overlap another node's files.
-   - `tests` (optional): target tests that show a unit works, named as the recipe's test reader gives them. A unit
-     is done when its files build and these pass (`tak verify` runs them with the recipe's test command); its
-     implementer may add its own. Name only tests that exist by the end of implement (in the unit's own files).
 4. The api map (sidecar key "api", required when the node owns implementation files, may be empty):
    [{"source": "<public name in the source>", "target": "<the item that replaces it, e.g. Type::method>",
      "file": "<one of this node's own implementation files that defines it>"}]
    One entry per public item of the source code this node translates: what other code or users call (names the
    interface files declare, exported functions, classes, constants). Contracts that say another node writes an
-   item put the entry in that node's plan. The implementers write each item in its file, and the review reads it
-   next to its source. A target is an item path, no prose: a source method that becomes a trait implementation or
-   a derive (equals, toString, hashCode, __eq__, operator==) maps to its type.
+   item put the entry in that node's plan. Each item is written in its file. A target is an item path, no prose: a
+   source method that becomes a trait implementation or a derive (equals, toString, hashCode, __eq__, operator==)
+   maps to its type.
 
 Finish: `tak verify plan CLI --ws <ws>` must print "ok": true.
 

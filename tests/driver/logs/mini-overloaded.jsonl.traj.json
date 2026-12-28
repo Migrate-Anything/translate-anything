@@ -1,0 +1,36 @@
+{
+ "info": {
+  "model_stats": {
+   "instance_cost": 0.0,
+   "api_calls": 1
+  },
+  "mini_version": "3.1.0",
+  "exit_status": "ServiceUnavailableError",
+  "submission": "",
+  "context": {
+   "start": 2,
+   "n_compactions": 0
+  }
+ },
+ "messages": [
+  {
+   "role": "system",
+   "content": "You are a helpful assistant that can interact with a computer."
+  },
+  {
+   "role": "user",
+   "content": "Please solve this issue: Create a file a.txt containing 1, then submit.\n\nYou can execute bash commands and edit files to implement the necessary changes.\n\n## Re..."
+  },
+  {
+   "role": "exit",
+   "content": "litellm.ServiceUnavailableError: ServiceUnavailableError: OpenAIException - This model is currently experiencing high demand. Spikes in demand are usually tempo...",
+   "extra": {
+    "exit_status": "ServiceUnavailableError",
+    "submission": "",
+    "exception_str": "litellm.ServiceUnavailableError: ServiceUnavailableError: OpenAIException - This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
+    "traceback": "openai.InternalServerError: Error code: 503 - This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\nlitellm.llms.openai.common_utils.OpenAIError: Error code: 503 - This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\nlitellm.exceptions.ServiceUnavailableError: litellm.ServiceUnavailableError: ServiceUnavailableError: OpenAIException - This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later."
+   }
+  }
+ ],
+ "trajectory_format": "mini-swe-agent-1.1"
+}

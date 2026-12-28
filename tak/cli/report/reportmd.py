@@ -14,10 +14,11 @@ from tak.driver import frozen
 from tak.driver.modulenumbers import module_cost, module_numbers
 from tak.phases.analyze import examples
 from tak.phases.analyze import reportsection as analyze_report
-from tak.phases.build import designreport, reviewreport, verify
+from tak.phases.build import designreport, verify
 from tak.phases.common import master, size
 from tak.phases.deps import depsreport
 from tak.phases.finish import matcheck
+from tak.phases.measure import lead
 from tak.phases.measure.loops import TESTFIX
 from tak.phases.modules import wire
 from tak.phases.modules.loops import INTFIX, WIREFIX
@@ -38,7 +39,7 @@ from tak.testing import (
 from tak.testing.acceptance import report as acceptance_report
 from tak.testing.acceptance import secretenv
 from tak.testing.diff import corpus, reach
-from tak.testing.target import review, symbols
+from tak.testing.target import symbols
 from tak.testing.target.symbols import def_reader
 from tak.testing.translated import owntests
 from tak.units import decisions, gen
@@ -274,13 +275,12 @@ def _code_lines(path, style) -> int:
 def _unit_size_section(ws: Workspace) -> list[str]:
     """Lines of code each unit translated against the lines it wrote (comments and blank lines left out), lowest
     share first: a unit given far more source than one agent can translate writes a sketch, and shows up at the
-    top. Only to read; next to it, the functions the review (tak/testing/target/review.py) found hollow or missing."""
+    top. Only to read."""
     try:
         tree = moduletree.tree(ws)
         units = [u for u in build_units(ws, tree) if u.kind == "impl"]
     except TakError:                                     # no docs or plan yet
         return []
-    found = {uid: len(e["findings"]) for uid, e in review.summary(ws).items()}
     rows = []
     for u in units:
         files = unit_files(ws, tree, u)
@@ -289,19 +289,19 @@ def _unit_size_section(ws: Workspace) -> list[str]:
         src = sum(_code_lines(ws.source / f, ws.profile.source) for f in files)
         tgt = sum(_code_lines(ws.target / f, ws.profile.target) for f in u.owned_files)
         if src:
-            rows.append((tgt / src, u.id, len(files), src, tgt, found.get(u.id)))
+            rows.append((tgt / src, u.id, len(files), src, tgt))
     if not any(r[4] for r in rows):                      # nothing written yet
         return []
     rows.sort()
     out = ["## Translated size per unit", "",
            ("Lines of code (no comments, no blank lines) of the source files each unit translates, and of the files "
             "it wrote, lowest share first. A unit far below the others may hold a sketch, not a translation."), "",
-           "| unit | source files | source lines | target lines | target / source | hollow or missing |",
-           "|---|---|---|---|---|---|"]
-    out += [f"| `{uid}` | {n} | {src} | {tgt} | {r:.0%} | {'—' if f is None else f} |"
-            for r, uid, n, src, tgt, f in rows[:100]]
+           "| unit | source files | source lines | target lines | target / source |",
+           "|---|---|---|---|---|"]
+    out += [f"| `{uid}` | {n} | {src} | {tgt} | {r:.0%} |"
+            for r, uid, n, src, tgt in rows[:100]]
     if len(rows) > 100:
-        out.append(f"| … {len(rows) - 100} more | | | | | |")
+        out.append(f"| … {len(rows) - 100} more | | | | |")
     if big := oversized_units(ws, tree):
         out += ["", "Units of one source file bigger than 1.5x the leaf budget (a file is not split further): " +
                 ", ".join(f"`{uid}` (`{f}`, ~{t} tokens)" for uid, f, t in big)]
@@ -311,8 +311,7 @@ def _unit_size_section(ws: Workspace) -> list[str]:
 def advice_section(ws: Workspace, adv: dict[str, list[str]]) -> list[str]:
     """What tak's rules see in the delivered code (a fresh scan): the contracts a file breaks (forbidden, std_only),
     then the advice per unit (stub markers), and what the
-    target's profile gives no way to look for. A unit is done when its files build and its declared tests pass; this
-    is advice, which can be wrong."""
+    target's profile gives no way to look for. This is advice, which can be wrong."""
     t = ws.profile.target
     named = {uid: [(getattr(p, "check", ""), p) for p in ps] for uid, ps in adv.items()}
     out = ["", "## Contracts", ""]
@@ -322,7 +321,7 @@ def advice_section(ws: Workspace, adv: dict[str, list[str]]) -> list[str]:
                 *layer, ""]
     if broken:
         out.append(f"{len(broken)} places break a contract of the run (the target's or the run's forbidden "
-                   "patterns: advice; std_only: the unit failed and was taken after its tries):")
+                   "patterns: advice; std_only: the agent that wrote the code left them):")
         out += [f"- `{uid}`: {p.split('] ', 1)[-1][:300]}" for uid, p in broken[:60]]
         if len(broken) > 60:
             out.append(f"- ... and {len(broken) - 60} more")
@@ -335,14 +334,13 @@ def advice_section(ws: Workspace, adv: dict[str, list[str]]) -> list[str]:
                                 *(["std_only"] if ws.top.config.get("std_only") else [])]) + ")"
                    + ("" if t.forbidden else f"; the {t.lang} profile gives no forbidden pattern to look for") + ".")
     out += ["", "## Advice left in units' code", "",
-            ("A fresh scan with the target profile's rules. A unit is done when its files build and its declared "
-             "tests pass; this advice decides nothing, and a rule can be wrong (a marker in a string). The "
-             "code-reviewer read it."), ""]
+            ("A fresh scan with the target profile's rules. This advice decides nothing, and a rule "
+             "can be wrong (a marker in a string)."), ""]
     if not t.stub_markers:
         out.append(f"- No stub marker to look for: the {t.lang} profile has no `stub_markers`.")
     if not def_reader(ws):
         out.append(f"- Definitions not read: the {t.lang} profile has no way to read where a name is defined (no "
-                   "`symbols` tool, no parser here); the review's items are taken as there, and the library gaps "
+                   "`symbols` tool, no parser here): the library gaps are taken "
                    "as the test gate agent says (the tests' build after the unit adds them is the check).")
     rest = [(uid, [p for c, p in ps if c not in ("forbidden", "std_only")]) for uid, ps in sorted(named.items())]
     rest = [(uid, ps) for uid, ps in rest if ps]
@@ -357,6 +355,17 @@ def advice_section(ws: Workspace, adv: dict[str, list[str]]) -> list[str]:
         out.append(f"  - `{uid}`: " + "; ".join(ps[:4]) + (f"; ... ({len(ps) - 4} more)" if len(ps) > 4 else ""))
     if len(rest) > 100:
         out.append(f"  - ... and {len(rest) - 100} more units")
+    try:
+        sn = verify.stub_numbers(ws)
+    except Exception:  # plan incomplete / conflicts, as status() says  # noqa: BLE001
+        sn = None
+    if sn and (sn["left"] or sn["wrote"]):
+        top = sorted(sn["units"].items(), key=lambda kv: (-kv[1], kv[0]))
+        out.append(f"- Stub bodies the scaffold wrote that nobody replaced (a line with the stub marker and the "
+                   f"scaffold's tag; such a body only raises when it is called): {sn['left']}"
+                   + (f" of {sn['wrote']}" if sn["wrote"] is not None else "")
+                   + (f", in {len(top)} units: " + ", ".join(f"`{u}` {n}" for u, n in top[:30])
+                      + (f", and {len(top) - 30} more" if len(top) > 30 else "") if top else "") + ".")
     if t.stub_markers:
         m = scan_markers(ws, [*t.stub_markers, "TODO"], code_only=False)
         out.append("- Markers in all target code (comments too): " + ", ".join(f"`{k}` {v}" for k, v in m.items()))
@@ -386,7 +395,7 @@ def _structure(ws: Workspace, s: dict) -> list[str]:
             + (f"; {s['plan']['no_code']} hold no code to translate (only tests, docs, copied or kept code), so "
                "they have no plan" if s.get("plan", {}).get("no_code") else ""),
             f"- Implementation/integration units: {s.get('units', '?')}",
-            f"- Implement step receipts (when that step ended): {s.get('implement', {})}", ""]
+            ""]
 
 
 def _run_log(ws: Workspace, runlog: dict | None) -> list[str]:
@@ -451,6 +460,7 @@ def write_report(ws: Workspace, runlog: dict | None = None) -> str:
     unmeasured.note(ws)
     parts = (
         _head,
+        lead.report,                            # the run ended before the new code was done
         deliver.report.headline,                # a delivery that failed its check says so before anything else
         trust_section,                          # first: what the run took although a check failed
         kit_section,                            # only when the kit changed during the run
@@ -458,7 +468,6 @@ def write_report(ws: Workspace, runlog: dict | None = None) -> str:
         _unit_size_section,
         decisions.section,
         reach.section,
-        reviewreport.section,
         partial(_run_log, runlog=runlog),
         partial(_models_section, s=s),
         analyze_report.section,

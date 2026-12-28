@@ -1,4 +1,4 @@
-"""A unit's work: its brief, the files of its plan (own, who), and the checks of its answer (verify, lint, build),
+"""A unit's work: its brief, the files of its plan (own, who), the map and the team of an agent that leads, and the checks of its answer (verify, lint, build),
 with what tak reads of the code (symbols, parse)."""
 
 from __future__ import annotations
@@ -9,6 +9,7 @@ from pathlib import Path
 
 from tak.cli import PROFILE_KINDS, done, targetcheck, who, ws_of
 from tak.core.util import TakError, emit
+from tak.driver import team
 from tak.phases import table
 from tak.run import recipe, runcopy, scratch, targetpkgs
 from tak.source import moduletree
@@ -16,6 +17,7 @@ from tak.testing import readers, schemas
 from tak.testing.target import symbols
 from tak.testing.target.targetbuild import build
 from tak.testing.translated.junit import TEST_PARSERS
+from tak.units import workmap
 from tak.units.plan import find_unit
 
 
@@ -126,7 +128,27 @@ def cmd_who(a, ws):
     emit(who.owners_of(ws, a.files))
 
 
-def cmd_own(a, ws):
-    """`tak own <unit> <file>...`: new files of a unit; `--drop` takes back entries never written (tak/cli/who.py
-    own)."""
-    emit(who.own(ws, a.unit, a.files, a.drop))
+def cmd_map(a, ws):
+    """`tak map show|set` (tak/units/workmap.py)."""
+    if a.action == "show":
+        emit(workmap.show(ws, a.parts))
+        return
+    try:
+        new = json.loads(sys.stdin.read() or "null")
+    except ValueError as e:
+        raise TakError(f"the change on stdin is not JSON: {e}") from e
+    emit(workmap.change(ws, new, set(moduletree.tree(ws).nodes)))
+
+
+def cmd_team(a, ws):
+    """`tak team give|list|wait|stop` (tak/driver/team.py)."""
+    if a.action in ("give", "stop") and not a.name:
+        raise TakError(f"usage: tak team {a.action} <name>")
+    if a.action == "give":
+        emit(team.give(ws, a.name, sys.stdin.read(), a.part, a.after))
+    elif a.action == "list":
+        emit(team.show(ws))
+    elif a.action == "wait":
+        emit(team.wait(ws))
+    else:
+        emit(team.stop(ws, a.name))

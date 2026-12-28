@@ -168,7 +168,7 @@ def test_a_return_that_counts_no_try_is_marked_and_the_fifth_is_said(ws, monkeyp
     (`waits`), and the max_interrupts-th such return of the unit in the phase is one line of the warnings book. No
     try is counted then either, and nothing is stopped."""
     a = to_plan_root(ws)
-    monkeypatch.setattr(dispatch, "waiting", lambda ws, phase, uid: True)
+    monkeypatch.setattr(dispatch, "reported", lambda ws, uid: True)
     labels = []
     for i in range(ws.config["max_interrupts"] + 1):
         labels.append(a["label"])

@@ -22,7 +22,7 @@ def _setup(ws, source_cp: str = FROM_VAR):
     ws.state["config"]["acceptance"] = {"kind": "off"}
     analysis(ws, ROLES, [SUITE])
     plan_calc(ws)
-    ws.set_phase("tests")
+    ws.set_phase("testfix")
     d = keptbook.suite_dir(ws, SUITE)
     d.mkdir(parents=True, exist_ok=True)
     (d / "wrap.sh").write_text(WRAP)

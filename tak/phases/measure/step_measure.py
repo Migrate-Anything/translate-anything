@@ -1,39 +1,24 @@
-"""The measure as `tak next` gets it built: one agent, its master (tak/phases/measure/measure.py), sent twice.
+"""The measure as `tak next` gets it built: the half the old code alone gives, by one agent, its master
+(tak/phases/measure/measure.py), beside the phases that plan the new code; and tak's own steps between that and the agent that
+writes the code.
 
-`early` is called beside the phases that plan and write the new code. Once the docs are there it sends the master
-for the half of the measure the old code alone gives, as a dispatch that works beside the phases
-(tak/driver/side.py): nothing is given back to the driver, and the phases go on. Sent again within its tries when
-it came back without what its check asks, or was cut.
+`early` is called beside those phases. Once the docs are there it sends the master as a dispatch that works beside the
+phases (tak/driver/side.py): nothing is given back to the driver, and the phases go on. Sent again within its tries when
+it came back without what its check asks, or was cut. Config `measure.early` false: it is not sent, and the agent that
+writes the code builds the whole measure.
 
-`step` is the tests phase:
-1. the early master is still at work: the job `tak side wait`;
-2. tak's own steps, no agent: the acceptance cases whose needs this machine lacks are skipped (`--yolo`) or shown to
-   a person (the run stops there; again after the late master, for the cases it wrote, and what a person then
-   unlocked is recorded by a job); the source's runner lists its tests, and the list of the tests to translate is
-   written once (it reads the plan, so not before);
-3. the late master is sent for what needs the new code and whatever the early one left, a process of its own
-   whatever the run's route (a long session that may start sub agents, as a fix loop's master: tak/phases/common/fixloop.py).
-   No master is sent when every part is in place already;
-4. the master is back, passed or out of tries. A side of the differential test that is not in place has its check
-   run once more as a last try (`_last`, a job). Then the phase is over (`_end`). tak sends no other agent. Each
-   part that is not in place, and each thing tak's own measures still found at the master's last check, is one
-   line of the warnings book with the master's own words for it. The test-fix loop then starts from a round of its
-   own.
+The agent that writes the code (tak/phases/measure/step_lead.py) is sent once the master is back and tak's own steps are
+done: the acceptance cases whose needs this machine lacks are skipped (`--yolo`) or shown to a person (`_needs`: the run
+stops there), the list of the tests to translate is written once (`_inventory`: it reads the plan, so not before), and
+the answers not recorded yet are recorded (`_record`).
 
-The master takes the place of a chain of rules (a lister, four lanes of units with their reviewers and judges, one
-send-back each), started only when the new code was written (tak/phases/measure/measure.py tells why).
-
-Config `measure.early` false: no master is sent beside the phases, and the late one builds both halves.
-
-A repo split in modules: each module is a run of its own phases, so it has both sends, for its own difftest and
+A repo split in modules: each module is a run of its own phases, so it has a send of its own, for its own difftest and
 tests. The whole repo's acceptance cases are the top's: `repo` sends one master for them when the modules start
 (the top's only send), and the steps that run those cases wait for it (`repo_ready`).
 
 Not covered: the target side of the whole repo's kept suites and acceptance snippets, which the final wire's own
 units write (tak/phases/modules/step_modules.py `_wire`); a helper file among the source tests is a unit
-of its own unless the analysis calls it a support file (no agent lists the test files); the receipts of
-the parts are those of the master's last run of each part's command: a file changed after it is measured by the
-first round of the test-fix loop, not here.
+of its own unless the analysis calls it a support file (no agent lists the test files).
 """
 
 from __future__ import annotations
@@ -48,21 +33,19 @@ from tak.phases.common.send import (
     _pending,
     _settle,
     _unit,
-    _unsettled,
 )
 from tak.phases.measure import kinds as K
-from tak.phases.measure import measure
+from tak.phases.measure import lead, measure
 from tak.run import dispatched, modulesjson, trust
 from tak.run.modulesjson import split_top
 from tak.run.ws import Workspace
 from tak.source.analyze import keptbook
-from tak.testing import acceptance, rounds
-from tak.testing.diff import difftest, sourceside
+from tak.testing import acceptance
 from tak.testing.translated import sourcelist as SL
 from tak.testing.translated import testcmd, testunits
 
 E, L, U = measure.EARLY, measure.LATE, measure.UID
-BESIDE = ("deps", "plan", "scaffold", "implement")      # the phases the early master works beside: after the docs
+BESIDE = ("deps", "plan", "scaffold")      # the phases the early master works beside: after the docs
 
 
 def _master(kind=K.EARLY_MASTER) -> dict:
@@ -78,8 +61,8 @@ def _on(ws: Workspace) -> bool:
 
 def repo(top: Workspace) -> dict | None:
     """The top of a repo split in modules, when its modules start: the acceptance cases of the whole repo are the
-    old code's alone to give, so one master builds them (the early send, the only one the top has: each module has
-    its own tests phase). With config `measure.early` it works beside the modules (nothing given back); without, the
+    old code's alone to give, so one master builds them (the only send the top has: each module has
+    its own tests). With config `measure.early` it works beside the modules (nothing given back); without, the
     run waits for it here. A module's mixed build and the final wire, which run those cases, ask `repo_ready`
     first."""
     if not modulesjson.split_top(top) or acceptance.base.detect_kind(top) == "off" or _lane(top):
@@ -129,8 +112,10 @@ def _lane(ws: Workspace) -> bool:
 
 def early(ws: Workspace) -> None:
     """Beside a phase of BESIDE: the early master is sent when it is not out, not back with its check passed and
-    not out of tries, and a part the old code gives is still to build. Gives nothing back: the phase goes on."""
-    if ws.state["phase"] not in BESIDE or not _on(ws) or _lane(ws):
+    not out of tries, and a part the old code gives is still to build. Gives nothing back: the phase goes on. The
+    last time is when the agent that writes the code (tak/phases/measure/lead.py) is about to be sent."""
+    beside = ws.state["phase"] in BESIDE or (ws.state["phase"] == lead.PHASE and not master.sent(ws, lead.PHASE))
+    if not beside or not _on(ws) or _lane(ws):
         return
     _settle(ws, E, [U], K.EARLY_MASTER)         # back without its check: read in place (it runs nothing)
     if not _pending(ws, E, [U]) or not measure.todo(ws, E):
@@ -204,60 +189,6 @@ def _inventory(ws: Workspace) -> dict | None:
     return None
 
 
-def step(ws: Workspace) -> dict | None:
-    """The next action of the tests phase, or None: it is over (the phase is `testfix` then)."""
-    if _lane(ws):
-        return _job(ws, "side wait", "the agent that builds the measure from the old code is still at work: the "
-                    "tests phase starts from what it leaves")
-    if _unsettled(ws, E, [U]):
-        _settle(ws, E, [U], K.EARLY_MASTER)
-    if not master.sent(ws, L) and (act := _needs(ws) or _inventory(ws)):       # before the late master: what no agent does
-        return act
-    if act := _settle(ws, L, [U], K.LATE_MASTER,
-                      "the measures tak runs when the agent that builds the measure hands in"):
-        return act
-    if _pending(ws, L, [U]) and (master.sent(ws, L) or measure.todo(ws, L)):
-        k = ws.tries(L, U)
-        todo = measure.todo(ws, L)
-        return _dispatch(ws, L, [_master(K.LATE_MASTER)], f"{len(todo)} parts of the measure are to build on the new code: one "
-                         "agent finishes the measure" + (f" (sent again: try {k + 1})" if k else ""),
-                         route=swarm.PROCESS)
-    if act := _needs(ws) or _record(ws) or _last(ws):       # the cases the late master wrote have needs too
-        return act
-    _end(ws)
-    ws.set_phase("testfix")
-    return None
-
-
-def _last(ws: Workspace) -> dict | None:
-    """The master is back and a part whose check records answers on the old code is not in place (a side of the
-    differential test, a kept suite's baseline): its check runs once more, as a last try (a job). On a last try the
-    check takes what it would have sent back to a builder (a case that passes on a program that does nothing, a case
-    with no steady answer, a program that says nothing on an input): such cases are left out of the rounds, each
-    with a line of the warnings book, and the rest of the part is used. Without it one weak case would switch a
-    whole measure off. Each part once; the whole harness only when its source side passed, a baseline only when its
-    suite's own check did."""
-    st = ws.state.setdefault("tests", {})
-    todo = []                           # (the unit the check counts the tries of, the part, the job, in words)
-    if difftest.active(ws):
-        todo.append((sourceside.UNIT, sourceside.UNIT, "verify harness source",
-                     "the source side of the differential test"))
-        if ws.is_done(L, sourceside.UNIT) or sourceside.UNIT in st.get("last", []):
-            todo.append((sourceside.TARGET_UNIT, sourceside.TARGET_UNIT, "verify harness", "the differential test"))
-    todo += [(keptbook.uid_of(s), keptbook.baseline_uid(s), f"kept baseline {keptbook.sid(s)}",
-              f"the baseline of the kept suite `{s['path']}`") for s in keptbook.suites(ws) if ws.is_done(L, keptbook.uid_of(s))]
-    for unit, part, args, what in todo:
-        if ws.is_done(L, part) or unit in st.get("last", []):
-            continue
-        if part == sourceside.TARGET_UNIT and not ws.is_done(L, sourceside.UNIT):
-            continue
-        st["last"] = [*st.get("last", []), unit]
-        ws.save()
-        return _job(ws, args, f"{what} is not in place: its check once more, as its last try (what it would send "
-                    "back is left out with a warning)")
-    return None
-
-
 def _part_left(ws: Workspace, p: measure.Part, said: str) -> None:
     """One line of the warnings book for a part that is not in place, with what follows from it. The kind is
     written out for each sort of part: the report counts warnings by it, the same name in every repo and run."""
@@ -319,22 +250,3 @@ def _book(ws: Workspace, phase: str) -> tuple[list, list]:
     return left, fs
 
 
-def _end(ws: Workspace) -> None:
-    """The phase is over: what the report must know of the measure. No agent is sent and nothing is measured here."""
-    was_sent = master.sent(ws, L)
-    left, fs = _book(ws, L)
-    if (broken := acceptance.run.setup_broken(ws)) and not acceptance.base.st(ws).get("setup_warned"):
-        acceptance.base.st(ws)["setup_warned"] = True
-        ws.note(f"acceptance: {len(broken)} cases never reached the source's code (its env did not load what they "
-                f"use: the source profile's setup_error), e.g. {', '.join(broken[:5])}; they are not counted, and "
-                "are recorded again when the env setup changes", "warn", once=True)
-    # the rounds the master measured are the measure's own trials: the test-fix loop starts from a new one
-    ns = rounds.numbers(ws)
-    if ns:
-        ws.state["testfix"]["first_round"] = ns[-1] + 1
-    ws.note("the measure: " + (f"{len(left)} parts not in place ({', '.join(p.key for p in left[:8])}"
-                               + (" ..." if len(left) > 8 else "") + ")" if left else "every part in place")
-            + (f", {len(fs)} things tak's measures still find" if fs else "")
-            + ("" if was_sent else " (no agent was needed)")
-            + (f"; the test-fix loop starts from round {ns[-1] + 1}" if ns else ""), "warn" if left or fs else "info")
-    ws.save()

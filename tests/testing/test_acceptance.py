@@ -17,6 +17,7 @@ import pytest
 from conftest import ROOT, configure, drop_materials, make_ws
 from helpers import flow
 from helpers.acceptance import back_cases, plan_calc
+from helpers.actions import as_workflow
 from helpers.flow import plan, tak, write
 from helpers.measure import hands_in, in_place, the_builder
 
@@ -101,7 +102,7 @@ def test_agent_decides_library(ws, monkeypatch):
     root = str(ws.root)
     configure(ws, acceptance={**ws.config["acceptance"], "mining": True})
     plan_calc(ws)
-    ws.set_phase("tests")
+    ws.set_phase("testfix")
     builder_out(ws)
     assert "acc.features" in [p.key for p in measure.todo(ws, "tests")]
     b = brief(ws, "tests", "acc.features")
@@ -141,8 +142,8 @@ def test_forced_app_rejects_library(ws):
 def test_app_flow(ws, fix_score):
     root = str(ws.root)
     plan_calc(ws)
-    ws.set_phase("tests")
-    builder_out(ws)                                       # the one agent that builds the measure: the test is its hands
+    in_place(ws, but=("acc.",))                            # before the lead: the test is the hands of the agent that
+    # builds the old code's half of the measure
     assert [p.key for p in measure.todo(ws, "tests")] == ["acc.features"]
     dt = ws.tak / "difftest"
     write_json(dt / "config.json", {"source_build": "make -s tinycalc", "target_build": "",
@@ -256,9 +257,9 @@ def test_app_flow(ws, fix_score):
     assert tak("verify", "acceptance", "acc.calc", "--ws", root) == 0
     assert tak("acceptance", "record", "--ws", root) == 0                           # its new definition is recorded
     assert "weak" not in read_json(acceptance.base.expected_path(ws, "fails")) and not acceptance.run.weak_cases(ws)
-    # ---------------- it hands in; then the needs stop for a person (the live case was recorded with no key: the
-    # program printed what it prints without one)
-    assert hands_in(ws) == 0 and ws.receipt("tests", "master")["found"] == []
+    # ---------------- before the lead is sent the needs stop for a person (the live case was recorded with no key:
+    # the program printed what it prints without one)
+    ws.set_phase("testfix")
     a = nxt(ws)
     assert a["action"] == "review" and a["file"].endswith("NEEDS.md") and "skip unmet" in a["approve"]
     md = Path(a["file"]).read_text()
@@ -269,21 +270,17 @@ def test_app_flow(ws, fix_score):
     (ws.tak / "secrets.env").write_text("# keys\nACC_TEST_KEY='supersecretvalue123'\n")
     # ---------------- round 0: exact pass + exact fail; the llm case waits for the judge
     write(ws, ".fake_tests.json", json.dumps({"test_a": True}))
-    a = nxt(ws)
-    assert ws.state["phase"] == "testfix" and "check run 0" in a["cmd"] and "acceptance" in a["why"]
+    a = as_workflow(nxt(ws))
+    the_builder(a)
     assert tak("check", "run", "0", "--ws", root) == 0
     res = read_json(acceptance.base.acc_dir(ws) / "results_0.json")["cases"]
     assert res["add"]["status"] == "pass" and res["div0"]["status"] == "fail" and res["live"]["status"] == "needs_judge"
     out = (acceptance.base.acc_dir(ws) / "round_0" / "out" / "live.json").read_text()
     assert "supersecretvalue123" not in out and "key=***" in out                  # the secret reached the program, redacted
-    # ---------------- the fix loop's one agent: a failing case, and one that waits for a judge
-    from helpers.actions import as_workflow
-    from helpers.fixloop import master_returns, the_master
+    # ---------------- the lead: a failing case, and one that waits for a judge
+    from helpers.fixloop import master_returns
 
     from tak.testing import rounds
-    a = as_workflow(nxt(ws))
-    the_master(a)
-    assert "2 cases fail in round 0 of the measure, 1 wait for a judge" in a["why"]
     b = brief(ws, "testfix", "master")
     assert "## Cases a judge scores" in b and "tak acceptance verdict <n> <case>" in b
     assert "tak acceptance record <case ids>" in b and "acceptance/expected/" in b      # the answers: tak's commands
@@ -340,8 +337,7 @@ def test_app_flow(ws, fix_score):
 def test_skip_and_not_checked(ws):
     root = str(ws.root)
     plan_calc(ws)
-    ws.set_phase("tests")
-    builder_out(ws)
+    in_place(ws, but=("acc.",))
     write_json(ws.tak / "difftest" / "config.json", {"source_build": "make -s tinycalc", "target_build": "",
                                                      "programs": {"calc": {"source": "tinycalc", "target": "bin/tinycalc"}}})
     calc(ws)
@@ -353,10 +349,9 @@ def test_skip_and_not_checked(ws):
     case(ws, "cloud", task="needs a login", args=["2+2"], covers={"features": ["eval"], "modules": ["Parser"]},
          needs={"checks": [{"name": "fake login", "cmd": "false"}]}, judge={"mode": "exact"})
     assert tak("verify", "acceptance", "acc.calc", "--ws", root) == 0
-    # the agent that builds the measure leaves the how-to of the need unwritten, and says so
+    # the agent that builds the measure left the how-to of the need unwritten
     assert [p.key for p in measure.todo(ws, "tests")] == ["acc.needs", measure.RECORD]
-    assert hands_in(ws, {"acc.needs": "I do not know how one gets this login",
-                         measure.RECORD: "the case `cloud` cannot run before a person logs in"}) == 0
+    ws.set_phase("testfix")
     a = nxt(ws)                                           # no how-to: the short text, still a review
     md = Path(a["file"]).read_text()
     assert a["action"] == "review" and "check:fake login" in md and "tak checks it with `false`" in md
@@ -375,8 +370,7 @@ def test_skip_and_not_checked(ws):
 def test_yolo_skips_unmet(ws):
     configure(ws, yolo=True)
     plan_calc(ws)
-    ws.set_phase("tests")
-    builder_out(ws)
+    in_place(ws, but=("acc.",))
     write_json(ws.tak / "difftest" / "config.json", {"programs": {"calc": {"source": "tinycalc", "target": "bin/tinycalc"}}})
     write_json(acceptance.base.features_path(ws), {"kind": "app", "features": [{"id": "eval", "title": "x", "group": "calc"}],
                                               "backends": []})
@@ -385,7 +379,7 @@ def test_yolo_skips_unmet(ws):
          judge={"mode": "exact"})
     acceptance.checks.verify_unit(ws, "acc.calc")
     assert "acc.needs" not in [p.key for p in measure.parts(ws, "tests")]      # --yolo: no person to write a how-to for
-    assert hands_in(ws, {measure.RECORD: "the case needs a key this machine lacks"}) == 0
+    ws.set_phase("testfix")
     a = nxt(ws)
     assert a["action"] != "review"
     assert acceptance.checks.skips(ws)["cases"] == {"live": "yolo: need not met"}
@@ -561,7 +555,7 @@ def test_library_mining(pyws, tmp_path, monkeypatch):
                                target=dataclasses.replace(prof.target, snippet_run="sh {file}"))
     monkeypatch.setattr(type(ws), "profile", property(lambda self: good))
     plan_py(ws)
-    ws.set_phase("tests")
+    ws.set_phase("testfix")
     builder_out(ws)
     assert "acc.features" in [p.key for p in measure.todo(ws, "tests")]      # forced library: the API is still listed
     write_json(acceptance.base.features_path(ws), {"kind": "library", "api_features_none_reason": "a test of something else", "reason": "README: import tinypy",

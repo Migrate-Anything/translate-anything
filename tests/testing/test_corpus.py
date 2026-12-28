@@ -283,8 +283,8 @@ def test_a_driver_names_its_files_in_the_target_and_they_are_no_units(ws, monkey
     assert difftest.target_files_problems(ws, c) == []
 
 
-def test_a_file_of_a_measure_is_given_to_no_unit_and_who_only_asks(ws, capsys):
-    """Query ownership with tak who and reject attempts to assign measurement files through tak own."""
+def test_who_names_the_measure_a_file_belongs_to(ws, capsys):
+    """A file a program of the measure names as its own is that program's, by any name of its path."""
     from tak.cli import main
     setup(ws, corpus_cfg=SPEC)
     c = read_json(difftest.dt_dir(ws) / "config.json")
@@ -298,13 +298,9 @@ def test_a_file_of_a_measure_is_given_to_no_unit_and_who_only_asks(ws, capsys):
     assert main(["who", "acc_driver/api/main.go", "bin/new", "--ws", str(ws.root)]) == 0
     got = json.loads(capsys.readouterr().out)
     assert "dump" in got["acc_driver/api/main.go"] and got["bin/new"] is None
-    assert main(["own", "ROOT", "acc_driver/api/main.go", "--ws", str(ws.root)]) != 0
     # the file is asked of, not the string typed: the same file named from the workspace's folder
-    assert main(["own", "ROOT", "target/acc_driver/api/main.go", "--ws", str(ws.root)]) != 0
-    capsys.readouterr()
     assert main(["who", "target/acc_driver/api/main.go", "--ws", str(ws.root)]) == 0
     assert "dump" in json.loads(capsys.readouterr().out)["target/acc_driver/api/main.go"]
-    assert not list((ws.tak / "owners").glob("*.json")) if (ws.tak / "owners").exists() else True
 
 
 def test_json_keeps_bytes_and_shows_them(tmp_path):

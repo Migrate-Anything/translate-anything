@@ -35,26 +35,6 @@ NEXTEST = f"{sys.executable} {ROOT}/profiles/targets/rust/runner/nextest.py resu
 
 # ------------------------------------------------------------------ did the measures see the planted errors?
 
-def gate_seen(run: Run, cmd, rc, out):
-    """The scaffolder left a build error in the wiring: the build gate must fail."""
-    planted = run.memo.get("build_error")
-    if rc == 0 and planted and "COMPILE_ERROR" in (run.ws.target / planted).read_text():
-        b = run.hit("scaffold", f"silent mismeasure: `tak {' '.join(cmd[:3])}` passed a build error in {planted} "
-                                f"(build command {run.ws.profile.target.check!r})")
-        b.bypass(run, cmd)
-
-
-def unit_seen(run: Run, cmd, rc, out):
-    """Once the tests start: the unit with the planted build error came back and fixed it."""
-    f = run.memo.get("unit_error")
-    if f and "COMPILE_ERROR" in (run.ws.target / f).read_text():
-        r = run.ws.current().receipt("implement", repo_of(run).bad_unit) or {}
-        b = run.hit("implement", f"silent mismeasure: implement passed a build error in {f} (build "
-                                 f"{json.dumps(r.get('build'))}, diagnostics "
-                                 f"{run.ws.profile.target.diagnostics!r})")
-        b.bypass(run, cmd)
-
-
 def round_seen(run: Run, cmd, rc, out):
     """The test round must read the tests: the translator wrote them, one fails."""
     n = cmd[2]
@@ -66,7 +46,7 @@ def round_seen(run: Run, cmd, rc, out):
         b.bypass(run, cmd)
 
 
-AFTER = [(r"^verify scaffold gate", gate_seen), (r"^verify tests gate", unit_seen), (r"^check run \d+", round_seen)]
+AFTER = [(r"^check run \d+", round_seen)]
 
 
 # ------------------------------------------------------------------ what a good agent knows of each fixture repo
@@ -281,19 +261,30 @@ def scaffolder(run: Run, a, u):
         run.memo["build_error"] = lib
 
 
-def implementer(run: Run, a, u):
-    """The code; the first try of one unit has a build error (planted: the unit must come back). The layer's files
-    (a kept suite's way to the new code) are what they say."""
-    for f in files_of(run, u["id"]):
-        if f in kept_files(run):
-            write(run.ws, f, kept_files(run)[f])
-            os.chmod(run.ws.target / f, stat.S_IRWXU)
-        elif is_code(run, f):
-            write(run.ws, f, f"// {u['id']}\npub fn run() {{}}\n")
-    if u["id"] == repo_of(run).bad_unit and "unit_error" not in run.memo:
-        f = files_of(run, u["id"])[0]
-        write(run.ws, f, "COMPILE_ERROR\n" + (run.ws.target / f).read_text())
-        run.memo["unit_error"] = f
+def coder(run: Run):
+    """The code of every part of the plan, then a build. One part has a build error at first (planted, beside the
+    scaffolder's in the wiring): the build must fail until both are gone. The layer's files (a kept suite's way to the
+    new code) are what they say."""
+    from tak.units import workmap
+    parts = workmap.load(run.ws.current())["parts"]
+    for uid, p in parts.items():
+        for f in p["files"]:
+            if f in kept_files(run):
+                write(run.ws, f, kept_files(run)[f])
+                os.chmod(run.ws.target / f, stat.S_IRWXU)
+            elif is_code(run, f) and f != run.memo.get("build_error"):
+                write(run.ws, f, f"// {uid}\npub fn run() {{}}\n")
+    for f in (run.memo["build_error"], parts[repo_of(run).bad_unit]["files"][0]):
+        text = (run.ws.target / f).read_text().replace("COMPILE_ERROR\n", "")
+        write(run.ws, f, "COMPILE_ERROR\n" + text)
+        rc, _ = run.tak("build", ok=False)
+        if rc == 0:
+            b = run.hit("testfix", f"silent mismeasure: `tak build` passed a build error in {f} (build command "
+                                   f"{run.ws.profile.target.check!r}, diagnostics "
+                                   f"{run.ws.profile.target.diagnostics!r})")
+            b.bypass(run, ["build"])
+        write(run.ws, f, text)
+    run.tak("build")
 
 
 def fake_tests(run: Run, passing: bool):
@@ -327,33 +318,37 @@ def fixer(run: Run, a, u):
         p.write_text(p.read_text().replace(r.wrong, r.right))
 
 
-def master(run: Run, a, u):
-    """The agent that owns the fix loop: it reads what fails in the round it starts from, fixes the failing test and
-    the program's message, measures a round of its own, and hands in with nothing left."""
-    from tak.phases import loops
-    from tak.phases.common import master as m
-    w = run.ws.current()
+def lead(run: Run, a, u):
+    """The agent that owns the writing of the code: it writes it, builds what is left of the measure, runs a round, fixes
+    the failing test and the program's message, runs another, and hands in with nothing left."""
+    from tak.phases.measure.loops import TESTFIX
     ph = phase_of(a)
-    base = m.base(w, loops.loop(ph))
-    _, out = run.tak("check", "failing", str(base))
-    assert json.loads(out)["failures"], f"the master was sent with nothing failing in round {base}: {out}"
-    fixer(run, a, u)
-    run.tak("check", "run", str(base + 1), job=True)
-    for rx, fn in run.after:                                # the round the master ran is a measure as any other
-        if re.search(rx, f"check run {base + 1}"):
-            fn(run, ["check", "run", str(base + 1)], 0, "")
-    _, out = run.tak("check", "failing", str(base + 1))
-    assert not json.loads(out)["failures"], out
-    run.tak("verify", "master", ph)
+    assert ph == TESTFIX.phase
+    coder(run)
+    build_parts(run, a, "tests")
+    for n in (0, 1):
+        if n:
+            fixer(run, a, u)
+        run.tak("check", "run", str(n), job=True)
+        for rx, fn in run.after:                            # a round the lead ran is a measure as any other
+            if re.search(rx, f"check run {n}"):
+                fn(run, ["check", "run", str(n)], 0, "")
+        _, out = run.tak("check", "failing", str(n))
+        assert bool(json.loads(out)["failures"]) == (n == 0), (n, out)
+    hand_in_measure(run, ph)
 
 
 def measurer(run: Run, a, u):
-    """The agent that builds the measure (tak/phases/measure/measure.py): for each part that is not in place it does what the
-    unit of that name did when the tests phase was a chain of units, in the order of the list, then hands in."""
+    """The agent that builds the old code's half of the measure (tak/phases/measure/measure.py)."""
+    build_parts(run, a, phase_of(a))
+    hand_in_measure(run, phase_of(a))
+
+
+def build_parts(run: Run, a, ph: str):
+    """For each part that is not in place, in the order of the list, what the unit of that name would do."""
     from tak.phases.measure import measure as m
     from tak.source.analyze import keptbook
     w = run.ws.current()
-    ph = phase_of(a)
     did: set[str] = set()
     while todo := [p for p in m.todo(w, ph) if p.key not in did]:
         key = todo[0].key
@@ -374,9 +369,15 @@ def measurer(run: Run, a, u):
             translator(run, a, {"id": key})
         else:
             raise AssertionError(f"the fake agent that builds the measure has no answer for the part {key!r}")
+
+
+def hand_in_measure(run: Run, ph: str):
+    """`tak verify master`: what tak's own measures found, said this once, is left, each with a word."""
+    from tak.phases.measure import measure as m
+    from tak.run import scratch
+    w = run.ws.current()
     rc, _ = run.tak("verify", "master", ph, ok=False)
-    if rc and (found := m.told(w)):        # what tak's own measures found, said this once: it leaves each, with a word
-        from tak.run import scratch
+    if rc and (found := m.told(w, ph)):
         (scratch.folder(w, ph, m.UID) / m.LEFT).write_text(
             "".join(f"- `{f['id']}`: the fake program has no such case to add\n" for f in found))
     if rc:
@@ -390,22 +391,6 @@ def surveyor(run: Run, a, u):
                                                      "reason": "the build file and notes of the source program"}
                                                     for f in materials.inventory(w)["files"]]})
     run.tak("verify", "materials", "plan")
-
-
-def reviewer(run: Run, a, u):
-    """A code-reviewer: each item of its batch (a whole file here: the fake graph has no functions) needs no code; the
-    layer's items  forward to the evaluator."""
-    from tak.testing.target import review
-    b = next(b for b in review.batches(run.ws) if b["id"] == u["id"])
-    if b.get("layer"):
-        core = f"{repo_of(run).files[repo_of(run).layer_core][0]}::run"
-        ans = {f"{f}::{'eval_node' if f.endswith('.c') else 'json'}": {"verdict": "forwards", "target": core}
-               for f in b["functions"]}
-        run.memo["layer_reviewed"] = True
-    else:
-        ans = {c: {"verdict": "not_needed", "reason": "the fake toolchain has nothing to judge"} for c in b["functions"]}
-    write_json(run.ws.tak / "review" / "draft" / f"{u['id']}.json", {"functions": ans})
-    run.tak("verify", "review", u["id"])
 
 
 def kept_harness(run: Run, a, u):
@@ -442,8 +427,8 @@ ANSWERS = {("analyze", "source-analyst"): analyst, ("analyze", "recipe-writer"):
            ("env", "env-installer"): env_installer, ("deps", "dep-lister"): lister,
            ("boundary", "boundary-designer"): boundary_designer, ("deps", "dep-resolver"): resolver,
            ("deps", "dep-architect"): architect,
-           ("plan", "*"): planner, ("scaffold", "*"): scaffolder, ("implement", "*"): implementer,
+           ("plan", "*"): planner, ("scaffold", "*"): scaffolder,
            ("tests", "harness-builder"): harness_builder,          # a kept suite's source half, after the analysis
-           ("tests|measure", "measure-master"): measurer,
-           ("testfix", "master-fixer"): master,
-           ("materials", "materials-surveyor"): surveyor, ("review", "code-reviewer"): reviewer}
+           ("measure", "measure-master"): measurer,
+           ("testfix", "master-fixer"): lead,
+           ("materials", "materials-surveyor"): surveyor}

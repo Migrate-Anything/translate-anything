@@ -115,11 +115,6 @@ def out_of_tries(ws, phase: str, unit: str) -> bool:
     """Is this the unit's last try (a check that finds something now cannot send it back)? While its agent is out
     (its dispatch is open) the try it is on is not counted yet: dispatch.close counts it once the agent is back.
     """
-    # a part of the measure has no agent of its own: the agent that builds the measure runs its check, and when it is
-    # back with the part not in place, the tests phase runs the check once more as the part's last try
-    # (tak/phases/measure/step_measure.py `_last`)
-    if unit in ((ws.state.get("tests") or {}).get("last") or []):
-        return True
     n = ws.attempts(phase, unit) + (1 if dispatched.is_out(ws, phase, unit) else 0)
     return n >= ws.config["max_attempts"]
 

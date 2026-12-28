@@ -1,6 +1,6 @@
 """What no brief may say any more: a sentence that forces the answer to match a draft of
 the kit's rules, the word "binding" for the kit's rules, "do exactly what the brief asks". And the fake runs several
-test files build to read the briefs of the plan, the code and its fixes (the decisions workspace, tiny-c implemented)."""
+test files build to read the briefs of the plan, the code and its fixes (the decisions workspace, tiny-c with its skeleton)."""
 from __future__ import annotations
 
 from conftest import FIX, make_ws
@@ -67,7 +67,7 @@ def planned(ws):
     return ws
 
 
-# ---------------------------------------------------------------- tiny-c at the end of implement
+# ---------------------------------------------------------------- tiny-c with its skeleton
 EVAL_C = (FIX / "tiny-c" / "src" / "eval.c").read_text()
 # the Rust each unit wrote: Evaluator's is hollow (the source switches on the node kind and computes a value)
 CODE = {
@@ -79,8 +79,8 @@ CODE = {
 }
 
 
-def implemented(ws, plan=True):
-    """tiny-c planned and implemented (no stubs, builds), CodeWiki's graph with its kinds, at the end of implement."""
+def skeleton(ws, plan=True):
+    """tiny-c planned and its skeleton written (it builds), CodeWiki's graph with its kinds: the lead is next."""
     from tak.phases.build.verify import verify_plan
     if plan:
         plan_calc(ws)
@@ -94,12 +94,11 @@ def implemented(ws, plan=True):
     write_json(g, graph)
     for n, code in CODE.items():
         write(ws, FILES[n][0], code)
-    from tak.units.plan import build_units
+    from tak.units.plan import build_units, seed_map
     for u in build_units(ws, moduletree.tree(ws)):
         ws.write_receipt("scaffold", u.id, True, {})
-        ws.write_receipt("implement", u.id, True, {})
-    ws.write_receipt("scaffold", "gate", True, {})
-    ws.set_phase("implement")
+    seed_map(ws, moduletree.tree(ws))
+    ws.set_phase("testfix")
     return ws
 
 
@@ -112,12 +111,11 @@ NOTES = "The layer hands values across and holds no logic of its own. " * 16
 
 
 def size_run(tmp_path, monkeypatch):
-    """tiny-c implemented, made to look like a real run where it matters for a brief's size: eight program-wide
+    """tiny-c with its skeleton, made to look like a real run where it matters for a brief's size: eight program-wide
     decisions of about 600 characters (real runs: a block of 7 to 10 KB), a boundary-designer's answer with two
-    groups, notes and layer files (real runs: 2.5 KB), and three findings of the code review."""
-    import tak.run.config as mcfg
+    groups, notes and layer files (real runs: 2.5 KB)."""
     from tak.boundary import design
-    monkeypatch.setitem(mcfg.DEFAULT_CONFIG["review"], "on", True)
+    from tak.driver import team
     ws = planned(dec_ws(tmp_path))
     root_sidecar(ws, decisions=[TEXT, ALLOC, *MORE])
     for n, ids in {"Lexer": ["text", "d3"], "Parser": ["d4", "d5"], "Evaluator": ["alloc", "d6"], "CLI": []}.items():
@@ -125,12 +123,8 @@ def size_run(tmp_path, monkeypatch):
     write_json(design.answer_path(ws), {"groups": [
         {"callers": [SUITE], "way": "c-abi", "layer_files": [LAYER], "notes": NOTES},
         {"callers": ["cli"], "way": "none", "why": "it runs the program as a user does"}]})
-    implemented(ws, plan=False)
-    from tak.testing.target import review
-    for b in review.batches(ws):        # the code review found three functions that do not do the work
-        if b["unit"] == "Evaluator":
-            ws.write_receipt("review", b["id"], True, {"checked_with": "x", "counts": {"hollow": 3}, "findings": [
-                {"function": f"src/eval.c::f{i}", "verdict": "hollow", "target": "calc/src/eval.rs::eval_node",
-                 "reason": "returns 0 for every node; the source computes the value of each operator " * 2}
-                for i in range(3)]})
+    skeleton(ws, plan=False)
+    for i, part in enumerate(("Lexer", "CLI")):         # two agents of the lead's team, each given a part
+        write_json(team.folder(ws, "lead") / f"{i}.json", {"id": f"{team.PREFIX}{part.lower()}", "label": "lead",
+                                                           "text": f"Write the part {part}.", "parts": [part]})
     return ws

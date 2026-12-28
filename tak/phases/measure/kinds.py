@@ -1,15 +1,14 @@
-"""The kinds of unit of the measure and the test-fix loop: the measure's master (sent early in `measure`, late in
-`tests`), the parts of the measure it builds (the harness, the acceptance cases, the test list, the judge of tests
+"""The kinds of unit of the measure and of the writing of the code: the measure's master, the parts of the measure it builds (the harness, the acceptance cases, the test list, the judge of tests
 left out, a translated test file), tak's own first checks of the tests (the gate compiles them, reach runs the
-harness, confirm lists them), and the master of the test-fix loop."""
+harness, confirm lists them), the lead and its team."""
 
 from __future__ import annotations
 
 from tak.core.util import TakError
+from tak.driver import team
 from tak.phases.common import master
-from tak.phases.common.brief_master import brief as _master
 from tak.phases.common.record import DOCS_UNLESS_SPLIT, Check, Kind, is_, starts
-from tak.phases.measure import measure
+from tak.phases.measure import brief_lead, lead, measure
 from tak.phases.measure.brief_acceptance import (
     _api,
     _coverage,
@@ -17,7 +16,6 @@ from tak.phases.measure.brief_acceptance import (
     _group,
     _needs,
     _repo_unit,
-    _review_cases,
 )
 from tak.phases.measure.brief_measure import brief as _measure
 from tak.phases.measure.brief_tests import (
@@ -27,7 +25,6 @@ from tak.phases.measure.brief_tests import (
     _test_list,
     _translate,
 )
-from tak.phases.measure.loops import TESTFIX
 from tak.run.ws import Workspace
 from tak.testing import acceptance
 from tak.testing.acceptance import checks as acc_checks
@@ -53,22 +50,26 @@ def _tests_args(ws, i, x):
     return "tests", i
 
 
+def _member_args(ws, id_, extra):
+    if not id_ or not team.is_member(id_) or extra:
+        raise TakError("usage: tak verify member <your unit id>")
+    return "testfix", id_
+
+
 SLOW = True
-# ---- a fix loop's master: what it hands in can be read (no measure runs)
+# ---- the agent that owns the writing of the code: its check builds, so its step settles it in a job itself
 TESTFIX_MASTER = Kind("testfix.master", "testfix", is_(master.UID),
-                      lambda ws, tree, uid, r: _master(ws, tree, uid, r, TESTFIX),
-                      Check("master", lambda ws, ph, u: master.verify(ws, TESTFIX, u), args=master.verb_args),
+                      brief_lead.brief, Check("master", lambda ws, ph, u: lead.verify(ws), args=master.verb_args),
                       ((master.KIND, "master-fixer"),))
-# ---- the measure's master: what it hands in can be read (each part's own command checked the part);
-# the late one's then runs tak's own measures of the measure: the runner's list, the reach, the coverage
+# an agent of its team (tak/driver/team.py): the job that runs the lead sends it, no step does
+MEMBER = Kind("testfix.member", "testfix", team.is_member, brief_lead.member,
+              Check("member", lambda ws, ph, u: lead.verify_member(ws, u), SLOW, args=_member_args),
+              (("member", team.ROLE),))
+# ---- the measure's master: what it hands in can be read (each part's own command checked the part)
 EARLY_MASTER = Kind("measure.master", "measure", is_(measure.UID),
-                    lambda ws, tree, uid, r: _measure(ws, tree, uid, r, measure.EARLY),
+                    _measure,
                     Check("master", lambda ws, ph, u: measure.verify(ws, ph, u), args=master.verb_args),
                     ((measure.KIND, "measure-master"),), DOCS_UNLESS_SPLIT)
-LATE_MASTER = Kind("tests.master", "tests", is_(measure.UID),
-                   lambda ws, tree, uid, r: _measure(ws, tree, uid, r, measure.LATE),
-                   Check("master", lambda ws, ph, u: measure.verify(ws, ph, u), SLOW, args=master.verb_args),
-                   ((measure.KIND, "measure-master"),), DOCS_UNLESS_SPLIT)
 # ---- the parts of the measure (its master builds them: no step sends them)
 # builds the harness and runs every case on the source
 HARNESS_TARGET = Kind("tests.harness.target", "tests", is_(sourceside.TARGET_UNIT),
@@ -86,7 +87,6 @@ ACCEPTANCE = (
     Kind("tests.acc.coverage", "tests", is_(ACC.COVERAGE), _coverage, _ACC, docs=DOCS_UNLESS_SPLIT),
     Kind("tests.acc.needs", "tests", is_(ACC.NEEDS), _needs, _ACC, docs=DOCS_UNLESS_SPLIT),
     Kind("tests.acc.api", "tests", starts(ACC.API), _api, _ACC, docs=DOCS_UNLESS_SPLIT),
-    Kind("tests.acc.review", "tests", starts(ACC.REVIEW), _review_cases, _ACC, docs=DOCS_UNLESS_SPLIT),
     Kind("tests.acc.repo", "tests", starts(ACC.REPO), _repo_unit, _ACC, docs=DOCS_UNLESS_SPLIT),
     Kind("tests.acc.group", "tests", starts(ACC.PREFIX), _group, _ACC, docs=DOCS_UNLESS_SPLIT),
 )
@@ -108,5 +108,5 @@ CONFIRM = Kind("tests.confirm", "tests", is_(testmap.CONFIRM),
 TRANSLATE = Kind("tests", "tests", None, _translate, Check("tests", _translation, args=_tests_args),
                  docs=DOCS_UNLESS_SPLIT)                          # a translated test file
 
-KINDS = (TESTFIX_MASTER, EARLY_MASTER, LATE_MASTER, HARNESS_TARGET, HARNESS_SOURCE, *ACCEPTANCE, SOURCE_RULE, NA,
+KINDS = (TESTFIX_MASTER, MEMBER, EARLY_MASTER, HARNESS_TARGET, HARNESS_SOURCE, *ACCEPTANCE, SOURCE_RULE, NA,
          TESTS_GATE, REACH, CONFIRM, TRANSLATE, ACCEPTANCE_ANY)

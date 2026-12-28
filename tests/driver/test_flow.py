@@ -7,15 +7,13 @@ import stat
 
 import helpers.flow
 import pytest
-from conftest import HERE, configure, drop_materials
+from conftest import HERE, configure, drop_materials, hand_in
 from helpers.actions import tally
 from helpers.flow import (
     FILES,
     INT,
     do_plans,
-    last_try,
     nxt,
-    run_job,
     tak,
     units_of,
     write,
@@ -91,70 +89,29 @@ def test_full_flow(ws, monkeypatch, route):
     assert set(us) == {"Lexer", "Parser", "Evaluator", "CLI", "int.ROOT", "int.Expression_Frontend"}
     assert us["Lexer"]["deps"] == [] and set(us["int.Expression_Frontend"]["deps"]) == {"Lexer", "Parser"}
 
-    # ---------------- scaffold: stubs + wiring (no stubs in wiring), then the compile gate
+    # ---------------- scaffold: stubs + wiring (no stubs in wiring)
     for n, fs in {**FILES, **INT}.items():
         for f in fs:
             write(ws, f, ("todo!()\n" if n in FILES else "pub mod x;\n") if f.endswith(".rs") else "[package]\n")
-    a = nxt(ws)
-    assert a["action"] == "job" and "verify scaffold gate" in a["cmd"]
-    write(ws, "calc/src/lib.rs", "COMPILE_ERROR\n")
-    assert tak("verify", "scaffold", "gate", "--ws", root) == 1
-    a = nxt(ws)
-    assert a["action"] == "workflow" and [u["id"] for u in units_of(a)] == ["gate"]
-    write(ws, "calc/src/lib.rs", "pub mod frontend;\n")
-    assert tak("verify", "scaffold", "gate", "--ws", root) == 0
 
-    # ---------------- implement (DAG)
+    # ---------------- the lead: one agent, a process of its own whatever the route, owns the code and what is left of
+    # the measure (tak/phases/measure/lead.py); tak only wrote the list of the tests to translate
     a = nxt(ws)
-    assert ws.state["phase"] == "implement"
-    us = {u["id"]: u for u in units_of(a)}
-    assert us["Parser"]["deps"] == ["Lexer"]
-    # small leaf (models.small_leaf): the tier `mid`, named by the run's agent program (the fake card on the process
-    # route has names of its own)
-    mid = {"workflow": "claude-sonnet-5-5", "process": "fake-mid"}[route]
-    assert us["Lexer"]["model"] == mid
-    from tak.driver import dispatch
-    assert dispatch.load(ws, a["label"])["models"]["Lexer"]["size"] <= 6000
-    assert us["CLI"]["deps"] == []                 # it calls the Evaluator and the Parser: no plan wrote a wait
-    assert set(us["int.ROOT"]["deps"]) >= {"CLI", "int.Expression_Frontend", "Lexer"}
+    assert ws.state["phase"] == "testfix" and a.get("swarm_job")
+    assert [(u["id"], u["kind"], u["agent"], u["agent_type"]) for u in units_of(a)] == [
+        ("master", "master", "master-fixer", "unit-master")]
+    from tak.units import workmap
+    assert set(workmap.load(ws)["parts"]) == set(us)              # the plan's units are its map
+    assert tak("verify", "master", "testfix", "--ws", root) == 1
+    said = {c["check"] for c in ws.receipt("testfix", "master")["checks"]}
+    assert "lead.round" in said
     for n, fs in FILES.items():
         for f in fs:
             write(ws, f, f"// {n}\npub fn run() {{}}\n")
-    write(ws, FILES["Evaluator"][0], "COMPILE_ERROR\npub fn eval() { todo!() }\n")
-    a = nxt(ws)
-    assert a["action"] == "job" and "settle implement " in a["cmd"]      # one job, the units to check in its command
-    assert tak("settle", "implement", "--ws", root) == 2                 # no unit named: an error, nothing built
-    assert tak("settle", "nosuchphase", "Lexer", "--ws", root) == 2      # no check known for it: the same
-    assert ws.receipt("implement", "Lexer") is None
-    assert run_job(a) == 0
-    assert ws.is_done("implement", "Lexer") and not ws.is_done("implement", "Evaluator")
-    rc = ws.receipt("implement", "Evaluator")
-    errs = rc["errors"]
-    assert "[build] build errors" in errs and not any("stub marker" in e for e in errs)
-    assert any("stub marker" in x["text"] for x in rc["lint"])          # advice: the build is what fails it
-    assert not ws.is_done("implement", "int.ROOT")      # whole build is red
-    a = nxt(ws)
-    assert sorted(u["id"] for u in units_of(a)) == ["Evaluator", "int.ROOT"]
-    write(ws, FILES["Evaluator"][0], "pub fn eval() -> f64 { 1.0 }\n")
-    assert tak("settle", "implement", "Evaluator", "int.ROOT", "--ws", root) == 0
-
-    # ---------------- done is the build and the declared tests; a stub left is advice: no
-    # finishing step, no sweep; the warnings book and REPORT.md say what tak's rules still see
+    write(ws, "calc/src/lib.rs", "pub mod frontend;\n")
     write(ws, FILES["Lexer"][0], "pub fn lex() { todo!() }\n")
     from tak.phases.build.verify import code_advice
     assert list(code_advice(ws)) == ["Lexer"] and "stub marker" in code_advice(ws)["Lexer"][0]
-    from tak.run import trust
-    # Evaluator's stub line cleared when its code was fixed; the Lexer stub came after its receipt (the fresh scan
-    # above and REPORT.md see it): no line is left
-    assert trust.counts(ws) == {}
-    assert not (ws.tak / "receipts" / "complete").exists()
-
-    # ---------------- the measure: one agent builds all of it (tak/phases/measure/step_measure.py): the translated tests, the
-    # difftest harness; tak only wrote the list of the tests to translate
-    a = nxt(ws)
-    assert ws.state["phase"] == "tests" and a.get("swarm_job")        # a process of its own, whatever the route
-    assert [(u["id"], u["kind"], u["agent"], u["agent_type"]) for u in units_of(a)] == [
-        ("master", "master", "measure-master", "unit-master")]
     from tak.phases.measure import measure
     assert [p.key for p in measure.todo(ws, "tests")] == ["difftest.source", "difftest.harness",
                                                           "t.tests_test_eval.c", "gate"]
@@ -181,29 +138,18 @@ def test_full_flow(ws, monkeypatch, route):
                                     "programs": {"calc": {**cfg["programs"]["calc"], "target": "bin/tinycalc"}}})
     assert tak("verify", "harness", "--ws", root) == 0
     assert tak("verify", "tests", "gate", "--ws", root) == 0
-    # it hands in: every part is in place, and tak's own measures of the measure (the runner's list against the
-    # map, what the difftest reaches) find nothing
-    assert tak("verify", "master", "tests", "--ws", root) == 0
-    rc = ws.receipt("tests", "master")
-    assert rc["left"] == [] and rc["found"] == [] and ws.is_done("tests", "confirm")
-
-    # ---------------- test-fix loop
     write(ws, ".fake_tests.json", json.dumps({"test_precedence": True, "test_div_zero": False}))
-    a = nxt(ws)
-    assert ws.state["phase"] == "testfix" and "check run 0" in a["cmd"]
     assert tak("check", "run", "0", "--ws", root) == 0
     dr = read_json(dt / "results_0.json")
     assert dr["total"] == 5 and dr["matched"] == 4 and dr["mismatches"][0]["id"] == "c4"
-    # one agent owns the loop from here: it reads what fails, fixes, measures round 1 itself, and hands in
-    from helpers.fixloop import master_returns
-
-    a = nxt(ws)
     assert master.failing(ws, TESTFIX, 0)["failing"] == {"difftest": ["diff:c4"], "test": ["test:calc/eval_tests$test_div_zero"]}
-
-    def fix():
-        write(ws, "bin/tinycalc", impl.replace("div by zero", "division by zero"))
-        write(ws, ".fake_tests.json", json.dumps({"test_precedence": True, "test_div_zero": True}))
-    assert master_returns(ws, a, fix=fix) == 1
+    write(ws, "bin/tinycalc", impl.replace("div by zero", "division by zero"))
+    write(ws, ".fake_tests.json", json.dumps({"test_precedence": True, "test_div_zero": True}))
+    assert tak("check", "run", "1", "--ws", root) == 0
+    # it hands in: the code builds, no stub body, every part in place, the last round is of this code and all pass
+    assert tak("verify", "master", "testfix", "--ws", root) == 0, ws.receipt("testfix", "master")
+    assert ws.is_done("tests", "confirm")
+    hand_in(ws, a["label"])
     a = nxt(ws)
     assert ws.state["phase"] == "materials" and ws.state["testfix"]["round"] == 1
     drop_materials(ws)
@@ -219,8 +165,6 @@ def test_full_flow(ws, monkeypatch, route):
     assert "## Run log" in rep and "## Models" in rep and "| Difftest | 5/5 matched" in rep
     rl = read_json(ws.tak / "runlog.json")
     assert rl["tests"]["pass_rate"] == 1.0 and rl["stubs"]["advice_units"] == 1
-    ft = {g["model"]: g for g in rl["first_try"]}
-    assert ft[mid]["size"].startswith("small") and "First try of implementer units" in rep
     hist = ws.state["testfix"]["history"]               # each round: how long each measure took, what none counts
     assert {"tests", "difftest"} <= set(hist[0]["seconds"]) and all(h["uncounted"] == 0 for h in hist)
     golden(ws, trace, route)
@@ -230,7 +174,7 @@ def test_a_harness_whose_build_fails_is_told_the_build_output(ws):
     """Include each failed harness build's output in the builder's feedback."""
     from helpers.acceptance import plan_calc
     plan_calc(ws)
-    ws.set_phase("tests")
+    ws.set_phase("testfix")
     dt = ws.tak / "difftest"
     write_json(dt / "config.json", {"corpus_none_reason": NO_CORPUS, "source_build": "make -s tinycalc",
                                     "target_build": "echo 'stat ./cmd/the_bridge: directory not found' >&2; exit 1",
@@ -252,7 +196,7 @@ def test_a_harness_blocked_by_the_target_build_is_checked_again_when_a_round_bui
     from tak.testing.diff import difftest
     root = str(ws.root)
     plan_calc(ws)
-    ws.set_phase("tests")
+    ws.set_phase("testfix")
     dt = ws.tak / "difftest"
     write_json(dt / "config.json", {"corpus_none_reason": NO_CORPUS, "source_build": "make -s tinycalc",
                                     "target_build": "test ! -f broken",
@@ -297,8 +241,6 @@ def test_root_code_is_a_unit_of_its_own_and_wiring_has_no_stubs(ws):
     assert code_advice(ws) == {}
     write(ws, "calc/src/lib.rs", "pub mod frontend;\npub fn api() { todo!() }\n")
     assert list(code_advice(ws)) == ["int.ROOT"]
-    assert tak("verify", "implement", "int.ROOT", "--ws", str(ws.root)) == 0    # a stub: advice, for the review
-    assert any("stub marker" in x["text"] for x in ws.receipt("implement", "int.ROOT")["lint"])
 
 
 def test_a_module_that_names_root_waits_for_roots_base_units(ws, monkeypatch):
@@ -444,7 +386,7 @@ def test_harness_source_program_that_cannot_start(ws):
     root = str(ws.root)
     ws.state["config"]["acceptance"] = {"kind": "off"}
     plan_calc(ws)
-    ws.set_phase("tests")
+    ws.set_phase("testfix")
     dt = ws.tak / "difftest"
     write_json(dt / "config.json", {"corpus_none_reason": NO_CORPUS, "source_build": "printf 'echo 7\\n' > driver.sh", "target_build": "",
                                     "programs": {"calc": {"source": "driver.sh", "target": "bin/tinycalc"}}})
@@ -466,15 +408,14 @@ def test_harness_source_program_that_cannot_start(ws):
 def test_a_difftest_case_that_passes_on_a_program_that_does_nothing_goes_back(ws):
     """A difftest case is weak when its compared fields still match the source's with the program replaced by a
     program that does nothing (here: only the exit code of a division by zero, which a program that exits 1 gives
-    too). The harness's verify step names it while the builder has tries; on its last try it passes, and each round
-    leaves the weak case out instead of counting it."""
+    too). The harness's verify step names it, and each round leaves the weak case out instead of counting it."""
     from helpers.acceptance import plan_calc
 
     from tak.testing.diff import difftest
     root = str(ws.root)
     ws.state["config"]["acceptance"] = {"kind": "off"}
     plan_calc(ws)
-    ws.set_phase("tests")
+    ws.set_phase("testfix")
     dt = ws.tak / "difftest"
     write_json(dt / "config.json", {"corpus_none_reason": NO_CORPUS, "source_build": "make -s tinycalc", "target_build": "",
                                     "programs": {"calc": {"source": "tinycalc", "target": "bin/tinycalc"}}})
@@ -489,8 +430,6 @@ def test_a_difftest_case_that_passes_on_a_program_that_does_nothing_goes_back(ws
                        "that prints nothing and exits 1") and errs[1].startswith("A weak case")
     d = difftest.run_cases(ws, 0)
     assert d["weak"] == ["div0"] and d["total"] == 5 and d["matched"] == 4         # 7 for 1+2*3, 7, 3+4, 14/2
-    last_try(ws, "tests", "difftest.harness")          # the builder's last try
-    assert tak("verify", "harness", "--ws", root) == 0
     write_json(dt / "cases" / "div0.json", {"id": "div0", "args": ["1/0"]})          # stdout too: strong
     assert difftest.source_check(ws) == ([], [])
 
@@ -570,41 +509,6 @@ def test_an_unreadable_root_plan_stops_the_run(ws):
     assert a["action"] == "stop" and "ROOT plan cannot be read" in a["why"], a
 
 
-def test_a_unit_out_of_tries_is_delivered_with_a_warning(ws):
-    """a unit is done when its files build and its declared tests pass; a stub left is advice.
-    The finishing step, the sweep and planning again after it are gone: a unit that still fails after its tries is
-    taken as it is when its files are there (the warning says what its check still says), and dropped when they are
-    not; the run goes on to the review and the tests."""
-    from helpers.acceptance import plan_calc
-
-    from tak.phases.build.verify import verify_plan
-    from tak.run import trust
-    from tak.units.plan import build_units
-    plan_calc(ws)
-    for n in moduletree.tree(ws).nodes:
-        assert verify_plan(ws, n)["ok"], n
-    for u in build_units(ws, moduletree.tree(ws)):
-        ws.write_receipt("scaffold", u.id, True, {})
-        if u.id not in ("Lexer", "Parser"):
-            ws.write_receipt("implement", u.id, True, {})
-    ws.write_receipt("scaffold", "gate", True, {})
-    write(ws, FILES["Lexer"][0], "COMPILE_ERROR\npub fn lex() { todo!() }\n")
-    (ws.target / FILES["Parser"][0]).unlink(missing_ok=True)
-    for uid in ("Lexer", "Parser"):
-        for _ in range(ws.config["max_attempts"]):
-            ws.bump_attempt("implement", uid)
-        ws.write_receipt("implement", uid, False, {"errors": ["[build] build errors in owned files"]})
-    ws.set_phase("implement")
-    nxt(ws)
-    ws._state = None
-    assert ws.state["phase"] == "tests" and not ws.state.get("replan")
-    assert ws.receipt_state("implement", "Lexer") == "warned"           # its file is there: taken as it is
-    assert ws.receipt_state("implement", "Parser") == "unreadable"      # its file is missing: dropped
-    got = {x["unit"]: x["action"] for x in trust.lines(ws) if x["phase"] == "implement"}
-    assert got == {"Lexer": "accepted", "Parser": "dropped"}
-    assert not (ws.tak / "receipts" / "complete").exists()
-
-
 def test_a_scaffold_unit_out_of_tries_is_in_the_warnings(ws):
     """Warn when accepting a scaffold unit after its retries are exhausted."""
     from helpers.acceptance import plan_calc
@@ -619,8 +523,7 @@ def test_a_scaffold_unit_out_of_tries_is_in_the_warnings(ws):
         ws.write_receipt("scaffold", i, i != "Lexer", {"errors": [] if i != "Lexer" else ["Lexer: missing file x.rs"]})
     for _ in range(ws.config["max_attempts"]):
         ws.bump_attempt("scaffold", "Lexer")
-    a = nxt(ws)
-    assert a["action"] == "job" and "verify scaffold gate" in a["cmd"], a
-    assert ws.receipt_state("scaffold", "Lexer") == "warned"
-    [line] = trust.lines(ws)
+    nxt(ws)
+    assert ws.state["phase"] == "testfix" and ws.receipt_state("scaffold", "Lexer") == "warned"
+    [line] = [x for x in trust.lines(ws) if x["phase"] == "scaffold"]
     assert (line["phase"], line["unit"], line["errors"]) == ("scaffold", "Lexer", ["Lexer: missing file x.rs"])

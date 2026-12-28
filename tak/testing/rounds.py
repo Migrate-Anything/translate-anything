@@ -8,7 +8,7 @@ as often as it chooses. Nothing here decides anything about a round: it runs one
 failing <n>`).
 
 Not covered: a round whose files were only half written (a measure killed in the middle) is no round (`measured`); the
-parts written before are read by no one.
+parts written before are read by no one (`parts_done` only names them, for a round still running).
 """
 
 from __future__ import annotations
@@ -45,6 +45,15 @@ def measured(ws: Workspace, n: int) -> bool:
             and (not p["kept"] or kepttarget.results_path(ws, n).exists())
             and (not p["api"] or apiround.results_path(ws, n).exists())
             and (not p["deliver"] or deliver.rounds.round_path(ws, n).exists()))
+
+
+def parts_done(ws: Workspace, n: int) -> list[str]:
+    """The parts of round n that left their results, in the order they run: what a round still running has behind
+    it."""
+    return [k for k, p in (("tests", tests.results_path(ws, n)), ("difftest", difftest.results_path(ws, n)),
+                           ("kept", kepttarget.results_path(ws, n)), ("acceptance", acceptance.base.results_path(ws, n)),
+                           ("public_api", apiround.results_path(ws, n)),
+                           ("delivery_contract", deliver.rounds.round_path(ws, n))) if p.exists()]
 
 
 def run(ws: Workspace, n: int) -> dict:

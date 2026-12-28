@@ -68,7 +68,7 @@ WRONG = {
 def test_programs_of_another_shape_is_one_error_of_the_harness_and_no_reader_stops_on_it(ws, how):
     """A kept suite's `programs` is a list, so a builder writes one here too; or it gives a program its path alone.
     Every reader called `.items()` or `.get` on what it found: the harness's check ended with no receipt, and so did
-    the build, `tak own`, the materials inventory and the delivery. Now the check says it, first and alone, and
+    the build, the materials inventory and the delivery. Now the check says it, first and alone, and
     every reader takes the config as one with no program until it is mended. No program at all, not the ones that
     read: with one entry left out, a case that names no program would run the next one, and compare the wrong program."""
     progs, said = WRONG[how]

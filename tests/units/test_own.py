@@ -1,5 +1,5 @@
-"""`tak own` reads each path as a path of the target, the way `tak who` reads it, and `--drop` takes back
-an entry that was never written."""
+"""Who owns a file of the target: how `tak who` reads a path, the book of the files a unit owns beyond its plan
+(tak/units/ownbook.py), plans of any shape."""
 
 import json
 
@@ -20,129 +20,32 @@ def book(ws, unit="CLI"):
     return read_json(ws.tak / "owners" / f"{unit}.json", default={"files": []})["files"]
 
 
-def own(ws, capsys, *files, unit="CLI", drop=False):
-    capsys.readouterr()
-    rc = tak("own", unit, *files, *(["--drop"] if drop else []), "--ws", str(ws.root))
-    return rc, json.loads(capsys.readouterr().out)
-
-
 def who(ws, capsys, f):
     capsys.readouterr()
     assert tak("who", f, "--ws", str(ws.root)) == 0
     return json.loads(capsys.readouterr().out)[f]
 
 
-def test_own_reads_a_path_given_from_the_workspace_folder(ws, capsys):
-    """The agent stands in the workspace's folder and names a file it has not written yet as `target/<file>`: the
-    book gets the file's path in the target, the answer says so last, and the unit's check finds the file."""
+def test_who_reads_a_path_given_from_the_workspace_folder(ws, capsys, monkeypatch):
+    """The agent stands in the workspace's folder and names a file as `target/<file>`. The target's build tool writes
+    into `target/target/`: that folder holds no file of the product, so the path still reads so. A target that builds
+    elsewhere and has code in a folder of that name: a path under it is that path."""
     plan_calc(ws)
-    rc, got = own(ws, capsys, f"target/{NEW}")
-    assert rc == 0 and got["files"] == [NEW] and got["read_as"] == {f"target/{NEW}": NEW}
-    assert list(got)[-1] == "read_as"                               # an agent reads the answer with `| tail -3`
-    assert read_json(ws.tak / "owners" / "CLI.json") == {"unit": "CLI", "files": [NEW]}
-    assert who(ws, capsys, f"target/{NEW}") == "CLI" and who(ws, capsys, NEW) == "CLI"
-    rc, got = own(ws, capsys, "calc/src/more.rs", f"target/{NEW}")  # a plain path: nothing to say; the same file once
-    assert rc == 0 and got["files"] == [NEW, "calc/src/more.rs"] and got["read_as"] == {f"target/{NEW}": NEW}
-    rc, got = own(ws, capsys, "calc/src/more.rs")
-    assert rc == 0 and "read_as" not in got
-    write(ws, NEW, "pub fn e() {}\n")
-    write(ws, "calc/src/more.rs", "pub fn m() {}\n")
-    assert file_problems(ws, book(ws), allow_stubs=False) == []
-
-
-def test_a_build_folder_of_that_name_changes_nothing(ws, capsys):
-    """The target's build tool writes into `target/target/`: that folder holds no file of the product, so the path
-    is still one given from the workspace's folder, whatever the agent's .gitignore says. Asking writes nothing."""
-    plan_calc(ws)
+    f = FILES["CLI"][0]
+    assert who(ws, capsys, f"target/{f}") == "CLI" and who(ws, capsys, f) == "CLI"
     write(ws, "target/debug/build.out", "bin")
-    write(ws, ".gitignore", "*.tmp\n")                              # the agent's own: no line for the build folder
-    exclude = ws.target / ".git" / "info" / "exclude"
-    exclude.write_text("# not tak's lines\n")
-    assert who(ws, capsys, f"target/{NEW}") is None
-    rc, got = own(ws, capsys, f"target/{NEW}")
-    assert rc == 0 and got["files"] == [NEW]
-    assert exclude.read_text() == "# not tak's lines\n"
-    # a path that is there under the build folder is that path
-    assert own(ws, capsys, "target/debug/build.out")[1]["files"] == [NEW, "target/debug/build.out"]
-
-
-def test_a_product_folder_of_that_name_keeps_the_path_as_given(ws, capsys, monkeypatch):
-    """A target that builds elsewhere and has code in a folder named as the workspace's target folder: a new file
-    under it is that file. A file that is there under the shorter path is still read as that one."""
-    plan_calc(ws)
+    assert who(ws, capsys, f"target/{f}") == "CLI" and who(ws, capsys, f"target/{NEW}") is None
     target_as(monkeypatch, out_dir="out", gitignore=["/out"])
-    for f in (".gitignore", ".git/info/exclude"):                        # as `tak init` writes them for that target
-        (ws.target / f).write_text("/out\n")
     write(ws, "target/gen/a.rs", "pub fn a() {}\n")
-    rc, got = own(ws, capsys, "target/gen/b.rs")
-    assert rc == 0 and got["files"] == ["target/gen/b.rs"] and "read_as" not in got
-    assert who(ws, capsys, f"target/{FILES['CLI'][0]}") == "CLI"
+    assert who(ws, capsys, f"target/{f}") == "CLI"                       # a file that is there under the shorter path
 
 
-def test_a_stale_entry_of_an_old_book_makes_no_product_folder(ws, capsys):
-    """A book written before paths were read holds `target/<file>` as typed. That entry names no file: it does not
-    make `target/` a folder of the product, and `--drop` takes it back as the book holds it."""
-    plan_calc(ws)
-    write_json(ws.tak / "owners" / "CLI.json", {"unit": "CLI", "files": [f"target/{NEW}"]})
-    (ws.target / "target").mkdir()
-    assert file_problems(ws, book(ws), allow_stubs=False) == [f"[files] missing file target/{NEW}"]
-    rc, got = own(ws, capsys, f"target/{NEW}")
-    assert rc == 0 and got["files"] == [NEW, f"target/{NEW}"]
-    write(ws, NEW, "pub fn e() {}\n")
-    rc, got = own(ws, capsys, f"target/{NEW}", drop=True)
-    assert rc == 0 and got["dropped"] == [f"target/{NEW}"] and got["files"] == [NEW] == book(ws)
-    assert file_problems(ws, book(ws), allow_stubs=False) == []
-
-
-def test_own_checks_the_file_not_the_string(ws, capsys):
-    plan_calc(ws)
-    r = str(ws.root)
-    assert own(ws, capsys, f"target/{FILES['CLI'][0]}", unit="Lexer")[0] == REFUSED     # CLI's file, by its plan
-    assert own(ws, capsys, f"target/{NEW}")[0] == 0
-    rc, got = own(ws, capsys, f"target/{NEW}", unit="Lexer")                           # CLI's file, by the book
-    assert rc == REFUSED and "already owned" in got["error"] and book(ws, "Lexer") == []
-    assert own(ws, capsys, str(ws.target / "calc/src/abs.rs"))[1]["files"] == ["calc/src/abs.rs", NEW]
-    for bad in ("../outside.rs", str(ws.root / "elsewhere.rs"), "calc/../../x.rs", "."):
-        assert tak("own", "CLI", bad, "--ws", r) == REFUSED
-    assert tak("own", "Nobody", "calc/src/n.rs", "--ws", r) == REFUSED
-    assert book(ws) == ["calc/src/abs.rs", NEW]
-    # a folder keeps its last `/` (the books tell a folder from a file by it)
-    assert own(ws, capsys, "data/seeds/", "target/data/more/")[1]["files"] == [
-        "calc/src/abs.rs", NEW, "data/more/", "data/seeds/"]
-
-
-def test_drop_takes_back_an_entry_never_written(ws, capsys):
-    """The agent gave a path it then did not write (a name typed wrong, a design it left): its check fails on the
-    missing file until the entry is taken back."""
-    plan_calc(ws)
-    assert own(ws, capsys, "calc/src/typo.rs", NEW, "data/seeds/")[0] == 0
-    write(ws, NEW, "pub fn e() {}\n")
-    assert file_problems(ws, book(ws), allow_stubs=False) == ["[files] missing file calc/src/typo.rs",
-                                                               "[files] missing file data/seeds/"]
-    rc, got = own(ws, capsys, "target/calc/src/typo.rs", "data/seeds", drop=True)   # as tak reads the paths
-    assert rc == 0 and got == {"ok": True, "unit": "CLI", "files": [NEW], "dropped": ["calc/src/typo.rs", "data/seeds/"]}
-    assert book(ws) == [NEW] and who(ws, capsys, "calc/src/typo.rs") is None
-    assert file_problems(ws, book(ws), allow_stubs=False) == []
-
-
-def test_drop_refuses_a_written_file_a_plan_file_and_a_file_the_kit_gave(ws, capsys, monkeypatch):
-    from tak.boundary import design
+def test_a_layer_file_no_plan_took_is_given_to_roots_integration_unit(ws):
     from tak.units.ownbook import give_files
     plan_calc(ws)
-    assert own(ws, capsys, "calc/src/typo.rs", NEW)[0] == 0
-    write(ws, NEW, "pub fn e() {}\n")
-    for f, why in ((NEW, "is there in the target"), (FILES["CLI"][0], "of CLI's plan"),
-                   ("calc/src/nobody.rs", "not a file `tak own` gave CLI")):
-        rc, got = own(ws, capsys, "calc/src/typo.rs", f, drop=True)                 # one refused: none dropped
-        assert rc == REFUSED and why in got["error"], got
-    assert book(ws) == [NEW, "calc/src/typo.rs"]
-    assert own(ws, capsys, "calc/src/typo.rs", unit="Nobody", drop=True)[0] == REFUSED
-    # a layer file the boundary-designer named, given to ROOT's integration unit by the kit: it must be written
-    monkeypatch.setattr(design, "layer_files", lambda w: ["python/pkg/_native.py"])
     assert give_files(ws, ["python/pkg/_native.py"]) == "int.ROOT"
-    rc, got = own(ws, capsys, "python/pkg/_native.py", unit="int.ROOT", drop=True)
-    assert rc == REFUSED and "the target must have it" in got["error"]
-    assert book(ws, "int.ROOT") == ["python/pkg/_native.py"]
+    assert give_files(ws, ["python/pkg/b.py"]) == "int.ROOT"
+    assert read_json(ws.tak / "owners" / "int.ROOT.json")["files"] == ["python/pkg/_native.py", "python/pkg/b.py"]
 
 
 def _put_book(ws, **files):
@@ -193,7 +96,7 @@ def test_a_broken_record_is_left_out_by_every_reader_and_named(ws, how):
     assert uplan.file_owners(ws)[NEW] == "CLI"                       # None before: the error was swallowed
     assert ownbook.by_file(ws) == {NEW: "CLI"}
     [said] = ownbook.problems(ws)
-    assert str(ws.tak / "owners" / "a.json") in said and what in said and "tak own" in said
+    assert str(ws.tak / "owners" / "a.json") in said and what in said
     assert _noted(ws) == [said]                                      # once, whatever the number of readers
 
 
@@ -224,50 +127,15 @@ def test_a_sound_book_says_nothing(ws):
     assert ownbook.problems(ws) == [] and _noted(ws) == []
 
 
-def test_the_plan_check_names_a_broken_record_and_tak_own_writes_it_again(ws, capsys):
-    """`tak verify plan` gave a traceback (KeyError: 'unit') on a book with a broken record, and so did `tak own` and
-    `tak who`: the agent that broke the book had no command left to mend it. Now the plan's check says which file
-    and what it lacks, as advice, and `tak own` writes the unit's record again, keeping the paths it still lists."""
+def test_the_plan_check_names_a_broken_record(ws, capsys):
+    """`tak verify plan` gave a traceback (KeyError: 'unit') on a book with a broken record. Now it says which file and
+    what it lacks, as advice."""
     plan_calc(ws)
     _put_book(ws, a="[]", CLI=json.dumps({"files": ["calc/src/kept.rs", 3]}))
     tak("verify", "plan", "ROOT", "--ws", str(ws.root))               # it returns
     lint = [x for x in ws.receipt("plan", "ROOT").get("lint") or [] if x["check"] == "plan.owners_book"]
     assert len(lint) == 2 and "CLI.json is left out" in lint[0]["text"] and "a.json is left out" in lint[1]["text"]
     assert who(ws, capsys, "calc/src/kept.rs") is None               # left out: no owner
-    rc, got = own(ws, capsys, NEW)
-    assert rc == 0 and got["files"] == [NEW, "calc/src/kept.rs"]
-    assert read_json(ws.tak / "owners" / "CLI.json") == {"unit": "CLI", "files": [NEW, "calc/src/kept.rs"]}
-    assert who(ws, capsys, "calc/src/kept.rs") == "CLI"
-    _put_book(ws, CLI="{not json")
-    rc, got = own(ws, capsys, NEW, drop=True)                        # nothing to take back, and no traceback
-    assert rc == REFUSED and "is not a file `tak own` gave CLI" in got["error"]
-    rc, got = own(ws, capsys, NEW)
-    assert rc == 0 and book(ws) == [NEW]
-
-
-@pytest.mark.parametrize("how", BROKEN)
-def test_a_broken_file_of_the_book_that_is_no_units_goes_at_the_next_tak_own(ws, capsys, how):
-    """A broken `<unit>.json` is mended by that unit's next `tak own` (above). A broken file with another name
-    (`a.json`) is no unit's to mend, and agents may not write the book: it stayed, with its sentence in every plan
-    check and its line in the warnings, for good. `tak own` now clears it and keeps what it listed in the warnings."""
-    from tak.run import trust
-    from tak.units import ownbook
-    text, what = BROKEN[how]
-    plan_calc(ws)
-    _put_book(ws, Lexer=json.dumps({"files": ["calc/src/keep.rs"]}), **({"a": text} if text is not None else {}))
-    a = ws.tak / "owners" / "a.json"
-    if text is None:
-        a.symlink_to(ws.tak / "owners" / "nowhere")
-    rc, _ = own(ws, capsys, NEW)
-    assert rc == 0 and not a.exists() and not a.is_symlink()
-    assert (ws.tak / "owners" / "Lexer.json").exists()                # a unit's own broken record waits for its unit
-    [said] = ownbook.problems(ws)
-    assert "Lexer.json" in said
-    [line] = [x for x in trust.lines(ws) if x["kind"] == "plan.owners_removed"]
-    assert str(a) in line["errors"][0] and what in line["errors"][0]
-    assert ("calc/src/lost.rs" in line["errors"][0]) == ("lost.rs" in (text or "") and "[" in (text or ""))
-    rc, got = own(ws, capsys, "calc/src/more.rs", unit="Lexer")       # and that unit's `tak own` mends its own
-    assert rc == 0 and got["files"] == ["calc/src/keep.rs", "calc/src/more.rs"] and ownbook.problems(ws) == []
 
 
 # ---------------------------------------------------------------- who owns a file, from plans of any shape
@@ -342,20 +210,16 @@ def test_tak_who_answers_for_a_moved_file_by_both_its_paths(ws, capsys):
 
 
 def test_a_moved_file_never_takes_a_path_another_unit_holds(ws, capsys):
-    """What a book writes wins over where a file moved to. The agent gives the moved file to another unit with
-    `tak own` (it may: the path is on no book as written); that unit then owns it, no reader says two units own
-    one file, and the first unit keeps the path its plan wrote."""
+    """What a book writes wins over where a file moved to: the unit whose record names the new path owns it, no reader
+    says two units own one file, and the first unit keeps the path its plan wrote."""
     from tak.units import plan as uplan
     old, new = _moved(ws)
-    rc, got = own(ws, capsys, new)                      # CLI takes the path the Lexer's file moved to
-    assert rc == 0 and got["files"] == [new]
+    _put_book(ws, CLI=json.dumps({"unit": "CLI", "files": [new]}))
     tree = moduletree.tree(ws)
     owners, conflicts = uplan.ownership(ws, tree, strict=False)
     assert conflicts == [] and owners[new] == "CLI" and owners[old] == "Lexer"
     assert uplan.ownership(ws, tree)[new] == "CLI"      # the strict reader does not raise
     assert who(ws, capsys, new) == "CLI" and uplan.file_owners(ws)[new] == "CLI"
     assert uplan.find_unit(ws, tree, "Lexer").owned_files == [old]
-    assert uplan.find_unit(ws, tree, "CLI").owned_files == sorted([*FILES["CLI"], new])
-    # and a path the plans themselves give two units is still said, as before
-    rc, got = own(ws, capsys, FILES["Parser"][0])
-    assert rc == REFUSED and "already owned by other units" in got["error"]
+
+

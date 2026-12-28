@@ -58,7 +58,7 @@ read_flags() {
         # of its own and calls the API with a full model ID.
         CHEAP=1 MODEL=haiku
         for kv in models.default.model=cheap models.default.effort=medium models.escalate.model=cheap \
-                  models.small_leaf=null models.external.codewiki.main_model=$CHEAP_DOCS_MODEL \
+                  models.external.codewiki.main_model=$CHEAP_DOCS_MODEL \
                   models.external.codewiki.cluster_model=$CHEAP_DOCS_MODEL \
                   acceptance.max_repos=4; do SETS+=("--set" "$kv"); done ;;   # mining: one agent per repo
       *) echo "unknown flag: $1" >&2; exit 2 ;;

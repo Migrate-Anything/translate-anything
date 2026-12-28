@@ -14,7 +14,6 @@ from test_brief_kinds import SAMPLES
 from tak.core.util import TakError
 from tak.phases import table
 from tak.phases.analyze import drafts, recipecheck
-from tak.phases.build import verify
 from tak.phases.common import master
 from tak.phases.measure import measure
 from tak.phases.modules import wire
@@ -28,8 +27,8 @@ GOLDEN = Path(__file__).resolve().parents[1] / "golden" / "unit_kinds.json"
 ACC = acceptance.base
 CONSTANTS = [analyze.base.SPLIT + ".", owners.PREFIX, drafts.PROFILE, drafts.BRIDGE, recipecheck.PREFIX,
              suitereview.UID, analyze.base.UID, "native.", "gen.", deps.CONSOLIDATE, deps.LIST_UID,
-             deps.uid(""), verify.GATE, master.UID, measure.UID, sourceside.TARGET_UNIT, sourceside.UNIT,
-             keptbook.PREFIX, ACC.FEATURES, ACC.COVERAGE, ACC.NEEDS, ACC.API, ACC.REVIEW, ACC.REPO, ACC.PREFIX,
+             deps.uid(""), master.UID, measure.UID, sourceside.TARGET_UNIT, sourceside.UNIT,
+             keptbook.PREFIX, ACC.FEATURES, ACC.COVERAGE, ACC.NEEDS, ACC.API, ACC.REPO, ACC.PREFIX,
              sourcelist.RULE, tests.NA, testcmd.GATE, reach.UNIT, testmap.CONFIRM, wire.KEPT, wire.ACC_BUILD,
              wire.SNIP, materials.PLAN, materials.MANIFEST, materials.REWRITE + ".", materials.FIX + ".",
              materials.REVIEW + ".", materials.REVIEW2 + ".", split.round_uid(""), "resplit.", "hyb.", "env.",

@@ -85,7 +85,7 @@ def test_a_profile_with_no_questions_still_has_roots_decisions_and_their_review(
     assert errs_["answer"] in brief(ws, "decide", "decisions.review")
 
 
-def test_every_brief_that_writes_or_fixes_code_shows_roots_decisions_word_for_word(dws):
+def test_the_plans_briefs_show_roots_decisions_word_for_word(dws):
     ws = planned(dws)
     b = brief(ws, "plan", "ROOT")
     assert '"decisions": the choices the whole program makes once' in b and "### `decisions.questions`" in b
@@ -95,13 +95,6 @@ def test_every_brief_that_writes_or_fixes_code_shows_roots_decisions_word_for_wo
     head = "## Program-wide decisions (ROOT's plan; every unit follows them)"
     b = brief(ws, "plan", "Lexer")                    # the planner chooses what its node relies on: all, in full
     assert head in b and TEXT["answer"] in b and ALLOC["answer"] in b
-    # the units that write or fix the code: the ones Lexer lists (`text`) word for word, the other one in a line
-    # (its id and question) with where it is in full (the whole list was a big part of each such brief)
-    b = brief(ws, "implement", "Lexer")
-    assert head in b and TEXT["answer"] in b and ALLOC["answer"] not in b
-    assert "- `alloc`: Can a caller give its own allocator?" in b
-    assert f"key `decisions` of `{ws.plan_json('ROOT')}`" in b
-    assert "say where and why in your result" in b and "tak wrong" not in b         # no report is taken
     assert '"decisions_used": [<ids of ROOT' in brief(ws, "plan", "Lexer")
 
 

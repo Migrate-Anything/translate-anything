@@ -331,7 +331,7 @@ def test_a_unit_that_asked_for_a_tool_waits_and_its_return_is_not_a_try(ws):
     from tak.driver import dispatch
     _yolo(ws)
     write_json(env.wanted_dir(ws) / "u1.json", {"tools": [{"tool": TOOL, "why": "it builds the target"}]})
-    assert env.asks_open(ws, "u1") and dispatch.waiting(ws, "implement", "u1")
+    assert env.asks_open(ws, "u1") and dispatch.reported(ws, "u1")
     assert not env.asks_open(ws, "u2")
     (u,) = units_of(step_tools.wanted(ws))
     for _ in range(ws.config["max_attempts"]):

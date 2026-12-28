@@ -22,16 +22,17 @@ import sys
 import threading
 
 from tak import __version__
-from tak.core.util import NotJson, TakError, emit, set_case_memory, stop_groups
+from tak.core.util import NotJson, TakError, emit, set_case_memory, stop_groups, stop_words
 from tak.run import env, runcopy, sandbox
 from tak.run.ws import PHASES, Workspace
 
 # The kinds of `tak verify`, in the order its usage lists them. Every one but PROFILE_KINDS is the word of a check of
 # tak/phases/table.py (`verbs`; tests/driver/test_verifiers.py holds them equal). Not read from there: that module
 # loads most of the kit, and the parser of every command needs this list; its order is the one an agent reads.
-VERIFY_KINDS = ("env", "plan", "scaffold", "implement", "master", "tests", "harness", "kept", "split", "place",
+VERIFY_KINDS = ("env", "plan", "scaffold", "master", "tests", "harness", "kept", "split", "place",
                 "hybrid", "boundary", "wire", "gen", "resplit", "profile", "bridge", "bridge-examples", "target",
-                "recipe", "dep", "deps", "acceptance", "materials", "deliver", "analyze", "review", "decide")
+                "recipe", "dep", "deps", "acceptance", "materials", "deliver", "analyze", "decide",
+                "member")
 PROFILE_KINDS = ("target", "bridge-examples")       # the kit's checks of its own profiles: no unit, no receipt
 
 
@@ -249,11 +250,18 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--sid", type=int, help="every process of this session (the pid the runner started with setsid)")
     s.add_argument("--marker", default="", help="every process whose TAK_DRIVER_LOG starts with this (Linux)")
     s.add_argument("--grace", type=float, default=5, help="seconds between SIGTERM and SIGKILL")
-    s = add("own", "agent", help="give files to a unit (it writes them): a new file of your own unit")
-    s.add_argument("unit")
-    s.add_argument("files", nargs="+", help="paths from the target's root (`src/x.rs`, not `target/src/x.rs`)")
-    s.add_argument("--drop", action="store_true", help="take the files back instead: entries `tak own` gave this "
-                                                       "unit that were never written (a path typed wrong)")
+    s = add("map", "agent", help="the map of the work, once the new code is being written: `show` the parts "
+                                 "(each with the stub bodies and missing files tak counts now), `set` a change of it "
+                                 "(JSON on stdin) (tak/units/workmap.py)")
+    s.add_argument("action", choices=["show", "set"])
+    s.add_argument("parts", nargs="*", help="show: these parts alone")
+    s = add("team", "agent", help="the agents one agent leads: `give` a piece of work (its words on stdin), `list` "
+                                  "them, `wait` until one ends, `stop` one (tak/driver/team.py)")
+    s.add_argument("action", choices=["give", "list", "wait", "stop"])
+    s.add_argument("name", nargs="?", default="", help="give, stop: the agent's name (one that has ended goes on in its "
+                                                       "session)")
+    s.add_argument("--part", action="append", default=[], help="give: a part of the map the work is about")
+    s.add_argument("--after", action="append", default=[], help="give: it starts once this agent has ended")
     s = add("who", "agent", help="the unit that owns each file (reads only; changes nothing)")
     s.add_argument("files", nargs="+")
     s = add("recipe", "notes", help="wrong: a command of the frozen recipe is wrong or missing for your work (a "
@@ -305,6 +313,7 @@ def build_parser() -> argparse.ArgumentParser:
                                              "after files of a done module changed runs that module's tests too)")
     s.add_argument("action", choices=["baseline", "run"])
     s.add_argument("n", type=int, nargs="?", default=0)
+    _measure_flags(s)
     s = add("env", "setup", help="the tools installed for this run (env.prefix): `sh` prints the env.sh to source, "
                                  "`show` the book and what is missing")
     s.add_argument("action", choices=["sh", "show"])
@@ -325,6 +334,7 @@ def build_parser() -> argparse.ArgumentParser:
                                    "tests and mixed-build cases once more")
     s.add_argument("action", choices=["check"])
     s.add_argument("--round", type=int, default=0, help="the check after fix round N-1 (default 0: the first)")
+    _measure_flags(s)
     s = add("check", "steps", help="test round: tests + difftest + kept suites + acceptance (`run`); the keys of "
                                      "its failing cases and the totals of each part (`failing`); its failing "
                                      "cases on the old code once more (`again`)")
@@ -333,6 +343,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--loop", default="testfix", help="failing: the fix loop whose round to read (testfix, the "
                                                      "default; intfix: a module's mixed build; wirefix: a split "
                                                      "repo's final check)")
+    _measure_flags(s)
     s = add("fix", "steps", help="a fix loop's own steps: build the target as it is, before the loop's agent is "
                                  "sent again (`build`)")
     s.add_argument("action", choices=["build"])
@@ -341,12 +352,17 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def _measure_flags(s) -> None:
+    """The two ways a measure's command runs the measure itself (tak/cli/measurewait.py); neither is an agent's."""
+    s.add_argument("--here", action="store_true", help=argparse.SUPPRESS)       # a job of the run
+    s.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)     # the process the command started
+
+
 def _on_signal(signum, _frame):
     """Stop child process groups when tak receives a signal, log the stop to stdout and stderr, then exit accordingly.
     SIGKILL cannot be caught; callers must also check whether the process remains alive."""
     stop_groups()
-    msg = json.dumps({"ok": False, "stopped": f"tak was stopped by {signal.Signals(signum).name} before it ended: "
-                      "nothing of this command is recorded; run it again"})
+    msg = json.dumps({"ok": False, "stopped": stop_words(signal.Signals(signum).name)})
     try:                                    # once when both go to the same file (`> log 2>&1`)
         a, b = os.fstat(1), os.fstat(2)
         same = (a.st_dev, a.st_ino) == (b.st_dev, b.st_ino)

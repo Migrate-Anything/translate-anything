@@ -36,7 +36,7 @@ SCHEMA = r"""Kept test suites: the source's own tests, run as they are against t
 
 The analyst names each such suite and the commands it needs (`runner`). The suite has two halves: the source half (how to build and run it on the old code) is written once, at the
 repo level, right after the analysis (the repo-tests step, every repo); the target half (how to build it against the
-new code) where it runs: a repo of one module in its tests phase, a module's mixed build (integrate.json), the final
+new code) where it runs: a repo of one module with the rest of its measure, a module's mixed build (integrate.json), the final
 wire. One harness-builder unit per suite (`kept.<suite>`) writes the source half, .tak/kept/<suite>/config.json:
   {"suite": "tests/",                          # the suite's path, as in the analysis
    "needs": ["cc", "sh"],                      # commands the suite needs (checked on PATH)
@@ -78,7 +78,7 @@ wire. One harness-builder unit per suite (`kept.<suite>`) writes the source half
   Only a case that cannot run here at all is left out, never a hard one; a case that passed twice is always kept.
   A case of the last baseline whose build (source_build, needs, programs) and definition did not change is not run
   again.
-A repo of one module: unit `kept.<suite>.target` (tests phase) writes the target half, .tak/kept/<suite>/target.json:
+A repo of one module: unit `kept.<suite>.target` writes the target half, .tak/kept/<suite>/target.json:
   {"target_prebuild": "<the target's build command>", # runs in target/ (under the build lock); "" when not needed
    "target_build": "cc -Iinclude -o t tests/t.c $TAK_TARGET_DIR/<the library>",
    "not_built": [{"cases": [ids] | "match": "<regex>", "files": ["tests/Hidden.cs"], "why": "..."}]}

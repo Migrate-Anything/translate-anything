@@ -114,7 +114,6 @@ def failures(ws: Workspace, r: int, router: Router | None = None) -> list[dict]:
     tree = router.tree
     units = [u for u in build_units(ws, tree) if u.kind == "impl"]
     items = []
-    found: dict[str, str] | None = None     # a function the review found -> its unit: read once, at the first case
     for cid, x in sorted(bad.items()):
         key = f"acc:{cid}"
         out = read_json(acc_dir(ws) / f"round_{r}" / "out" / f"{slug(cid)}.json", default={})
@@ -126,25 +125,10 @@ def failures(ws: Workspace, r: int, router: Router | None = None) -> list[dict]:
             detail += (f"\nexpected: {logs.excerpt(json.dumps(x['expected']), 2000, where='the source output file')}"
                        f"\nactual: {logs.excerpt(json.dumps(x.get('actual')), 2000, where='the target output file')}")
         cands = []
-        rev = cases.get(cid, {}).get("review")
-        if isinstance(rev, dict) and rev.get("function"):
-            detail += (f"\na reviewer found `{rev['function']}` hollow or missing in the target (this case runs the "
-                       "input it named): the function's work is not done, fix it there")
         miss = run.unexported(ws, str(out.get("stderr", ""))) if "target_flags" in cases.get(cid, {}) else []
         if miss:
             detail += (f"\nthe target's export layer does not export {', '.join(miss[:20])}: the snippet is the "
                        "program that ran on the old library, unchanged, so export these names")
-        if isinstance(rev, dict) and rev.get("function") and not (miss or router.hinted(key)):
-            # not at the top: tak.testing.target.review reaches this file through tak.testing.acceptance
-            from tak.testing.target import review
-            if found is None:
-                found = {}
-                for fs in review.case_findings(ws, tree).values():
-                    for f in fs:
-                        found.setdefault(f["function"], f["unit"])
-            own = found.get(rev["function"])
-            if own in {u.id for u in units}:
-                cands.append({"unit": own, "score": 1.0, "review": rev["function"]})
         mem = x.get("step") == "memory"
         if mem:
             detail += (f"\nthe target's run under the memory checker: "

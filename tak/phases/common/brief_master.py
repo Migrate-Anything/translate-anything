@@ -16,23 +16,18 @@ from tak.phases.common.briefing import AGAIN, SUB_AGENTS, _common, _pair_prompt
 from tak.run import delivercontract, hints, moved
 from tak.run.ws import Workspace
 from tak.source.analyze import keptbook
-from tak.testing import acceptance, deliver, kepttarget, mixedbook
+from tak.testing import acceptance, deliver, kepttarget, mixedbook, schemas
 from tak.testing.diff import difftest
-from tak.testing.target import buildplace, review
 from tak.testing.translated import testunits
 from tak.units.plan import build_units
 
 OWNERS_MAX = 40         # failing cases of round 0 shown per unit in the hint of draft owners
-REVIEW_MAX = 40         # findings of the code review shown in the test loop's brief; the rest: .tak/review/
 REASON_MAX = 300        # characters of a reviewer's reason shown there; the whole of it: .tak/review/
-# A master's job is all of it: the build's master (below)
-IN_CHARGE = ("You are in charge of the whole job. You decide what to look at, what to fix, in what order, and when "
-             "you are done. " + SUB_AGENTS)
-# The same for the master of a fix loop, whose job has an end it does not choose: every case. The agent that owned
-# the fix loop of a big program stopped with many cases failing and wrote of most of them that a part of the old
-# program (a file format's reader and writer) was not written in the new code yet: the words then said "you decide
-# ... when you are done", and its check asked only for a line per case left. So "and when you are done" is gone
-# here, and the brief says whose work an unwritten part is, and that sub agents are the way for a large one.
+# The job has an end the agent does not choose: every case. The agent that owned the fix loop of a big program
+# stopped with many cases failing and wrote of most of them that a part of the old program (a file format's reader and
+# writer) was not written in the new code yet: the words then said "you decide ... when you are done", and its check
+# asked only for a line per case left. So the brief says whose work an unwritten part is, and that sub agents are the
+# way for a large one.
 ALL_OF_IT = ("You are in charge of the whole job. You decide what to look at, what to fix and in what order. "
              + SUB_AGENTS
              + "The job is every failing case. A case that fails because a part of the old program is not in the "
@@ -40,7 +35,7 @@ ALL_OF_IT = ("You are in charge of the whole job. You decide what to look at, wh
              "you can write in one session, split it and have sub agents write the pieces.\n")
 
 
-def _job(ws: Workspace, phase: str = "testfix") -> str:
+def _job(ws: Workspace, phase: str) -> str:
     return (
         "\n## Your job\n"
         # The trial's words. "if your program has a tool for that" replaces "with the Agent tool": that is Claude
@@ -110,7 +105,6 @@ def _measure(ws: Workspace, lp: master.Loop) -> str:
     w = f"--ws {ws.root}"
     b = master.base(ws, lp)
     results, parts = _measure_files(ws, lp)
-    tests_loop = lp.phase == "testfix"
     return (
         "\n## The measure\n"
         # The trial's words; `tak check failing` is the kit's command for what the trial's own script `failing` did.
@@ -121,23 +115,13 @@ def _measure(ws: Workspace, lp: master.Loop) -> str:
         f"- `tak {_failing(lp)} {w}` prints the failing cases of round `<n>`: one key per case, grouped by the "
         "part of the measure it belongs to, and the totals of each part.\n"
         f"- `tak show <key> --round <n> {w}` prints the whole output of one failing case.\n"
-        # Added for the kit, no error behind it: an answer recorded once can stop being what the old code gives (a
-        # time, a line that depends on load), and the master decides when to ask again. Only the test-fix loop has
-        # the command.
-        + (f"- `tak check again <n> {w}` runs the failing cases of round `<n>` on the old code once more and prints "
-           "the ones the old code now answers otherwise, with both outputs: such a case's recorded answer does not "
-           "hold.\n" if tests_loop else "")
-        + "- The results of a round are also in files: " + ", ".join(f"`{p}`" for p in results) + ".\n"
+        "- The results of a round are also in files: " + ", ".join(f"`{p}`" for p in results) + ".\n"
         "- To run only a part of the measure yourself, use the commands the measure uses. They are "
         + ("in its own files (" + ", ".join(parts) + ") and " if parts else "") + "in the logs that `tak show` "
         "prints.\n"
         f"- Two facts about `tak {lp.measure('<n>')}`. Only one may run at a time in this workspace. "
-        # The second fact is the test round's alone (`tak check run` puts files back and commits; a split repo's
-        # final check does neither), so the final check's brief says what holds there. No error behind it.
-        + (f"And while it runs, it puts back every file under `{ws.target}` that changes, so an edit made during a "
-           f"run is lost. Each run also commits `{ws.target}` (tag `{ws.tag('test-round-<n>')}`).\n" if tests_loop
-           else f"And it measures the files under `{ws.target}` as they are while it runs, so an edit made during a "
-                "run gives a round of half-changed code.\n"))
+        f"And it measures the files under `{ws.target}` as they are while it runs, so an edit made during a run "
+        "gives a round of half-changed code.\n")
 
 
 def _reopened(ws: Workspace, lp: master.Loop) -> str:
@@ -233,34 +217,6 @@ def _rule(ws: Workspace, lp: master.Loop) -> str:
         "tests. Change one only when the old code, run by you, shows a different value.\n")
 
 
-def _review_notes(ws: Workspace, lp: master.Loop) -> str:
-    """What the code review found after implement (tak/testing/target/review.py), for the test loop only: a module of a repo
-    split into modules has its own review and its own test loop, so the loops after it (intfix, wirefix) get none."""
-    if lp.phase != "testfix" or not ws.config["review"]["on"]:
-        return ""
-    units = review.summary(ws)
-    found = [(uid, f) for uid, e in sorted(units.items()) for f in e["findings"]]
-    if not found:
-        return ""
-    cased = {f["function"]: k for k, fs in review.case_findings(ws).items() for f in fs}
-    rows = [f"- `{f['function']}` (unit `{uid}`, {f['verdict']}" + (f", target `{f['target']}`" if f.get("target")
-                                                                    else "")
-            + f"): {_cut(str(f.get('reason', '')))}" + (f" Its case: `{cased[f['function']]}`." if f["function"] in cased else "")
-            + "\n" for uid, f in found[:REVIEW_MAX]]
-    if len(found) > REVIEW_MAX:
-        rows.append(f"- ... {len(found) - REVIEW_MAX} more in `{review.rdir(ws)}`\n")
-    left = master.scratch_file(ws, lp.phase, master.LEFT)
-    return (
-        "\n## What a code reviewer found\n"
-        # Added for the kit, no error behind it: the reviewer reads each function once, and its findings come here.
-        # A design choice. The words say what is true and ask for one line of `left.md`, so the report can show it.
-        "After the new code was written, and before the measure was run, a reviewer agent read each function of the "
-        "old code next to the new code. It found that these do not do the old code's work. It may be wrong, and the "
-        "measure may have no case that reaches them. The ones that name a case are also acceptance cases of the "
-        "measure; no case measures the others.\n" + "".join(rows)
-        + f"For each one you leave as it is, write one line in `{left}` too: the function as listed above, and why.\n")
-
-
 def _cut(t: str) -> str:
     t = one_line(t)
     return t if len(t) <= REASON_MAX else t[:REASON_MAX].rstrip() + " ..."
@@ -296,20 +252,28 @@ def _as_you_work(status, what: str) -> str:
 
 
 def _stop(ws: Workspace, phase: str) -> str:
-    left, status = master.scratch_file(ws, phase, master.LEFT), master.scratch_file(ws, phase, master.STATUS)
+    form, status = master.scratch_file(ws, phase, master.FORM), master.scratch_file(ws, phase, master.STATUS)
     return (
         _as_you_work(status, "what you fixed, the last round you measured,")
         # The trial's words, with the kit's way to hand in (the trial's agent only replied). The first two sentences
-        # came later, with the words of the job above: `left.md` was read as a place for the work not done yet.
+        # came later, with the words of the job above: the file of the cases left was read as a place for the work
+        # not done yet.
         + "You are done when every case passes. A case may be left only when nothing you may change makes it pass; "
         "that its fix is large, or not written yet, is no such reason. "
-        f"Write `{left}`: one line for each case that still fails in the last round you measured, with its key and "
-        f"what keeps it from passing. Then run `tak verify master {phase} --ws {ws.root}`, and hand in your result "
-        "as your task says.\n")
+        # The file was free text, one line a case, and the check asked only for a line: an agent left most cases
+        # failing with lines that said their part was not written, and passed. The form asks the kind of each
+        # cause, which a check can count, and says here what the check does with the kinds, so the agent does not
+        # learn it from a failed check at the end of its session.
+        f"Write `{form}` (`{schemas.cmd('left')}` prints its format): the cases that still fail in the last round "
+        "you measured, in groups by cause, each group with what keeps its cases from passing and the kind of that "
+        f"cause. Then run `tak verify master {phase} --ws {ws.root}`. It fails while a case is left whose cause "
+        "is yours to fix by the kind you gave it: go on with those cases, measure again and write the form again. "
+        "When it passes, or you can make no more cases pass, hand in your result as your task says.\n")
 
 
-def _again(ws: Workspace, phase: str) -> str:
-    """For a master sent after another: where that one's notes are, and whether the code builds as it left it."""
+def _again(ws: Workspace, phase: str, lp: master.Loop | None = None) -> str:
+    """For a master sent after another session of its job: why, where that session's notes are, and whether the
+    code builds as it left it. `lp`: the fix loop, for the master of one (the build's master has none)."""
     if not ws.tries(phase, master.UID):
         return ""
     status = master.scratch_file(ws, phase, master.STATUS)
@@ -320,8 +284,21 @@ def _again(ws: Workspace, phase: str) -> str:
                " tak built the code as it is now: the build FAILS"
                + (f" (`tak show {b['log']} --ws {ws.root}` prints it)" if b.get("log") else "")
                + ", so the agent before you stopped in the middle of a change.")
+    sends = (lp.state(ws).get("sends") or []) if lp else []
+    if sends and sends[-1].get("back"):
+        # A session that came back with cases of its own left is gone on with, summed up, where the agent program
+        # can do that; where it cannot, a new agent gets the same words. So the words hold for both: an agent that
+        # was told "an agent worked before you" in its own session took the work for another's and started over,
+        # and one told "you worked on this" with no memory of it looked for notes that the words did not name.
+        head = ("\n## The job goes on\n"
+                "The session before this one came back with cases still failing, so the job is not done. If that "
+                "session was yours, it was summed up and you go on from it; if you remember none of it, another "
+                "agent's was. "
+                + (f"Its check said: {one_line(' '.join(sends[-1]['said']), 900)} " if sends[-1].get("said") else ""))
+    else:
+        head = AGAIN
     return (
-        AGAIN
+        head
         # Added for the kit: the same cut sessions as above. The agent sent after a dead one was told only
         # "someone worked before you and left no notes"; it measured again from the start, and the code it found did
         # not build.
@@ -373,42 +350,9 @@ def brief(ws: Workspace, tree, uid: str, rnd: str, lp: master.Loop) -> str:
     _owners_hint(ws, tree, lp)
     text = "".join([
         f"# Fix loop `{phase}`, unit `{uid}`: make the new code pass the measure\n", _common(ws, rules=True),
-        _again(ws, phase), _job(ws, phase), _reopened(ws, lp), _measure(ws, lp), _rule(ws, lp),
-        _review_notes(ws, lp), _judge(ws, lp),
-        _stop(ws, phase)])
+        _again(ws, phase, lp), _job(ws, phase), _reopened(ws, lp), _measure(ws, lp), _rule(ws, lp),
+        _judge(ws, lp), _stop(ws, phase)])
     _pair_prompt(ws, "fix")
     return text
 
 
-def build_brief(ws: Workspace, tree, uid: str, rnd: str) -> str:
-    """The brief of the build's master (tak/testing/target/buildplace.py): the build fails with an error that names no file
-    of a unit, and one agent owns the whole build."""
-    phase = buildplace.PHASE
-    es = buildplace.open_for(ws, uid)
-    w = f"--ws {ws.root}"
-    status = master.scratch_file(ws, phase, master.STATUS)
-    fails = "".join(f"- `{k}`: `tak show {k} --ws {ws.top.root}` prints the whole output of the build."
-                    + buildplace._words(e) + "\n" for k, e in es.items())
-    text = "".join([
-        f"# Fix loop `{phase}`, unit `{uid}`: make the new code build\n", _common(ws, rules=True),
-        _again(ws, phase),
-        ("\n## Your job\n"
-         # The words of the fix loops' master (above), for a build: no error behind them. The error names no file
-         # of a unit, so one agent owns the whole build (tak/testing/target/buildplace.py).
-         f"A program is being rewritten in another language. The new code is in `{ws.target}`. The old code is in "
-         f"`{ws.source}` (read-only; never change it). The new code does not build, and the build's errors name no "
-         "file of one part of the plan (a linker error, a manifest, a file nobody owns, an error no reader could "
-         "place). Make it build.\n\n"
-         + IN_CHARGE
-         + f"\nThe files you own: every file under `{ws.target}`. No other unit works while you do. Change what the "
-         "build needs and keep the rest of the code as it is: other agents wrote it from a plan "
-         f"(`{ws.plan_dir}`), and they go on from what you leave.\n"),
-        "\n## The failure\n" + (fails or "- (tak has no record of it: build and read the output)\n"),
-        ("\n## The measure\n"
-         f"- `tak build {w}` builds the workspace as tak does and prints the errors.\n"
-         f"- `tak show <key or log id> {w}` prints a whole output tak saved (`--grep`, `--lines <a>-<b>`).\n"),
-        (_as_you_work(status, "what you fixed")
-         + f"Run `tak verify master {phase} {w}`: it builds once more, and the failure you were sent for must be gone. "
-         "Then hand in your result as your task says. If you could not fix it, say in your result what you found.\n")])
-    _pair_prompt(ws, "fix")
-    return text

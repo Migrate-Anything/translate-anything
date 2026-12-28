@@ -39,6 +39,17 @@ def loop(ws, **config):
     return str(ws.root)
 
 
+def without_lead(monkeypatch) -> None:
+    """The loop `testfix` runs in the frame of the other fix loops (tak/phases/common/fixloop.py), whose master is sent
+    after a round tak ran. For the tests of that frame, and of what reads a loop's rounds: here it needs no module."""
+    from tak.phases.common import fixloop, master
+    from tak.phases.measure import kinds, lead, step_lead
+    from tak.phases.measure.loops import TESTFIX
+    monkeypatch.setattr(step_lead, "step", lambda ws: fixloop.step(ws, TESTFIX, kinds.TESTFIX_MASTER))
+    monkeypatch.setattr(step_lead, "book", lambda ws, n, its: fixloop.book(ws, TESTFIX, n, its))
+    monkeypatch.setattr(lead, "verify", lambda ws: master.verify(ws, TESTFIX))
+
+
 def the_master(a) -> dict:
     """The action that sends the fix loop's master: one unit, a process of its own on every route (a job of the
     process route, read as the workflow it replaces). Its unit."""
@@ -48,14 +59,23 @@ def the_master(a) -> dict:
     return u
 
 
+def form(ws, phase: str, left: dict, kind: str = "old_code", **more) -> None:
+    """The master's form in its scratch folder: one group per case of `left` (key -> why), each of `kind`."""
+    from tak.phases.common import master
+    from tak.run import scratch
+    d = scratch.start(ws, phase, master.UID)
+    write_json(d / master.FORM, {"groups": [{"kind": kind, "why": why, "keys": [k], **more}
+                                            for k, why in left.items()]})
+
+
 def master_returns(ws, a, fix=None, left: dict | None = None, measure: bool = True, summary: str = "done",
-                   phase: str = "testfix") -> int:
+                   phase: str = "testfix", kind: str = "old_code", ok: bool = True) -> int:
     """What a master does with the dispatch `a`: its change (`fix()`), a round of its own after the one it started
-    from (`measure`), a line per case it leaves (`left`: key -> why), its check, and its words handed in. The round
+    from (`measure`), the form of the cases it leaves (`left`: key -> why, each a group of `kind`: one that lets a
+    case stay, unless the test says otherwise), its check (`ok`: what it says), and its words handed in. The round
     it measured (the one it started from when it measured none). `phase`: the fix loop it owns."""
     from helpers.flow import tak, ws_of
     from tak.phases.common import master
-    from tak.run import scratch
     the_master(a)
     w = ws_of(a)
     root = str(w.top.root)
@@ -66,8 +86,7 @@ def master_returns(ws, a, fix=None, left: dict | None = None, measure: bool = Tr
         n += 1
         assert tak(*loops.loop(phase).measure(n).split(), "--ws", root) == 0
     if left:
-        d = scratch.start(w, phase, master.UID)
-        (d / master.LEFT).write_text("".join(f"- `{k}`: {why}\n" for k, why in left.items()))
-    assert tak("verify", "master", phase, "--ws", root) == 0
+        form(w, phase, left, kind)
+    assert tak("verify", "master", phase, "--ws", root) == (0 if ok else 1)
     hand_in(w, a["label"], words={master.UID: {"summary": summary}})
     return n

@@ -229,22 +229,43 @@ def test_an_agent_that_handed_in_has_the_grace_to_end_by_itself(pws, tmp_path, m
 # ---------------------------------------------------------------- an agent that stands still, a job that is stopped
 def test_an_agent_that_stands_still_is_stopped_alone(pws, tmp_path, monkeypatch):
     """S prints nothing and the run's files do not move: stopped after stall_minutes, an interruption. T's log grows
-    all the while (the logs of the agents are not the run's files: T does not keep S alive)."""
+    all the while (the logs of the agents are not the run's files: T does not keep S alive). E prints nothing but
+    errors: a program that asks its model again may say so there alone, and is not stopped for an API that is down."""
     configure(pws, stall_minutes=1 / 60)
-    agent_plan(tmp_path, monkeypatch, {"S": {"sleep": 60, "leave": True}, "T": {"ticks": 30}})
-    label = sent(pws, unit("S"), unit("T"))
+    agent_plan(tmp_path, monkeypatch, {"S": {"sleep": 60, "leave": True}, "T": {"ticks": 30},
+                                       "E": {"err_ticks": 30}})
+    label = sent(pws, unit("S"), unit("T"), unit("E"))
     t0 = time.time()
     assert swarm.run(pws, label, poll=0.02, look=0.2) == 0
     assert time.time() - t0 < 20
     rec = dispatch.load(pws, label)
     assert rec["stalled"] == ["S"] and rec["interrupted_units"] == ["S"]
-    assert counts(pws, "S", "T") == {"S": (0, 1), "T": (1, 0)}
+    assert counts(pws, "S", "T", "E") == {"S": (0, 1), "T": (1, 0), "E": (1, 0)}
     assert ("S", "end") not in {(x["unit"], x["event"]) for x in agent_trace(tmp_path)}
     (left,) = [x["pid"] for x in agent_trace(tmp_path) if x["event"] == "left"]
     try:
         assert until(lambda: not proc.alive(left), 10)              # what it started went with it
     finally:
         procs.stop([left], grace=0)
+
+
+def test_an_agent_that_ended_while_the_job_was_busy_does_not_stand_still(pws, tmp_path, monkeypatch):
+    """L ends while the job is busy with F, which ended first, for longer than stall_minutes: its log is old by the next
+    look, but it stands still no more than any agent that has ended. It is one that came back, not an interruption."""
+    configure(pws, stall_minutes=3 / 60)
+    agent_plan(tmp_path, monkeypatch, {"L": {"sleep": 1.5}, "F": {}})
+    check = swarm.Swarm._check
+
+    def slow(self, uid):
+        if uid == "F":
+            assert until(lambda: ("L", "end") in {(x["unit"], x["event"]) for x in agent_trace(tmp_path)}, 30)
+            time.sleep(4)
+        check(self, uid)
+    monkeypatch.setattr(swarm.Swarm, "_check", slow)
+    label = sent(pws, unit("L"), unit("F"))
+    assert swarm.run(pws, label, poll=0.02, look=0.1) == 0
+    assert not dispatch.load(pws, label).get("stalled")
+    assert counts(pws, "L", "F") == {"L": (1, 0), "F": (1, 0)}
 
 
 @pytest.mark.skipif(not procs.PROC.is_dir(), reason="the marks are read from /proc")
@@ -674,6 +695,43 @@ def test_a_model_codex_refuses_stops_the_run_at_once_and_no_network_waits(pws, t
     assert counts(pws, "N") == {"N": (1, 0)}
 
 
+MINI = {n: (ROOT / "tests" / "driver" / "logs" / f"mini-{n}.jsonl.traj.json").read_text()     # of mini-swe-agent 3.1.0
+        for n in ("ok", "overloaded", "timed-out", "no-connection", "limit", "bad-key")}
+
+
+@pytest.mark.parametrize("cut, reason", [("overloaded", "gateway_down"), ("timed-out", "gateway_down"),
+                                         ("no-connection", "gateway_down"), ("limit", "session_limit")])
+def test_an_agent_of_mini_swe_agent_the_api_cut_waits_and_counts_nothing(pws, tmp_path, monkeypatch, cut, reason):
+    """The model overloaded, a question that timed out, a dropped connection, a used up quota: the agent died on
+    litellm's words for it. The job waits, asks the model, then starts the unit again; no try and no interruption is
+    counted for the API's fault, and the tokens are those of the try that worked, at the price of the model asked."""
+    configure(pws, harness="fake-mini", prices={"openai/m": {"in": 1, "out": 10, "cache_read": 0.1}})
+    label = sent(pws, unit("A"), models={"A": {"model": "openai/m"}})
+    f = str(swarm.log_dir(pws, label) / "A.jsonl.traj.json")
+    agent_plan(tmp_path, monkeypatch, {"A": [{"write": {f: MINI[cut]}, "exit": 1}, {"write": {f: MINI["ok"]}}]})
+    slept = []
+    assert swarm.run(pws, label, poll=0.01, sleep=slept.append) == 0
+    assert len(slept) == 1 and counts(pws, "A") == {"A": (1, 0)}
+    rec = dispatch.load(pws, label)
+    assert [c["reason"] for c in rec["outside_cuts"]] == [reason]
+    a = rec["agents"]["A"]
+    assert (a["model"], a["tries"], a["version"], a["tokens"]["in"], a["tokens"]["out"]) == ("openai/m", 2, "3.1.0", 7472,
+                                                                                            1239)
+    assert a["cost_usd"] == pytest.approx((7472 + 12390) / 1e6) and a["tools"] == {"bash": 5}
+    assert a["answered"] == {"gemini-3.8-flash": 5}                      # the model that answered, by its own name
+    assert Path(f).with_name("A.1.jsonl.traj.json").read_text() == MINI[cut]
+
+
+def test_a_key_the_api_refuses_stops_a_run_of_mini_swe_agent_at_once(pws, tmp_path, monkeypatch):
+    configure(pws, harness="fake-mini")
+    label = sent(pws, unit("A"))
+    f = str(swarm.log_dir(pws, label) / "A.jsonl.traj.json")
+    agent_plan(tmp_path, monkeypatch, {"A": {"write": {f: MINI["bad-key"]}, "exit": 1}})
+    slept = []
+    assert swarm.run(pws, label, poll=0.01, sleep=slept.append) == swarm.GAVE_UP
+    assert slept == [] and counts(pws, "A") == {"A": (0, 0)} and job.load(pws)["stop"]["api"]["kind"] == "refused"
+
+
 def test_how_the_calls_went_is_each_agents_logs_word_or_not_measured_never_zero(pws, tmp_path, monkeypatch):
     """The rows a driver's transcripts gave (models that answered, tool calls, context compactions, time waiting on
     the model) once read 0 on the process route, which has no driver: a run's report said "Tool calls 0 (0
@@ -768,57 +826,95 @@ def starts(tmp_path):
     return [x["unit"] for x in sorted(agent_trace(tmp_path), key=lambda x: x["at"]) if x["event"] == "start"]
 
 
-def test_a_unit_in_line_that_other_units_tests_wait_for_starts_next(pws, tmp_path, monkeypatch):
-    configure(pws, swarm_agents=1)
-    agent_plan(tmp_path, monkeypatch, {"C": waits_for(pws, "C", "B"), "*": {}})
-    label = sent(pws, unit("C"), unit("D"), unit("E"), unit("B"))
-    assert swarm.run(pws, label, poll=0.01) == 0
-    assert starts(tmp_path) == ["C", "B", "D", "E"]
-    rec = dispatch.load(pws, label)
-    assert rec["units"] == ["C", "D", "E", "B"] and "held" not in rec and rec["results"]["C"].get("waits")
-    assert counts(pws, "B", "C", "D", "E") == {"B": (1, 0), "C": (0, 0), "D": (1, 0), "E": (1, 0)}
+# ---------------------------------------------------------------- a unit that goes on in the session it had
+def _goes_on(ws, tmp_path):
+    """The fake program with a card that can go on in a session and sum it up, and Codex's reader for its logs."""
+    from conftest import FAKE_HARNESS
+    cli = json.dumps(str(ROOT / "tests" / "helpers" / "agent_cli.py"))
+    d = tmp_path / "card"
+    d.mkdir()
+    (d / "harness.toml").write_text(FAKE_HARNESS["fake"].replace("[harness.models]", (
+        'reader = "codex"\n'
+        f'resume = [{cli}, "again", "{{session}}", "{{prompt}}"]\n'
+        f'compact = [{cli}, "sum-up", "{{session}}"]\n[harness.models]'), 1))
+    configure(ws, harness=str(d))
 
 
-def test_for_a_unit_that_ended_no_more_units_are_handed_out_once_per_send_of_it(pws, tmp_path, monkeypatch):
-    configure(pws, swarm_agents=1)
-    agent_plan(tmp_path, monkeypatch, {u: waits_for(pws, u, "B") for u in "CDEF"} | {"*": {}})
-    label = sent(pws, unit("B"), unit("C"), unit("D"), unit("E"))
+def test_a_unit_sent_to_go_on_is_started_in_the_session_of_the_log_it_names_summed_up_first(pws, tmp_path, monkeypatch):
+    """The sender names the log of the session to go on with (`resume`). The job reads the session's name from it,
+    has the program sum the session up, then starts the agent in that session with its task. A log that names no
+    session, or a unit with no `resume`, starts a new session."""
+    _goes_on(pws, tmp_path)
+    agent_plan(tmp_path, monkeypatch, {"*": {"out": json.dumps({"type": "turn.completed", "usage": {}})}})
+    before = tmp_path / "before.jsonl"
+    before.write_text('{"type":"thread.started","thread_id":"s-42"}\n')
+    u = {**unit("A"), "resume": str(before)}
+    label = sent(pws, u, unit("B"), {**unit("C"), "resume": str(tmp_path / "gone.jsonl")})
     assert swarm.run(pws, label, poll=0.01) == 0
-    assert starts(tmp_path) == ["B", "C"]                             # D and E never started
-    rec = dispatch.load(pws, label)
-    assert rec["status"] == "finished" and rec["units"] == ["B", "C"] and not rec.get("interrupted_units")
-    assert rec["held"] == {"by": "C", "for": ["B"], "not_started": ["D", "E"]}
-    # C waits (no try), the units not started count nothing: the phase sends them again
-    assert counts(pws, "B", "C", "D", "E") == {"B": (1, 0), "C": (0, 0), "D": (0, 0), "E": (0, 0)}
-    assert swarm.run(pws, label) == 0 and starts(tmp_path) == ["B", "C"]     # closed: run again, nothing starts
-    # B was not sent since: the units that wait for it all run, and the dispatch is not closed early again
-    label = sent(pws, unit("D"), unit("E"))
-    assert swarm.run(pws, label, poll=0.01) == 0
-    assert starts(tmp_path) == ["B", "C", "D", "E"] and "held" not in dispatch.load(pws, label)
-    # sent again and ended: the next unit that waits for it closes the dispatch early once more
-    label = sent(pws, unit("B"), unit("F"), unit("E"))
-    assert swarm.run(pws, label, poll=0.01) == 0
-    assert starts(tmp_path) == ["B", "C", "D", "E", "B", "F"]
-    assert dispatch.load(pws, label)["held"]["not_started"] == ["E"]
+    from tak.driver import task
+    starts = {d["unit"]: d["argv"] for d in agent_trace(tmp_path) if d["event"] == "start"}
+    assert starts["A.compact"] == ["sum-up", "s-42"]
+    assert starts["A"] == ["again", "s-42", task.text(pws, "plan", u)]
+    assert starts["B"][0] == task.text(pws, "plan", unit("B")) and "again" not in starts["B"]
+    assert "again" not in starts["C"] and "C.compact" not in starts
+    order = [d["unit"] for d in agent_trace(tmp_path) if d["unit"].startswith("A")]
+    assert order == ["A.compact", "A.compact", "A", "A"]                 # summed up to its end, then started
+    book = json.loads((swarm.log_dir(pws, label) / swarm.BOOK).read_text())
+    assert book["units"]["A"]["resumed"] == {"session": "s-42", "compacted": True}
+    assert "resumed" not in book["units"]["B"] and "resumed" not in book["units"]["C"]
+    assert (swarm.log_dir(pws, label) / ("A.jsonl" + harness.SINCE)).read_text().strip() == str(before)
+    assert not (swarm.log_dir(pws, label) / ("B.jsonl" + harness.SINCE)).exists()
 
 
-def test_a_unit_out_of_tries_or_at_work_holds_nothing(pws, tmp_path, monkeypatch):
-    configure(pws, swarm_agents=2)
-    for _ in range(pws.config["max_attempts"]):
-        pws.bump_attempt("plan", "X")                                 # X cannot be sent again
-    agent_plan(tmp_path, monkeypatch, {"C": waits_for(pws, "C", "X", "B"), "B": {"sleep": 1}, "*": {}})
-    label = sent(pws, unit("B"), unit("C"), unit("D"))                # B is at work when C comes back
-    assert swarm.run(pws, label, poll=0.01) == 0
-    assert sorted(starts(tmp_path)) == ["B", "C", "D"] and "held" not in dispatch.load(pws, label)
+def test_a_unit_started_again_has_no_file_of_the_try_before_beside_its_log(pws, tmp_path, monkeypatch):
+    """The API cut a unit that went on in a kept session: it is started again in a session of its own. Every file
+    named after its log goes away with that log: what the program wrote there itself (its card's `{log}`), and the
+    note of the session before (harness.SINCE), by which the new agent's tokens would lose that session's."""
+    _goes_on(pws, tmp_path)
+    before = tmp_path / "before.jsonl"
+    before.write_text('{"type":"thread.started","thread_id":"s-42"}\n' + CODEX["ok"])
+    label = sent(pws, {**unit("A"), "resume": str(before)})
+    d = swarm.log_dir(pws, label)
+    agent_plan(tmp_path, monkeypatch, {
+        "A": [{"out": CODEX["no-network"], "exit": 1, "write": {str(d / "A.jsonl.steps"): "first"}},
+              {"out": CODEX["ok"]}], "A.compact": {"out": CODEX["ok"]}})
+    assert swarm.run(pws, label, poll=0.01, sleep=lambda s: None) == 0
+    assert (d / "A.1.jsonl.steps").read_text() == "first" and not (d / "A.jsonl.steps").exists()
+    assert (d / ("A.1.jsonl" + harness.SINCE)).is_file() and not (d / ("A.jsonl" + harness.SINCE)).exists()
+    end = json.loads((d / swarm.BOOK).read_text())["units"]["A"]["end"]
+    assert end["usage"]["models"]["null"]["tokens"]["out"] > 0          # its own turn, whole
 
 
-def test_a_job_run_again_keeps_its_hold(pws, tmp_path, monkeypatch):
-    configure(pws, swarm_agents=1)
-    agent_plan(tmp_path, monkeypatch, {"C": waits_for(pws, "C", "B"), "*": {}})
-    label = sent(pws, unit("B"), unit("C"), unit("D"))
-    with monkeypatch.context() as m:
-        m.setattr(swarm.Swarm, "_close", lambda self: None)           # the job died right before it closed
-        assert swarm.run(pws, label, poll=0.01) == 0
-    assert dispatch.load(pws, label)["status"] == "running"
-    assert swarm.run(pws, label, poll=0.01) == 0
-    assert starts(tmp_path) == ["B", "C"] and dispatch.load(pws, label)["held"]["not_started"] == ["D"]
+def test_a_unit_that_asks_for_it_goes_on_in_the_session_the_api_cut(pws, tmp_path, monkeypatch):
+    """`go_on`: the try after a cut goes on in the session of the cut one, as it is (nothing summed up), and what the
+    session had used before is not counted twice. A unit that does not ask starts a new session, as before."""
+    _goes_on(pws, tmp_path)
+    label = sent(pws, {**unit("A"), "go_on": True}, unit("B"))
+    first = '{"type":"thread.started","thread_id":"s-7"}\n'
+    agent_plan(tmp_path, monkeypatch, {"*": [{"out": first + CODEX["no-network"], "exit": 1}, {"out": CODEX["ok"]}]})
+    assert swarm.run(pws, label, poll=0.01, sleep=lambda s: None) == 0
+    argv = {}
+    for d in agent_trace(tmp_path):
+        if d["event"] == "start":
+            argv.setdefault(d["unit"], []).append(d["argv"])
+    assert argv["A"][1][:2] == ["again", "s-7"] and "A.compact" not in argv
+    assert "again" not in argv["B"][1]
+    d = swarm.log_dir(pws, label)
+    assert (d / ("A.jsonl" + harness.SINCE)).read_text().strip() == str(d / "A.1.jsonl")
+    assert counts(pws, "A", "B") == {"A": (1, 0), "B": (1, 0)}
+
+
+def test_the_wait_for_the_api_starts_while_other_agents_work(pws, tmp_path, monkeypatch):
+    """An agent still at work can be waiting for the one the API cut: the cut one starts again before it ends."""
+    configure(pws, harness="fake-claude")
+    label = sent(pws, unit("W"), unit("L"))
+    said = pws.said_path("plan", "L")
+    said.parent.mkdir(parents=True, exist_ok=True)
+    rel = os.path.relpath(said, harness.cwd(pws))
+    agent_plan(tmp_path, monkeypatch, {
+        "W": {"run": f"for i in $(seq 200); do test -e {said} && exit 0; sleep 0.1; done; exit 1", "out": DONE},
+        "L": [{"out": limit(int(time.time()) + 3600), "exit": 1},
+              {"write": {rel: json.dumps({"summary": "x"})}, "out": DONE}]})
+    assert swarm.run(pws, label, poll=0.01, sleep=lambda s: None) == 0
+    (end,) = [x for x in agent_trace(tmp_path) if x["unit"] == "W" and x["event"] == "end"]
+    assert end["run_exit"] == 0

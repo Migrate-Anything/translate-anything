@@ -124,22 +124,6 @@ def test_a_loop_goes_back_to_the_planners_and_is_cut_by_file_order_after_their_t
     assert "Evaluator__all -> CLI" in line["errors"][0]
 
 
-def test_a_unit_that_waits_for_no_one_still_gets_the_contracts_of_the_code_it_calls(ws):
-    """The implement brief lists the contracts a unit codes against. They come from which code calls which (`uses`),
-    not from the waits: a unit no plan makes wait reads the contract of each module its code calls."""
-    from tak.phases.table import brief
-    plan_calc(ws)
-    for n in ("Lexer", "Parser", "Evaluator"):
-        ws.contract_md(n).parent.mkdir(parents=True, exist_ok=True)
-        ws.contract_md(n).write_text(f"# {n}\n")
-    cli = units(ws)["CLI"]
-    assert cli.deps == [] and {"Parser", "Evaluator"} <= set(cli.uses)
-    text = brief(ws, "implement", "CLI")
-    listed = text.split("### Contracts of modules you depend on", 1)[1].split("###", 1)[0]
-    assert str(ws.contract_md("Parser")) in listed and str(ws.contract_md("Evaluator")) in listed
-    assert str(ws.contract_md("Lexer")) not in listed            # the CLI calls no code of the Lexer
-
-
 def test_the_order_is_the_same_with_hints_on_and_off(ws):
     """Hints off takes the note away (`uses` is empty), never a wait: the order is what the plans say either way."""
     plan_calc(ws)

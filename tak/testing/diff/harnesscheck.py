@@ -45,8 +45,6 @@ def _verify_harness(ws: Workspace, side: str, unit: str) -> dict:
                      kind="testfix.answer_side_changed")
     cs = difftest.cases(ws)
     cfg = difftest.config(ws)
-    # weak cases go back to the builder; on its last try they pass here and each round leaves them out
-    last = answers.out_of_tries(ws, "tests", unit)
     # What needs no build and no run to see comes first, and alone: otherwise the check builds both sides and runs
     # every case and the corpus on the old code before it says that a driver's file path in config.json does not
     # exist. Nothing is built or run on such a config; the full check below looks at the
@@ -55,13 +53,13 @@ def _verify_harness(ws: Workspace, side: str, unit: str) -> dict:
         return ws.write_receipt("tests", unit, False, {"errors": shape, "cases": len(cs), **extra, "not_run": True})
     did: dict = {}                      # what this check ran and how long each part took (the receipt's `did`)
     try:
-        b, checked, rec = _harness_runs(ws, src_only, last, cfg, did)
+        b, checked, rec = _harness_runs(ws, src_only, cfg, did)
     except difftest.CopyGone:
         # A program gone from tak's own copy while the check ran it is tak's doing (once, a lint of the harness
         # rebuilt the copy under a verify): the rows it gave are dropped and the check runs once more on a new copy.
         difftest.forget_kept(ws)
         try:
-            b, checked, rec = _harness_runs(ws, src_only, last, cfg, did)
+            b, checked, rec = _harness_runs(ws, src_only, cfg, did)
         except difftest.CopyGone as e:
             difftest.forget_kept(ws)
             return ws.write_receipt("tests", unit, False, {"errors": [checks.fail(
@@ -75,16 +73,11 @@ def _verify_harness(ws: Workspace, side: str, unit: str) -> dict:
     elif checked is not None:
         unsettled, weak = checked
         probs += unsettled
-        if not probs and not last:
+        if not probs:
             probs += weak
     probs += _config_problems(ws, cfg, cs, src_only)
     if rec is not None:
-        probs += corpus.problems(ws, rec, weak_too=not last)
-        if last and (quiet := corpus.silent_left(ws, rec)):     # out of tries: taken as it is, with a warning
-            trust.record(ws, "tests", f"{unit}.silent", quiet,
-                         next="the new program is compared with these answers: where the source side says nothing, "
-                              "it is made to say nothing too (REPORT.md, the input corpus)",
-                         kind="tests.source_side_silent")
+        probs += corpus.problems(ws, rec)
         extra["corpus"] = {"runs": len(rec.get("runs") or []), "of": rec.get("sampled_of"),
                            "flaky": len(rec.get("flaky") or []), "did_not_run": len(rec.get("no_start") or {}),
                            "weak": rec.get("weak") or {}, "seconds": rec.get("seconds")}
@@ -122,7 +115,7 @@ def _config_problems(ws: Workspace, cfg: dict, cs: list[dict], src_only: bool, b
     return probs
 
 
-def _harness_runs(ws: Workspace, src_only: bool, last: bool, cfg: dict, did: dict | None = None):
+def _harness_runs(ws: Workspace, src_only: bool, cfg: dict, did: dict | None = None):
     """What the harness check runs on the old code: the build, every case twice (source_check), and the corpus's
     answers recorded (the target is not needed). (the build's receipt, source_check's pair or None, the corpus record
     or None). difftest.CopyGone when a program left the copy under it.
@@ -138,7 +131,7 @@ def _harness_runs(ws: Workspace, src_only: bool, last: bool, cfg: dict, did: dic
                                               if "seconds" in st}}
     cases: dict = {}
     t0 = time.monotonic()
-    checked = difftest.source_check(ws, last, cases) if b["ok"] else None     # every case twice on the source
+    checked = difftest.source_check(ws, cases) if b["ok"] else None     # every case twice on the source
     if checked is not None:
         secs["cases"] = round(time.monotonic() - t0, 1)
     source_ok = b["steps"]["source"]["ok"] and not any(m.startswith("source") for m in b["missing"])

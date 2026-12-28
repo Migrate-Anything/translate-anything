@@ -235,6 +235,14 @@ def skip(out: Path, why: str) -> None:
     (out / "overview.md").write_text(f"# No CodeWiki docs\n\ntak did not run CodeWiki on this source: {why}\n")
 
 
+def go_without(ws: Workspace, why: str) -> None:
+    """CodeWiki reads nothing of this source (a repo or one module): no docs (`skip`), a line of the warnings book, and
+    the run goes on (a docs tool is a hint of how to cut the code)."""
+    skip(ws.source_docs, why)
+    trust.record(ws, "docs", "codewiki", [why], next="the run goes on without CodeWiki's docs: the module tree is "
+                 "ROOT alone, the planner splits its code", kind="docs.codewiki_failed")
+
+
 def generate(ws: Workspace, repo: Path, out: Path, update: bool, include: str = "",
              extra: list[str] | None = None) -> dict:
     """Run CodeWiki on `repo` into `out`. Every wait on the model's usage limit goes into the run log as it starts:
@@ -493,6 +501,14 @@ def docs_source(ws: Workspace) -> dict:
         repo = module_view(ws, skipped)
         sizes = view_sizes(ws, doc_files(ws), codewiki_exts(codewiki_bin(ws)))
         _say(log, sizes_line(sizes))
+        if not sizes["files"]:
+            # the source's language may be one CodeWiki reads and still none of these files is: a module of scripts
+            # with no ending. CodeWiki ends with an error on a folder it reads nothing of, on every try
+            why = f"none of the {len(doc_files(ws))} files it would be given is one CodeWiki reads"
+            go_without(ws, why)
+            ws.state["codewiki"] = {"started": started, "finished": now(), "ok": True, "skipped": why, "input": sizes}
+            ws.save()
+            return {"ok": True, "skipped": why, "out": str(ws.source_docs), "input": sizes}
         if why := mostly_context(sizes):
             trust.record(ws, "docs", "codewiki_input", [why], next="CodeWiki reads them all the same; the roles of "
                          f"{analyze.base.roles_path(ws)} decide what it is given", kind="docs.input_mostly_context")

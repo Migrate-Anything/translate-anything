@@ -1,0 +1,16 @@
+# litellm's own words for a failed call to the model's API. It is a library many agent programs and gateways call models
+# through; an agent of mini-swe-agent ends on them (tak/driver/programs/mini.py; each was seen on litellm 1.114.2,
+# tests/driver/logs/mini-*.traj.json).
+[provider]
+# "litellm.ServiceUnavailableError: ServiceUnavailableError: OpenAIException - Error code: 503.", "litellm.Timeout:
+# APITimeoutError - Request timed out.", "litellm.InternalServerError: InternalServerError: OpenAIException -
+# Connection error.": the name of the error, and the HTTP status when the words hold one. With no status it is a
+# question that got no answer (a time-out, a dropped connection): the runner waits on it. A program's reader that
+# knows the status gives it apart.
+api_error = ['litellm\.(?:\w+Error|Timeout)\b(?:.*?Error code: (\d{3}))?']
+# "litellm.RateLimitError: RateLimitError: OpenAIException - Resource has been exhausted (e.g. check quota).": a 429
+# whose words need not hold the number
+limit = ["litellm.ratelimiterror"]
+# Not here: `refused` with litellm.AuthenticationError and the like. A gateway answers so too while its own keys are used
+# up ("no active credentials", the gateway card's `down`), and a refusal in words is read before those; the status
+# (401, 403, 404) says a refusal well enough.

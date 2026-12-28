@@ -54,21 +54,19 @@ def test_a_build_folder_a_recipe_names_is_a_line_only_when_it_is_a_folder_of_the
 
 
 def test_a_gitignore_written_again_does_not_make_the_build_folder_the_product(ws):
-    """The agent's .gitignore has a line of its own and not the profile's: the build's output is in no commit, is no
-    file a measure left behind, and does not change the state of the code."""
-    from tak.testing.target import buildplace
+    """The agent's .gitignore has a line of its own and not the profile's: the build's output is in no commit and is
+    no file a measure left behind."""
     _put(ws, {**CODE, ".gitignore": "calc\n", "target/debug/x": "bin", "calc": "bin"})
     tfiles.snapshot(ws, "tak: test round 0", tag="test-round-0")
     assert _tree(ws.target) == {".gitignore", "Cargo.toml", "src/lib.rs"}
     assert _tree(ws.target, "test-round-0") == _tree(ws.target)
-    snap, state = tfiles.status(ws), buildplace.code_state(ws)
+    snap = tfiles.status(ws)
     assert snap == {}
     _put(ws, {"target/debug/y": "more", "left.txt": "by a test"})          # a measure runs: it builds, and leaves a file
     d = git.dirtied(snap, tfiles.status(ws))
     assert d == {"left.txt": "??"}
     git.put_back(ws.target, d)
     assert (ws.target / "target/debug/y").exists() and not (ws.target / "left.txt").exists()
-    assert buildplace.code_state(ws) == state
     from tak.driver import watch
     assert watch._build_dirs(ws) == {".git", "target"}
 

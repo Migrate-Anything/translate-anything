@@ -24,7 +24,8 @@ NAMES = frozenset({
     "implement", "integrate", "integrate.json", "interrupts", "job.json", "job.lock", "kept", "layouts.json", "link",
     "locks", "logs", "materials", "measure", "modules", "owners", "plan", "receipts", "recipes", "review",
     "routing_hints.json", "rules", "runlog", "runlog.json", "said", "secrets.env", "source_docs", "source_lock.json",
-    "src_view", "state.json", "symbols", "tests", "warnings.jsonl", "wf", "wire"})
+    "source_strays",
+    "src_view", "state.json", "symbols", "tests", "warnings.jsonl", "wf", "wire", "work"})
 MODULE_NAMES = frozenset({"hybrid.patch"})       # only under modules/<id>/ (tak/phases/modules/hybrid.py)
 
 PROTECTED = (
@@ -34,6 +35,7 @@ PROTECTED = (
     "guard/",                  # the guard's denials, the copies tak/driver/frozen.py puts back
     "fix/",                    # what the master of a fix loop handed in, copied by its check (tak/phases/common/master.py)
     "measure/",                # the same of the master of the measure (tak/phases/measure/measure.py)
+    "work/",                   # who does what (tak/units/workmap.py) and the work given to a team (tak/driver/team.py)
     "wire/final",              # a split repo's final check: the results of each round (tak/phases/modules/wire.py)
     "tests/results_", "tests/inventory.json", "tests/round_", "tests/registered", "tests/maps",
     "tests/ledger",            # ledger.json of the test-fix loop, ledger_<loop>.json of the others
@@ -67,7 +69,6 @@ PATTERNS = (
     re.compile(r"^(kept/(results_|map\.json$|[^/]+/(baseline\.json|source(/|$)|target(/|$)))"
                r"|link/|wire/kept/[^/]+/|wire/kept_results_|wire/acceptance/|acceptance/source(/|$)"
                r"|acceptance/source\.built\.json$|integrate/|hybrid\.patch$)"),    # kept suites, the mixed build
-    re.compile(r"^review/(?!draft/)"),         # a checked review answer (tak/testing/target/review.py); reviewers write drafts
     re.compile(r"^decisions/(?!draft/)"),      # checked decision reviews and reports (tak/units/decisions.py)
     # The delivery's records, but for the files the deliverer wrote that tak keeps when the fix loop runs again
     # (tak/testing/deliver/place.py save_overlay): every round of that loop puts them on its tree, so the loop's

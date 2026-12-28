@@ -21,6 +21,23 @@ are unset, and `models.compact_window` is set as the variable `compact_window` n
 session of the program has as a process: tak finds the session that drives a run by it (`driver_process`), and asks
 it of one card only, the driver's (`DRIVER`).
 
+A program that writes what tak reads to a file of its own, not to what it prints, is given the file's place by the
+hole `{log}`: the path of the agent's log (`"-o", "{log}.steps.json"`). Its reader finds the file beside the log it is
+given, and a file named so goes where the log goes when the unit is started again (tak/driver/swarm.py).
+
+A program written in Python that can be told to use a class of one's own (how it runs a command, say) finds it by
+`pythonpath`: a folder, from the card's own, put first on the PYTHONPATH the program starts with. What the program starts
+gets it too, unless that class takes it out again.
+
+Two keys let an agent go on in the session it had instead of starting with nothing: `resume`, the arguments that
+start the program again in a session it kept (`{session}`: the session's name, which the card's reader finds in the
+log of the session before, function `session`; `{prompt}`: the task), and `compact`, the arguments that make the
+program sum that session up first, so the work goes on with what was learned and little of its length. Each program
+has its own way to do the second (a command of the program sent as the task, a limit of its own compaction set
+low for one short turn); a card with no `compact` goes on in the session as long as it is, and a card with no
+`resume` starts a new agent, as every card did before. Who goes on so is the sender's choice
+(tak/phases/common/fixloop.py: the agent that owns a fix loop, sent again after it came back).
+
 The kit names its models by tier (strong, mid, cheap: tak/run/models.py) and its efforts by five words (low ... max).
 A card's `models` table gives the program's model for each tier, and its `efforts` table the program's word for each
 effort. A tier the card has no model for runs on the program's own default (no `--model`); a card with no `efforts`
@@ -53,6 +70,7 @@ from typing import NamedTuple
 
 from tak.core.util import KIT_MARK, PLUGIN_ROOT, TakError
 from tak.driver.programs import ends
+from tak.driver.programs.usage import minus
 from tak.driver.task import HOLE
 from tak.profiles import folder
 from tak.run import env as runenv
@@ -62,10 +80,11 @@ from tak.run.registry import ensure_registered
 FILE = "harness.toml"
 DEFAULT = "claude-code"
 DRIVER = DEFAULT                   # the program a driver of the Workflow route is a session of
-HOLES = ("budget", "cwd", "effort", "kit", "model", "prompt", "toolset", "ws")
+HOLES = ("budget", "cwd", "effort", "kit", "log", "model", "prompt", "session", "toolset", "ws")
 PROMPTS = ("arg", "stdin")
-KEYS = ("program", "version", "login", "tested", "reader", "prompt", "args", "probe", "toolsets", "models", "efforts",
-        "env", "toolset_env", "nicknames", "compact_window", "map_unset", "session", "process")
+KEYS = ("program", "version", "login", "tested", "reader", "prompt", "args", "probe", "resume", "compact", "toolsets",
+        "models", "efforts", "env", "toolset_env", "nicknames", "compact_window", "map_unset", "session", "process",
+        "pythonpath")
 VARIABLE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")    # a name a shell takes in `export NAME=...` and `unset NAME`
 COMM = 15                          # the letters the kernel keeps of a process's name (/proc/<pid>/comm)
 SESSION_HOLES = ("args", "dir")        # `session`: the folder to start the session in, the run's arguments
@@ -86,6 +105,8 @@ class Card:
     login: tuple = ()                                        # arguments that end with 0 when the program is logged in
     tested: str | None = None                                # the program's version the card was tried with
     probe: tuple = ()
+    resume: tuple = ()                                       # the arguments that go on in a kept session
+    compact: tuple = ()                                      # the arguments that sum a kept session up
     reader: str = PLAIN
     toolsets: dict = field(default_factory=dict)
     models: dict = field(default_factory=dict)               # the kit's tier -> the program's model
@@ -97,6 +118,7 @@ class Card:
     map_unset: tuple = ()                                    # variables unset while config `models.map` is set
     session: str | None = None                               # how a person talks a review over in a session of it
     process: str | None = None                               # the name a session of it has as a process
+    pythonpath: Path | None = None                           # a folder of the card's modules, for a program in Python
 
 
 class Command(NamedTuple):
@@ -144,7 +166,8 @@ def _all_holes(parts, groups: bool = True) -> list[str]:
     return [h for p in parts if _is_part(p) and (groups or isinstance(p, str)) for h in holes(p)]
 
 
-def _args_problems(key: str, parts, prompt: str) -> list[str]:
+def _args_problems(key: str, parts, prompt: str, task: bool = True) -> list[str]:
+    """`task` False: the arguments carry no task (`compact`: what they send is the card's own)."""
     if not isinstance(parts, list) or not parts:
         return [f"`{key}` is a non-empty array of arguments"]
     bad = []
@@ -157,6 +180,8 @@ def _args_problems(key: str, parts, prompt: str) -> list[str]:
                 for h in holes(p) if h not in HOLES]
         if isinstance(p, list) and not holes(p):
             bad.append(f"`{key}`[{i}]: a group with no hole is never left out; write its arguments without brackets")
+    if not task:
+        return bad + ([f"`{key}` sends no task: it takes no {{prompt}}"] if "prompt" in _all_holes(parts) else [])
     if prompt == "arg" and "prompt" not in _all_holes(parts, groups=False):
         bad.append(f"prompt = \"arg\" needs a {{prompt}} in `{key}`, outside a group")
     if prompt == "stdin" and "prompt" in _all_holes(parts):
@@ -216,6 +241,20 @@ def problems(raw: dict) -> list[str]:
     for key in ("args", "probe"):
         if key in raw:
             bad += _args_problems(key, raw[key], prompt)
+    for key in ("resume", "compact"):
+        if key in raw:
+            bad += _args_problems(key, raw[key], prompt, task=key == "resume")
+            if isinstance(raw[key], list) and "session" not in _all_holes(raw[key], groups=False):
+                bad.append(f"`{key}` names the session it goes on with: it needs a {{session}}, outside a group")
+    for key in ("args", "probe"):
+        if isinstance(raw.get(key), list) and "session" in _all_holes(raw[key]):
+            bad.append(f"`{key}` starts a new session: it takes no {{session}}")
+    if isinstance(raw.get("probe"), list) and "log" in _all_holes(raw["probe"]):
+        bad.append("`probe` asks for no agent, so there is no log: it takes no {log}")
+    if "compact" in raw and "resume" not in raw:
+        bad.append("`compact` sums up a session that `resume` then goes on with: a card with one has the other")
+    if ("resume" in raw or "compact" in raw) and "reader" not in raw:
+        bad.append("`resume` needs a `reader` that finds a session's name in its log (its function `session`)")
     for key in ("version", "login"):
         v = raw.get(key, [])
         if not (isinstance(v, list) and all(isinstance(x, str) for x in v)):
@@ -261,6 +300,8 @@ def problems(raw: dict) -> list[str]:
     if "process" in raw and not (_name_ok(raw["process"]) and len(raw["process"]) <= COMM):
         bad.append(f"`process` is the name the program's process has (what `ps -o comm` prints: one word, at most "
                    f"{COMM} characters), not {raw['process']!r}")
+    if "pythonpath" in raw and not (isinstance(raw["pythonpath"], str) and raw["pythonpath"].strip()):
+        bad.append("`pythonpath` is a folder of modules the program loads, from the card's own folder (\".\" is that one)")
     return bad
 
 
@@ -278,17 +319,22 @@ def load(value: str = DEFAULT) -> Card:
     raw = folder.read_toml(f).get("harness", {})
     if bad := problems(raw):
         raise TakError(f"harness card {f}: " + "; ".join(bad))
+    modules = (f.parent / raw["pythonpath"]).resolve() if "pythonpath" in raw else None
+    if modules and not modules.is_dir():
+        raise TakError(f"harness card {f}: `pythonpath`: no folder {modules}")
 
     def parts(key):
         return tuple(p if isinstance(p, str) else tuple(p) for p in raw.get(key, []))
     return Card(name=f.parent.name, path=f, program=raw["program"], args=parts("args"),
                 prompt=raw.get("prompt", "arg"), version=tuple(raw.get("version", [])),
                 login=tuple(raw.get("login", [])), tested=raw.get("tested"), probe=parts("probe"),
+                resume=parts("resume"), compact=parts("compact"),
                 reader=raw.get("reader", PLAIN), toolsets=dict(raw.get("toolsets", {})),
                 models=dict(raw.get("models", {})), efforts=dict(raw.get("efforts", {})), env=dict(raw.get("env", {})),
                 toolset_env={k: dict(v) for k, v in raw.get("toolset_env", {}).items()},
                 nicknames=dict(raw.get("nicknames", {})), compact_window=raw.get("compact_window"),
-                map_unset=tuple(raw.get("map_unset", [])), session=raw.get("session"), process=raw.get("process"))
+                map_unset=tuple(raw.get("map_unset", [])), session=raw.get("session"), process=raw.get("process"),
+                pythonpath=modules)
 
 
 def of(ws=None) -> Card:
@@ -387,18 +433,52 @@ def models_env(card: Card, ws) -> list[str]:
     return out
 
 
-def command(card: Card, ws=None, *, prompt: str, model: str | None = None, effort: str | None = None,
-            toolset: str | None = None, budget: str | None = None, key: str = "args") -> Command:
+def command(card: Card, ws=None, *, prompt: str | None, model: str | None = None, effort: str | None = None,
+            toolset: str | None = None, budget: str | None = None, key: str = "args",
+            session: str | None = None, log: Path | None = None) -> Command:
     """The command that starts one agent with this task. `toolset`: the kit's name of the agent's tool set
     (models.agent_type), turned into the program's by the card; a card with no such table starts every agent the
     same. `model` is the program's name already (models.name); `effort` is the kit's, turned into the program's by
-    the card (`effort_of`). `ws`: the run (None for a question that belongs to no run: `probe`)."""
-    by_arg = card.prompt == "arg"
+    the card (`effort_of`). `ws`: the run (None for a question that belongs to no run: `probe`). `key`: the card's
+    arguments to fill (`resume` and `compact` take `session`, the session to go on with; `compact` has no task).
+    `log`: where `start` will write what the agent prints, for a card that names it (`{log}`)."""
+    by_arg = card.prompt == "arg" and prompt is not None
     values = {"prompt": prompt if by_arg else None, "model": model, "effort": effort_of(card, effort), "budget": budget,
+              "session": session, "log": str(Path(log).resolve()) if log is not None else None,
               "toolset": card.toolsets.get(toolset) if toolset else None, "kit": str(PLUGIN_ROOT),
               "ws": str(ws.top.root) if ws is not None else None, "cwd": str(cwd(ws)) if ws is not None else None}
     return Command([card.program, *_fill(card, key, values)], None if by_arg else prompt,
                    own_env(card, ws, model, toolset))
+
+
+def session_of(card: Card, log: Path) -> str | None:
+    """The name of the session an agent's `log` is of, by the card's reader (its function `session`); None when the
+    card cannot go on in a session (no `resume`), the reader has no such function, or the log names none."""
+    got = _from_log(card, log, "session") if card.resume else None
+    return got if isinstance(got, str) and got.strip() else None
+
+
+COMPACT_WAIT = 1800                # seconds the program gets to sum a session up
+
+
+def compact(ws, card: Card, session: str, *, log: Path, run_id: str, model: str | None = None,
+            effort: str | None = None, toolset: str | None = None, timeout: float = COMPACT_WAIT) -> bool | None:
+    """Have the program sum the session up (the card's `compact`), started as an agent is (`start`) and waited
+    for. True: it ended with 0. None: the card has no `compact`. False: it failed or took too long (then stopped):
+    the caller decides whether to go on in the session as it is. What it printed is `log`."""
+    if not card.compact:
+        return None
+    cmd = command(card, ws, prompt=None, model=model, effort=effort, toolset=toolset, key="compact", session=session,
+                  log=log)
+    ag = start(ws, card, cmd, log=log, run_id=run_id)
+    try:
+        return ag.proc.wait(timeout=timeout) == 0
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(ag.proc.pid, 15)
+        except OSError:
+            pass
+        return False
 
 
 def version(card: Card, timeout: float = 10) -> str | None:
@@ -452,6 +532,7 @@ class Agent:
     proc: subprocess.Popen
     log: Path
     started: float
+    err: Path | None = None                                  # where its errors go: it writes there when it asks again
 
 
 def reader(card: Card):
@@ -471,6 +552,7 @@ def start(ws, card: Card, cmd: Command, *, log: Path, run_id: str, err: Path | N
       the run's config `models` said by the card's variables (`models_env`: a model map, the compact window);
     - with the card's own variables, TAK_DRIVER_RUN (`run_id`: tak's commands under it know a run started them)
       and the mark, and without the kit's mark (util.KIT_MARK);
+    - with the card's folder of Python modules first on PYTHONPATH (`pythonpath`), when it names one;
     - with the variables of this agent alone (`cmd.env`, `own_env`), set after the card's and the map's: what the
       card gives the agents of its tool set, and for the agents this agent starts, every short model name means
       the agent's own model, a mapped tier too;
@@ -497,9 +579,12 @@ def start(ws, card: Card, cmd: Command, *, log: Path, run_id: str, err: Path | N
     # starts, so one agent's `rmtree` would stop another agent that stood there. An agent of the Workflow route never
     # has it (its driver has none); tak's own commands get it again from bin/tak.
     env.pop(KIT_MARK, None)
-    sh = 'eval "$1"; [[ -f $2 ]] && source "$2"; shift 2; exec "$@"'
+    # the card's modules are put on PYTHONPATH after env.sh, which may set the variable to a folder of a tool's own
+    sh = ('eval "$1"; [[ -f $2 ]] && source "$2"; [[ -n $3 ]] && export PYTHONPATH="$3${PYTHONPATH:+:$PYTHONPATH}"; '
+          'shift 3; exec "$@"')
     own = [f"export {k}={shlex.quote(v)}" for k, v in sorted((cmd.env or {}).items())]
-    argv = ["bash", "-c", sh, "bash", "\n".join([*models_env(card, ws), *own]), str(runenv.write_sh(ws)), *cmd.argv]
+    argv = ["bash", "-c", sh, "bash", "\n".join([*models_env(card, ws), *own]), str(runenv.write_sh(ws)),
+            str(card.pythonpath or ""), *cmd.argv]
     by_stdin = cmd.stdin is not None
     with log.open("w") as out, err.open("w") as errs:
         proc = subprocess.Popen(argv, cwd=here, env=env, start_new_session=True, stdout=out, stderr=errs, text=True,
@@ -510,7 +595,7 @@ def start(ws, card: Card, cmd: Command, *, log: Path, run_id: str, err: Path | N
             proc.stdin.close()
         except OSError:                # it ended before it read its task: its exit code says so
             pass
-    return Agent(proc, log, time.time())
+    return Agent(proc, log, time.time(), err)
 
 
 def end(card: Card, agent: Agent, timed_out: bool = False) -> dict:
@@ -537,9 +622,33 @@ def usage(card: Card, log: Path) -> dict | None:
     reader; None when it cannot tell. A log it cannot read gives None too: the run log then says the agent was not
     measured, and the dispatch still closes."""
     try:
-        return _from_log(card, log, "usage")
+        got = _from_log(card, log, "usage")
+        before = Path(str(log) + SINCE)
+        if got and before.is_file() and getattr(reader(card), "TOTALS", False):
+            old = None
+            for _ in range(50):          # a session cut in the middle printed no count: the one before it did
+                log0 = Path(before.read_text().strip())
+                old, before = _from_log(card, log0, "usage"), Path(str(log0) + SINCE)
+                if old or not before.is_file():
+                    break
+            got = _less(got, old)
+        return got
     except Exception:  # noqa: BLE001 - a reader that cannot be loaded: no number is better than a job that fails
         return None
+
+
+# Beside the log of an agent that went on in a kept session: the path of the log of the session before it. A
+# program whose counts are the session's totals from its start (its reader says `TOTALS = True`: Codex prints them so
+# in a session gone on with) would count the first session's tokens again in the second; `usage` takes them out.
+SINCE = ".since"
+
+
+def _less(now: dict, before: dict | None) -> dict:
+    """`now`'s counts of each model less `before`'s (the shape of tak/driver/programs/usage.py)."""
+    old = (before or {}).get("models") or {}
+    models = {m: {**v, "tokens": minus(v.get("tokens"), (old.get(m) or {}).get("tokens"))}
+              for m, v in (now.get("models") or {}).items()}
+    return {**now, "models": models}
 
 
 def _from_log(card: Card, log: Path, name: str):
@@ -567,6 +676,12 @@ def actions(card: Card, log: Path) -> dict | None:
     None when the reader has none or cannot read the log: the check then goes by the units' times alone."""
     got = _from_log(card, log, "actions")
     return got if isinstance(got, dict) else None
+
+
+def last_text(card: Card, log: Path) -> str:
+    """The last words an agent wrote, from what it printed to `log`, by the card's reader when it has a function
+    `last_text`; "" when the reader has none or the log holds none."""
+    return str(_from_log(card, log, "last_text") or "").strip()
 
 
 def wait_answer(ws, card: Card, model: str | None, incident: dict, *, label: str, say, sleep=None,

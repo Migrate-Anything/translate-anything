@@ -6,13 +6,14 @@ $AGENT_LEAVE it first starts a command that outlives it, in a session of its own
 
 For the agents of a swarm (tak/driver/swarm.py) it plays one agent of a unit, the unit being its log's name
 ($TAK_AGENT_LOG, `<unit>.jsonl`):
-- $AGENT_TRACE: a file it adds a line to when it starts and when it ends (`{"unit", "at", "event"}`; the end holds
+- $AGENT_TRACE: a file it adds a line to when it starts and when it ends (`{"unit", "at", "event"}`; the start
+  holds its arguments, `argv`; the end holds
   the exit code and the last output of the plan's `run` command, `run_exit` and `run_out`), and with the pid of what
   it leaves (`"event": "left"`);
 - $AGENT_PLAN: a JSON file, unit (or "*") -> what it does, or a list of those, one per start of that unit (the last
   one for the starts after): `first` (text it prints at once), `sleep` (seconds it stays silent), `ticks` (lines it
-  prints, one each 0.1 s, before it ends), `out` (text it prints last), `exit` (its exit code), `leave` (a command
-  that outlives it, as above), `write` (path relative to the folder it starts in -> the text it writes there, null:
+  prints, one each 0.1 s, before it ends), `err_ticks` (the same, among its errors), `out` (text it prints last),
+  `exit` (its exit code), `leave` (a command that outlives it, as above), `write` (path relative to the folder it starts in -> the text it writes there, null:
   the file goes), `run` (a shell command it runs in that folder).
   Asked the one short question (`--probe`), it answers it: what the plan's "--probe" prints (`out`), else as
   `claude -p` answers it.
@@ -62,7 +63,7 @@ def leave() -> int:
 
 
 def swarm_agent(unit: str) -> int:
-    todo = plan(unit, trace(unit, "start"))
+    todo = plan(unit, trace(unit, "start", argv=sys.argv[1:]))
     if todo.get("leave"):
         trace(unit, "left", pid=leave())
     if todo.get("first"):
@@ -84,6 +85,9 @@ def swarm_agent(unit: str) -> int:
     time.sleep(float(todo.get("sleep") or 0))
     for i in range(int(todo.get("ticks") or 0)):
         print(json.dumps({"type": "tick", "n": i}), flush=True)
+        time.sleep(0.1)
+    for i in range(int(todo.get("err_ticks") or 0)):
+        print(f"asked again {i}", file=sys.stderr, flush=True)
         time.sleep(0.1)
     if todo.get("out"):
         print(todo["out"], flush=True)

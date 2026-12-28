@@ -11,8 +11,7 @@ Each planned node N writes three files:
                                                       #   module goes); files outside it are advice (plan.place)
         "owned_files": ["crates/foo/src/bar/x.rs"],  # implementation files (stubbed at scaffold)
         "integration_files": ["crates/foo/src/bar/mod.rs"],  # wiring owned by this node
-        "units": [{"id": "N__part", "sources": [...], "owned_files": [...], "summary": "...", "deps": [...],
-                   "tests": [{"path", "name"}]}],
+        "units": [{"id": "N__part", "sources": [...], "owned_files": [...], "summary": "...", "deps": [...]}],
                                                       # optional split; "sources": the source files the unit
                                                       #   translates ([] for new code such as an export layer):
                                                       #   any code file of the node's subtree (ROOT: of the repo),
@@ -22,9 +21,7 @@ Each planned node N writes three files:
                                                       #   units) this one waits for; a size of 1.5x
                                                       #   leaf_token_budget is advice; a ROOT unit with "base": true
                                                       #   is what "ROOT" in a module's depends_on or deps stands
-                                                      #   for (the shared code it wants written first); "tests":
-                                                      #   target tests that show it works (also at node level, for
-                                                      #   a node with no units)
+                                                      #   for (the shared code it wants written first)
         "depends_on": ["OtherNode"],                  # optional: nodes all of this node's units wait for. A unit
                                                       #   waits only where a plan writes it (deps, depends_on):
                                                       #   which code calls which (the source graph) is a note for
@@ -33,7 +30,7 @@ Each planned node N writes three files:
                                                       #   subtree is not planned or translated
         "api": [{"source": "c_name", "target": "Type::method", "file": "crates/foo/src/bar/x.rs"}],
                                                       # nodes with code: the public items they translate and the
-                                                      #   file that defines each one (checked after implement)
+                                                      #   file that defines each one
         "dropped": {"c_name": "reason"},              # optional: source names the target leaves out on purpose;
                                                       #   tests that need one are not applicable (tak/testing/
                                                       #   testmap.py); shown in the REPORT
@@ -69,14 +66,14 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from tak.core import evidence
-from tak.core.util import TakError, read_json
+from tak.core.util import TakError, one_line, read_json
 from tak.run import hints, moved
 from tak.run.build import canon
 from tak.run.ws import ModuleWorkspace, Workspace
 from tak.source import analyze, moduletree
 from tak.source.deps import extra_list
 from tak.source.tree import ROOT, ModuleTree, component_file, scc_condense
-from tak.units import gen, ownbook
+from tak.units import gen, ownbook, workmap
 from tak.units.plannames import int_id
 
 
@@ -89,7 +86,6 @@ class Unit:
     deps: list[str] = field(default_factory=list)
     summary: str = ""
     sources: list[str] | None = None    # the source files a split unit translates (None: its node's, all of them)
-    tests: list[dict] = field(default_factory=list)  # the target tests the planner says show it works: [{path, name}]
     uses: list[str] = field(default_factory=list)    # the units that hold code this unit's code calls (the source
                                                      #   graph, a draft): whose contracts it codes against. Never a
                                                      #   wait: `deps` holds those, and only what the plans wrote
@@ -346,8 +342,7 @@ def ownership(ws: Workspace, tree: ModuleTree, strict: bool = True, follow: bool
     """file -> unit id. strict: raise on conflicts; else return (owners, [(file, unit_a, unit_b)]). A file that
     was moved after a plan or the owners book named it (tak/run/moved.py) is its unit's under the path it has now
     too: added to what the books write, after the conflicts are found, and never in the place of a path a book
-    writes (so a move makes no conflict). `follow=False`: only what the books write (`tak own` gives a path by
-    it: a unit may take a file that moved there from another unit)."""
+    writes (so a move makes no conflict). `follow=False`: only what the books write."""
     owners: dict[str, str] = {}
     conflicts: list = []
     for node in tree.nodes:
@@ -364,6 +359,13 @@ def ownership(ws: Workspace, tree: ModuleTree, strict: bool = True, follow: bool
             if f in owners and owners[f] != rec["unit"]:
                 conflicts.append((f, owners[f], rec["unit"]))
             owners[f] = rec["unit"]
+    if m := workmap.load(ws):            # the map stands in place of the plans and the book
+        owners, conflicts = {}, []
+        for uid, p in m["parts"].items():
+            for f in p["files"]:
+                if f in owners:
+                    conflicts.append((f, owners[f], uid))
+                owners.setdefault(f, uid)
     if follow and moved.on(ws) and moved.table(ws):
         for f, uid in list(owners.items()):
             for t in moved.now(ws, f):
@@ -378,6 +380,8 @@ def ownership(ws: Workspace, tree: ModuleTree, strict: bool = True, follow: bool
 def uncovered(ws: Workspace, tree: ModuleTree) -> list[str]:
     """Files to migrate that no unit translates once every plan is in (a plan dropped after its tries, a node
     nobody planned): the plan step books them."""
+    if m := workmap.load(ws):
+        return sorted(m["dropped"])
     done: set[str] = set(claims(ws, tree))
     for u in build_units(ws, tree):
         if u.kind == "impl" and u.sources is None:
@@ -464,29 +468,36 @@ def skipped_nodes(ws: Workspace, tree: ModuleTree) -> set[str]:
     return out
 
 
-def unit_sizes(ws: Workspace, tree: ModuleTree) -> dict[str, int]:
-    """Source tokens per implementation unit (the plan's estimate): the files it translates (`sources`); a node
-    whose units do not say: its code plus the code of leaves merged into it, shared evenly among its units. A unit
-    that translates no source file (new code) has no size."""
-    units = [u for u in build_units(ws, tree) if u.kind == "impl"]
-    per_node: dict[str, list[str]] = {}
-    by_files: dict[str, int] = {}
-    for u in units:
-        if u.sources is not None and all(x.sources is not None for x in units if x.node == u.node):
-            srcs = node_sources(ws, tree, u.node)
-            if mine := [f for f in set(u.sources) if f in srcs]:
-                by_files[u.id] = sum(srcs[f] for f in mine)
-            continue
-        per_node.setdefault(u.node, []).append(u.id)
-    # ROOT: its own code when it has some (code no module covers), else the old whole-tree estimate
-    tokens = {n: tree.own_tokens(n) if n == ROOT and tree.root_own else tree.token_estimate(n) for n in per_node}
-    return {uid: tokens[n] // len(ids) for n, ids in per_node.items() for uid in ids} | by_files
-
-
 def build_units(ws: Workspace, tree: ModuleTree) -> list[Unit]:
     """All implementation + integration units with a DAG of deps (acyclic: a loop left after the plan's tries is cut
-    by file order, cycle_cuts)."""
-    return _build(ws, tree)[0]
+    by file order, cycle_cuts). Once the run has a map of the work (tak/units/workmap.py), its parts."""
+    units = _build(ws, tree)[0]
+    m = workmap.load(ws)
+    return units if m is None else _mapped(ws, units, m)
+
+
+def _mapped(ws: Workspace, units: list[Unit], m: dict) -> list[Unit]:
+    """The map's parts as units: what a part keeps from the plan's unit of the same name is its summary
+    and the units it calls. No part waits for another: the agent that holds the map says the order."""
+    was = {u.id: u for u in units}
+    out: dict[str, Unit] = {}
+    for uid, p in m["parts"].items():
+        u = was.get(uid)
+        out[uid] = Unit(uid, p["kind"], p["node"], list(p["files"]), summary=u.summary if u else p["note"],
+                        sources=list(p["sources"]) if p["kind"] == "impl" else None,
+                        uses=[x for x in u.uses if x in m["parts"]] if u else [])
+    _follow(ws, out)
+    return list(out.values())
+
+
+def seed_map(ws: Workspace, tree: ModuleTree) -> dict:
+    """The first map of the work: the plans' units, and the files no plan's unit took, each said."""
+    if m := workmap.load(ws):
+        return m
+    units, left = build_units(ws, tree), uncovered(ws, tree)
+    return workmap.seed(ws, {u.id: {"kind": u.kind, "node": u.node, "sources": unit_files(ws, tree, u),
+                                    "files": list(u.owned_files), "note": one_line(u.summary, 300)} for u in units},
+                        dict.fromkeys(left, "no plan took this file"))
 
 
 def file_owners(ws: Workspace) -> dict[str, str] | None:
@@ -537,12 +548,6 @@ def sidecar_files_all(sc: dict) -> list[str]:
     return [f for fs in sidecar_files(sc).values() for f in fs if isinstance(f, str)]
 
 
-def _tests_of(d: dict) -> list[dict]:
-    """A unit's declared tests ({path, name} each), as plan.units_shape lets them through."""
-    t = d.get("tests")
-    return [{"path": x["path"], "name": x["name"]} for x in t if _test_ok(x)] if isinstance(t, list) else []
-
-
 def _test_ok(x) -> bool:
     return isinstance(x, dict) and all(isinstance(x.get(k), str) and x[k].strip() for k in ("path", "name"))
 
@@ -560,13 +565,12 @@ def _build(ws: Workspace, tree: ModuleTree):
                 srcs = u.get("sources")
                 units[u["id"]] = Unit(u["id"], "impl", node, _strs(u.get("owned_files")),
                                       summary=u.get("summary", ""),
-                                      sources=list(srcs) if isinstance(srcs, list) else None,
-                                      tests=_tests_of(u))
+                                      sources=list(srcs) if isinstance(srcs, list) else None)
                 node_units.setdefault(node, []).append(u["id"])
                 if isinstance(u.get("deps"), list):
                     unit_deps[u["id"]] = [d for d in u["deps"] if isinstance(d, str)]
         elif sc.get("owned_files"):
-            units[node] = Unit(node, "impl", node, _strs(sc["owned_files"]), tests=_tests_of(sc))
+            units[node] = Unit(node, "impl", node, _strs(sc["owned_files"]))
             node_units.setdefault(node, []).append(node)
         if sc.get("integration_files") or node == ROOT:
             iid = int_id(node)
@@ -610,7 +614,7 @@ def _build(ws: Workspace, tree: ModuleTree):
         for uid in uids:
             if uid in units:
                 units[uid].deps = sorted(set(units[uid].deps) | dep_units)
-    # Which code calls which (the source graph, draft_edges) is each unit's `uses`: the contracts its implementer
+    # Which code calls which (the source graph, draft_edges) is each unit's `uses`: the contracts its writer
     # codes against. ROOT's own code (a C-ABI or binding layer, a CLI entry point) calls into every module; its
     # "base" units are what the modules call.
     calls = draft_edges(ws, tree)

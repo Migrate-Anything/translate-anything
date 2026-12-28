@@ -5,7 +5,7 @@ import os
 import stat
 
 from helpers.acceptance import back_cases, plan_calc
-from helpers.flow import last_try, tak, write
+from helpers.flow import tak, write
 from testing.test_kept_answers import said
 
 from tak.core import logs
@@ -27,7 +27,7 @@ esac
 # ---------------------------------------------------------------- difftest
 def _difftest(ws):
     plan_calc(ws)
-    ws.set_phase("tests")
+    ws.set_phase("testfix")
     dt = ws.tak / "difftest"
     (ws.source / "driver.sh").write_text(DRIVER)            # the old program (the test's copy of the source)
     write_json(dt / "config.json", {"corpus_none_reason": NO_CORPUS, "target_build": "",
@@ -82,19 +82,6 @@ def test_every_difftest_case_runs_twice_on_the_source_and_goes_back_until_fixed_
     assert "Difftest cases that give no answer on the source here" in "\n".join(reportmd._left_out_section(ws))
 
 
-def test_a_difftest_case_not_answered_in_the_builders_tries_is_left_out_and_said(ws):
-    root = str(ws.root)
-    dt = _difftest(ws)
-    write_json(dt / "cases" / "c6.json", {"id": "c6", "args": ["clock"], "normalize": [["[0-9]+", "N", "the clock's nanoseconds"]]})
-    last_try(ws, "tests", "difftest.harness")          # the builder's last try
-    assert tak("verify", "harness", "--ws", root) == 0
-    assert difftest.left_out(ws) == {"c5": {"kind": "unanswered", "why": "not answered in the unit's tries"}}
-    d = difftest.run_cases(ws, 0)
-    assert d["left_out"] == {"c5": "unanswered"} and d["total"] == 6
-    write_json(dt / "cases" / "c5.json", {"id": "c5", "args": ["5"]})              # a new definition: not left out
-    assert difftest.left_out(ws) == {}
-
-
 # ---------------------------------------------------------------- acceptance
 CALC = """#!/bin/sh
 case "$1" in
@@ -108,7 +95,7 @@ esac
 
 def _acc(ws):
     plan_calc(ws)
-    ws.set_phase("tests")
+    ws.set_phase("testfix")
     write_json(ws.tak / "difftest" / "config.json", {"source_build": "make -s tinycalc", "target_build": "",
                                                      "programs": {"calc": {"source": "tinycalc",
                                                                            "target": "bin/tinycalc"}}})

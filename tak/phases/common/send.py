@@ -26,8 +26,7 @@ from tak.phases.common import checks
 from tak.phases.common.record import Kind, first
 from tak.run import models
 from tak.run.ws import Workspace
-from tak.source import analyze, moduletree
-from tak.units.plan import unit_sizes
+from tak.source import analyze
 
 Kinds = Kind | tuple[Kind, ...]
 
@@ -44,14 +43,6 @@ def _job(ws: Workspace, args: str, why: str) -> dict:
     return job.offer(ws, args, why)
 
 
-def _sizes(ws: Workspace) -> dict[str, int]:
-    """Source tokens per implementation unit, for `models.small_leaf` ({} if the plan cannot say)."""
-    try:
-        return unit_sizes(ws, moduletree.tree(ws))
-    except Exception:  # noqa: BLE001
-        return {}
-
-
 def _dispatch(ws: Workspace, phase: str, units: list[dict], why: str, round_: int | None = None,
               route: str | None = None, side: bool = False) -> dict | None:
     """Send units out: a workflow for the driver to run, or on the process route the job that starts their agents
@@ -66,11 +57,10 @@ def _dispatch(ws: Workspace, phase: str, units: list[dict], why: str, round_: in
     cap = ws.config["max_units_per_workflow"]
     chunk = units[:cap]
     ids = {u["id"] for u in chunk}
-    sizes = _sizes(ws) if models.phase_key(phase) in models.SMALL_LEAF_PHASES else {}
     card = harness.of(ws)                              # names each unit's model for the run's agent program
     for u in chunk:
         u["deps"] = [d for d in u.get("deps", []) if d in ids]
-        u |= models.for_unit(ws, phase, u["id"], u["agent"], sizes.get(u["id"]), card=card)
+        u |= models.for_unit(ws, phase, u["id"], u["agent"], card=card)
         u["agent_type"] = models.agent_type(u["agent"])     # the file of agents/ (its tools); `agent` stays the role
         # a stale failed receipt would hide this try from the settle step; what the try before said is not this try's
         ws.receipt_path(phase, u["id"]).unlink(missing_ok=True)
@@ -86,8 +76,8 @@ def _dispatch(ws: Workspace, phase: str, units: list[dict], why: str, round_: in
                    {u["id"]: {**{k: u[k] for k in ("agent", "model", "effort") if u.get(k)},
                               **({"runs_on": r} if (r := models.runs_on(ws, u.get("model"))) else {}),
                               "try": ws.attempts(phase, u["id"]) + 1,
-                              **({"size": sizes[u["id"]]} if u["id"] in sizes else {})} for u in chunk},
-                   route=swarm.PROCESS if by_job else None, side=side)
+                              } for u in chunk},
+                   route=swarm.PROCESS if by_job else None, side=side, lead=any(u.get("team") for u in chunk))
     if side:
         lane.ensure(ws)
         return None

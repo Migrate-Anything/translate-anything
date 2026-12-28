@@ -47,6 +47,11 @@ def inclusive(input_tokens, cached=0, written=0, out=0) -> dict:
                     "out": out})
 
 
+def minus(a: dict | None, b: dict | None) -> dict:
+    """What `a` counts beyond `b` (no part below 0): a session's count less the count it started from."""
+    return {k: max(0, (a or {}).get(k, 0) - (b or {}).get(k, 0)) for k in KEYS}
+
+
 def add(a: dict | None, b: dict | None) -> dict:
     """Two counts together (None counts nothing)."""
     return {k: (a or {}).get(k, 0) + (b or {}).get(k, 0) for k in KEYS}

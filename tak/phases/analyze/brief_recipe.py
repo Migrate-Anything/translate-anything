@@ -170,8 +170,7 @@ def brief(ws, uid: str) -> str:
         f"\n## The sample\n\n{sample}\n",
         (f"\n## What to write\n\n`{d}` (JSON), of this shape (a field marked optional may be left out):\n\n"
          f"```json\n{example}\n```\n"),
-        ("\nOnce `tak verify` passes, the recipe is frozen: every agent after you is measured with it, and none of "
-         "them can change it.\n"),
+        ("\nOnce `tak verify` passes, the recipe is frozen: every agent after you is measured with it.\n"),
         last_said(rc),
         f"\nFinish: `tak verify recipe {side} --ws {ws.root}` must print \"ok\": true.\n",
         ran_last(rc)])

@@ -20,7 +20,7 @@ When you run the old or the new program yourself to look at a case, give it a ti
 
 Create the integration files wiring this node's children (Expression_Frontend, Evaluator, CLI) and own files:
 module declarations, re-exports, package manifests. Read children's sidecars for their locations.
-To try a build, use `tak build --unit int.ROOT --ws <ws>`, never the toolchain's own build command (files of other units may not be there yet; the gate builds the whole skeleton after you). Finish: `tak verify scaffold int.ROOT --ws <ws>` must print "ok": true.
+To try a build, use `tak build --unit int.ROOT --ws <ws>`, never the toolchain's own build command (files of other units may not be there yet). Finish: `tak verify scaffold int.ROOT --ws <ws>` must print "ok": true.
 
 ## Where things are
 The kit (read only) is `<kit>`: every `tak/...` file this brief names is under it.

@@ -22,7 +22,7 @@ def _clone(root, name, files: dict):
 
 def _lib(ws):
     plan_py(ws)
-    ws.set_phase("tests")
+    ws.set_phase("testfix")
     write_json(acceptance.base.features_path(ws), {"kind": "library", "api_features_none_reason": "a test of something else", "reason": "README: import tinypy",
                                                    "package": "tinypy", "modules": ["CLI", "Config", "Util"]})
 

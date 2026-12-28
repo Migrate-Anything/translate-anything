@@ -175,6 +175,23 @@ def test_what_codewiki_is_given_is_counted_before_it_runs(ws, monkeypatch):
     assert not [x for x in trust.lines(ws) if x.get("kind") == "docs.input_mostly_context"]
 
 
+def test_a_source_codewiki_reads_no_file_of_goes_on_without_docs(ws, monkeypatch):
+    """A module of files with no ending CodeWiki reads (a launcher script with none), in a repo of a language it does
+    read: CodeWiki is not started (it would end with an error, on every try), the docs count as made with an empty
+    module tree, and the warnings book says so."""
+    from tak.run import trust
+    roles(ws)
+    _codewiki(ws, monkeypatch, {".other"})
+    monkeypatch.setattr(docs, "_stream", lambda *a: pytest.fail("CodeWiki was started on files it does not read"))
+    res = docs.docs_source(ws)
+    assert res["ok"] and "none of the" in res["skipped"] and res["input"]["files"] == 0
+    assert docs.finished(ws.source_docs) and json.loads((ws.source_docs / "module_tree.json").read_text()) == {}
+    assert ws.state["codewiki"]["ok"] and ws.state["codewiki"]["skipped"] == res["skipped"]
+    (w,) = [x for x in trust.lines(ws) if x.get("kind") == "docs.codewiki_failed"]
+    assert w["phase"] == "docs" and w["action"] == "gone_on" and w["errors"] == [res["skipped"]]
+    assert docs.docs_source(ws)["cached"]                            # asked again: made once
+
+
 def test_a_view_of_mostly_files_the_run_does_not_translate_is_a_warning(ws, monkeypatch):
     """When the files the run does not translate weigh more than the code and the tests, the run goes on and the
     warnings book names the heaviest folders (acorn: 4.2 MB of other projects' builds kept as benchmark input,

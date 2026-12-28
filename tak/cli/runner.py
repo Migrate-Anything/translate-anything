@@ -27,11 +27,13 @@ def cmd_status(a, ws):
         print(f"phase: {s['phase']}  ({s['pair']}: {s['source']})")
         if s.get("stopped_after"):
             print(f"  stopped    after the {s['stopped_after']} phase (config stop_after)")
-        for k in ("deps", "modules", "units", "plan", "scaffold", "implement", "testfix", "materials"):
+        for k in ("deps", "modules", "units", "plan", "scaffold", "testfix", "materials"):
             if k in s:
                 print(f"  {k:10} {s[k]}")
         if s.get("advice"):
             print(f"  {'advice':10} {len(s['advice'])} units have advice in their code now: {sorted(s['advice'])[:10]}")
+        if s.get("not_finished"):
+            print(f"  {'not done':10} the new code is not finished: {s['not_finished']}")
         if s.get("known_failures"):
             print(f"  {'known':10} delivered with {s['known_failures']} known failures (REPORT.md, Known failures)")
         if w := s.get("warnings"):

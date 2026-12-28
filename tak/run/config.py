@@ -35,6 +35,11 @@ def size_by_lines(lines: int) -> int:
 DEFAULT_CONFIG = {
     "max_attempts": 3,            # tries per unit (agent returned) before it is marked failed
     "max_interrupts": 5,          # interrupted runs per unit before it is marked failed
+    "fix_sessions": 1,            # times the agent that owns a fix loop is sent while cases are left that are
+                                  # its own to fix by its own form; it is sent again only after a session that
+                                  # made some case pass (tak/phases/common/fixloop.py). One session of a big
+                                  # loop is long (it measures several rounds) and goes on by itself while its
+                                  # check fails; more sessions are a choice of the run
     "api_errors": {},             # words, codes or patterns added to the providers' cards for this run (tak/driver/
                                   # ends.py): {own_fault, context, limit, down: [words], refused_status: [codes],
                                   # api_error: [patterns]}
@@ -42,8 +47,8 @@ DEFAULT_CONFIG = {
                                   # an agent whose log and the run's files did not move, stopped alone)
     "max_units_per_workflow": 400,
     "leaf_token_budget": "auto",  # the unit budget, in tokens of source code: a plan leaf bigger than this should
-                                  # be split by its planner (also the size of a review batch, and the size from
-                                  # which CodeWiki may cut a module of the source's docs into sub-modules:
+                                  # be split by its planner (also the size from which CodeWiki may cut a module
+                                  # of the source's docs into sub-modules:
                                   # tak/driver/docs.py size_flags). `auto`: from the project's lines of code
                                   # (SIZE_STEPS below; tak/run/ws.py unit_budget); or a number. Not calibrated
     "leaf_min_tokens": "auto",    # the smallest module of the source's docs' tree, in tokens of code: CodeWiki
@@ -120,13 +125,6 @@ DEFAULT_CONFIG = {
         "list_jobs": 0,           # lists of the target's tests run side by side, when the recipe's list command
                                   # says it can (it names $TAK_SLOT, tak/testing/translated/testmap.py); 0: by the CPUs, 1: never
     },
-    "review": {                   # end of implement: an agent reads every source function a unit translates and says
-                                  # whether its target does the work, once; what it finds goes to the test loop's
-                                  # agent, to acceptance cases and to the report (tak/testing/target/review.py)
-        "on": True,
-        "short_min_lines": 10,    # a "done" function whose target body is under short_ratio of its source's code
-        "short_ratio": 0.5,       # Minimum target-to-source body-length ratio requiring short_ok for sources above short_min_lines.
-    },
     "std_only": False,            # the target uses its standard library only: no package from a registry, git or
                                   # a copy (deps strategies without packages, no extra_packages, no boundary packages;
                                   # every manifest and lockfile of the target checked: tak/source/deps.py)
@@ -140,8 +138,8 @@ DEFAULT_CONFIG = {
     },
     "measure": {                  # the agent that builds the measure (tak/phases/measure/measure.py, tak/phases/measure/step_measure.py)
         "early": True,            # true: it is sent once the docs are there, beside the phases that plan and write
-                                  # the new code, for the half of the measure the old code alone gives, and again in
-                                  # the tests phase for the rest. false: only in the tests phase, for both halves
+                                  # the new code, for the half of the measure the old code alone gives. false: the
+                                  # agent that writes the code builds all of it (tak/phases/measure/lead.py)
     },
     "testfix": {                  # the test-fix loop (tak/phases/measure/step_testfix.py, tak/phases/common/fixloop.py)
         "on_left": "deliver",     # failures left once the loop stops: deliver (go on, a [warn] and "delivered with
@@ -233,6 +231,8 @@ def value_error(cfg: dict) -> str | None:
             return f"{key} must be one of {', '.join(opts)}, not {v!r}"
     if (n := cfg.get("swarm_agents")) is not None and (isinstance(n, bool) or not isinstance(n, int) or n < 1):
         return f"swarm_agents is how many agents work at once, a whole number from 1, not {n!r}"
+    if (n := cfg.get("fix_sessions")) is not None and (isinstance(n, bool) or not isinstance(n, int) or n < 1):
+        return f"fix_sessions is how many times the agent of a fix loop is sent, a whole number from 1, not {n!r}"
     if (b := cfg.get("leaf_token_budget")) is not None and b != "auto" and (
             isinstance(b, bool) or not isinstance(b, int) or b < 1):
         return f"leaf_token_budget is how many tokens of source one unit may be: auto, or a whole number from 1, not {b!r}"

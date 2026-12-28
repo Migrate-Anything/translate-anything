@@ -1,11 +1,9 @@
-"""The tests the units of the implement step wrote to check their own code, told from the translated tests.
+"""The tests the agents that wrote the code added to check it, told from the translated tests.
 
-An implementer may add tests that show its code works (tak/phases/build/brief_implement.py), and `tak verify` runs
-them. Where the target keeps its tests in files of their own (Java, Zig, C#), those are new files of the target that
-the source has no test for. Each round's test command runs them with the translated tests, and a round's count read
-"translated tests 73/73" when 67 of them were tests an agent wrote for its own code; the delivered repo held their
-files as the product's (in a C to Java run, 10 such files next to 1 translated one, and a scan of the whole tree
-by the one who received it tripped on two of them).
+The agent that writes the code may add tests that show it works, and a round's test command runs them with the
+translated tests. Where the target keeps its tests in files of their own (Java, Zig, C#), those are new files of the
+target that the source has no test for: counted with the others, a round's "translated tests" would hold the ones an
+agent wrote for its own code, and the delivered repo would hold their files as the product's.
 
 What tells one from the other is where a test's file comes from, not its name or its folder: a file a test unit
 registered (tak/testing/translated/testunits.py: the translation of a source test file, or a probe of a package) holds

@@ -20,9 +20,8 @@ from tak.cli.report import snapshot
 from tak.cli.workspaces import clone_workspace
 from tak.core.util import write_json
 
-PHASES = [("plan", "ROOT"), ("plan", "Lexer"), ("scaffold", "Lexer"), ("implement", "Lexer"),
-          ("decide", "decisions.review"), ("review", "Lexer"), ("materials", "plan"), ("testfix", "master"),
-          ("measure", "master"), ("tests", "master")]
+PHASES = [("plan", "ROOT"), ("plan", "Lexer"), ("scaffold", "Lexer"), ("decide", "decisions.review"),
+          ("materials", "plan"), ("testfix", "master"), ("testfix", "team.lexer"), ("measure", "master")]
 
 
 @pytest.fixture
@@ -51,15 +50,15 @@ def test_two_copies_at_paths_of_any_length_give_the_same_bytes(run, tmp_path):
 
 def test_the_units_are_those_of_the_dispatch_records_and_a_brief_that_fails_is_written_as_an_error(run, tmp_path):
     from tak.driver import dispatch
-    dispatch.start(run, "implement", "implement_1", ["Lexer", "Parser"], tmp_path / "swarm.js")
-    dispatch.start(run, "implement", "implement_2", ["Lexer"], tmp_path / "swarm.js")
+    dispatch.start(run, "scaffold", "scaffold_1", ["Lexer", "Parser"], tmp_path / "swarm.js")
+    dispatch.start(run, "scaffold", "scaffold_2", ["Lexer"], tmp_path / "swarm.js")
     dispatch.start(run, "nophase", "nophase_1", ["x/y"], tmp_path / "swarm.js")
-    assert [(p, u) for _, p, u in snapshot.pairs_of(run)] == [("implement", "Lexer"), ("implement", "Parser"),
-                                                              ("nophase", "x/y")]
+    assert [(p, u) for _, p, u in snapshot.pairs_of(run)] == [("nophase", "x/y"), ("scaffold", "Lexer"),
+                                                              ("scaffold", "Parser")]
     out = tmp_path / "snap"
     snapshot.take(run.root, out)
-    assert sorted(files(out)) == ["REPORT.md", "top/implement/Lexer.md", "top/implement/Parser.md",
-                                  "top/nophase/x_y.md"]
+    assert sorted(files(out)) == ["REPORT.md", "top/nophase/x_y.md", "top/scaffold/Lexer.md",
+                                  "top/scaffold/Parser.md"]
     assert (out / "top/nophase/x_y.md").read_text() == "ERROR: TakError: unknown phase nophase\n"
 
 

@@ -23,7 +23,7 @@ def test_every_check_has_a_layer():
                 # the profile's layout file and package place are drafts
                 "layout.draft", "layout.owned", "plan.package_dir", "scaffold.package_name"):
         assert checks_table.CHECKS[cid].layer == "lint", cid
-    for cid in ("build", "kept.can_run", "tests.map_extra", "implement.tests"):
+    for cid in ("lead.build", "kept.can_run", "tests.map_extra"):
         assert checks_table.CHECKS[cid].layer == "outcome", cid
     for cid in ("files", "deps.lock", "deps.list_shape", "plan.package_shape",
                 # what the steps after a plan cannot read or act on
@@ -83,8 +83,8 @@ def test_a_lint_check_is_advice_and_its_line_clears_when_the_answer_has_none(ws)
 def test_a_protocol_or_outcome_check_is_an_error(ws):
     p = checks.fail(ws, "files", "a.rs", "missing file a.rs")
     assert isinstance(p, checks.Problem) and p == "[files] missing file a.rs" and checks_table.CHECKS[p.check].layer == "protocol"
-    rec = ws.write_receipt("implement", "u", False, {"errors": [p, checks.fail(ws, "build", "u", "it does not build")]})
-    assert not rec["ok"] and rec["checks"] == [{"check": "files", "case": "a.rs"}, {"check": "build", "case": "u"}]
+    rec = ws.write_receipt("testfix", "u", False, {"errors": [p, checks.fail(ws, "lead.build", "u", "it does not build")]})
+    assert not rec["ok"] and rec["checks"] == [{"check": "files", "case": "a.rs"}, {"check": "lead.build", "case": "u"}]
     assert "lint" not in rec
 
 

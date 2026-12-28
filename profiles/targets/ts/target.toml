@@ -17,7 +17,7 @@ check = "tsc -p tsconfig.json --noEmit --pretty false; s=$?; if [ -f tsconfig.te
 diagnostics = "regex"
 # `src/a.ts(4,41): error TS2304: Cannot find name 'foo'.`; the lines of a chained message are indented after it.
 # An error of no file (`error TS5058: The specified path does not exist`) is read by the text reader: unplaced, the
-# agent that owns the whole build gets it (tak/testing/target/buildplace.py). A `message` line is a note (diag_levels: error, warning).
+# agent that owns the whole build gets it (tak/run/build.py unplaced_of). A `message` line is a note (diag_levels: error, warning).
 diag_regex = '^(?P<file>[^\s(][^(\n]*\.[cm]?tsx?)\((?P<line>\d+),\d+\): (?P<level>error|warning|message) (?P<text>.*)$'
 build = "tsc -p tsconfig.json"
 test_build = "tsc -p tsconfig.test.json --noEmit --pretty false"

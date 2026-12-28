@@ -30,10 +30,8 @@ def test_a_folder_with_no_state_stops_no_step_that_walks_the_modules(ws):
     part once took every folder and stopped `tak report` with "missing file: .../state.json" on such a one."""
     from tak.cli.report import reportmd, runlog
     from tak.testing import leftout
-    from tak.testing.target import review
     _modules(ws, "zz", state=("a",))
     assert reportmd._fix_loops(ws) == reportmd._fix_loops(ModuleWorkspace(ws, "a"))
-    assert [m for m, _ in review.workspaces(ws)] == ["", "a"]
     assert [w.module for w in leftout.spaces(ws)] == [None, "a"]
     assert runlog._dispatches(ws) == []
 

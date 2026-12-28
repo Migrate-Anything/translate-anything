@@ -56,55 +56,6 @@
    ]
   },
   {
-   "phase": "scaffold",
-   "action": "job",
-   "cmd": "tak verify scaffold gate"
-  },
-  {
-   "phase": "scaffold",
-   "action": "workflow",
-   "units": [
-    "gate"
-   ]
-  },
-  {
-   "phase": "implement",
-   "action": "workflow",
-   "units": [
-    "CLI",
-    "Evaluator",
-    "Lexer",
-    "Parser",
-    "int.Expression_Frontend",
-    "int.ROOT"
-   ]
-  },
-  {
-   "phase": "implement",
-   "action": "job",
-   "cmd": "tak settle implement CLI Evaluator Lexer Parser int.Expression_Frontend int.ROOT"
-  },
-  {
-   "phase": "implement",
-   "action": "workflow",
-   "units": [
-    "Evaluator",
-    "int.ROOT"
-   ]
-  },
-  {
-   "phase": "tests",
-   "action": "workflow",
-   "units": [
-    "master"
-   ]
-  },
-  {
-   "phase": "testfix",
-   "action": "job",
-   "cmd": "tak check run 0"
-  },
-  {
    "phase": "testfix",
    "action": "workflow",
    "units": [
@@ -130,12 +81,6 @@
  ],
  "tak_files": [
   "attempts/deps/list",
-  "attempts/implement/CLI",
-  "attempts/implement/Evaluator",
-  "attempts/implement/Lexer",
-  "attempts/implement/Parser",
-  "attempts/implement/int.Expression_Frontend",
-  "attempts/implement/int.ROOT",
   "attempts/materials/plan",
   "attempts/plan/CLI",
   "attempts/plan/Evaluator",
@@ -147,11 +92,9 @@
   "attempts/scaffold/Evaluator",
   "attempts/scaffold/Lexer",
   "attempts/scaffold/Parser",
-  "attempts/scaffold/gate",
   "attempts/scaffold/int.Expression_Frontend",
   "attempts/scaffold/int.ROOT",
   "attempts/testfix/master",
-  "attempts/tests/master",
   "deps/DEPS.md",
   "deps/DROPPED.md",
   "deps/deps.lock.json",
@@ -187,23 +130,17 @@
   "difftest/source_side/files/cases/c4.json",
   "difftest/source_side/frozen.json",
   "dispatch/deps/deps_<t>.json",
-  "dispatch/implement/implement_<t>.json",
-  "dispatch/implement/implement_<t>.json",
   "dispatch/materials/materials_<t>.json",
   "dispatch/plan/plan_<t>.json",
   "dispatch/plan/plan_<t>.json",
   "dispatch/plan/plan_<t>.json",
   "dispatch/plan/plan_<t>.json",
   "dispatch/scaffold/scaffold_<t>.json",
-  "dispatch/scaffold/scaffold_<t>.json",
   "dispatch/testfix/testfix_<t>.json",
-  "dispatch/tests/tests_<t>.json",
   "fix/testfix/measure_before.json",
   "job.json",
   "logs/.lock",
   "logs/.used",
-  "logs/build/-/build_all-7071189a.2.log",
-  "logs/build/-/build_all-7071189a.log",
   "logs/index.jsonl",
   "logs/tests/0/tests_run-a8643981.log",
   "logs/tests/1/tests_run-a8643981.log",
@@ -211,6 +148,7 @@
   "materials/groups.json",
   "materials/inventory.json",
   "materials/plan.json",
+  "measure/testfix/found.json",
   "plan/CLI.json",
   "plan/CLI.md",
   "plan/Evaluator.json",
@@ -230,12 +168,6 @@
   "plan/contracts/ROOT.md",
   "receipts/deps/list.json",
   "receipts/difftest/build.json",
-  "receipts/implement/CLI.json",
-  "receipts/implement/Evaluator.json",
-  "receipts/implement/Lexer.json",
-  "receipts/implement/Parser.json",
-  "receipts/implement/int.Expression_Frontend.json",
-  "receipts/implement/int.ROOT.json",
   "receipts/materials/manifest.json",
   "receipts/materials/plan.json",
   "receipts/plan/CLI.json",
@@ -248,7 +180,6 @@
   "receipts/scaffold/Evaluator.json",
   "receipts/scaffold/Lexer.json",
   "receipts/scaffold/Parser.json",
-  "receipts/scaffold/gate.json",
   "receipts/scaffold/int.Expression_Frontend.json",
   "receipts/scaffold/int.ROOT.json",
   "receipts/testfix/master.json",
@@ -257,18 +188,11 @@
   "receipts/tests/difftest.reach.json",
   "receipts/tests/difftest.source.json",
   "receipts/tests/gate.json",
-  "receipts/tests/master.json",
   "receipts/tests/t.tests_test_eval.c.json",
   "rules/profiles.json",
   "runlog.json",
   "runlog/kit.jsonl",
   "said/deps/list.json",
-  "said/implement/CLI.json",
-  "said/implement/Evaluator.json",
-  "said/implement/Lexer.json",
-  "said/implement/Parser.json",
-  "said/implement/int.Expression_Frontend.json",
-  "said/implement/int.ROOT.json",
   "said/materials/plan.json",
   "said/plan/CLI.json",
   "said/plan/Evaluator.json",
@@ -280,11 +204,9 @@
   "said/scaffold/Evaluator.json",
   "said/scaffold/Lexer.json",
   "said/scaffold/Parser.json",
-  "said/scaffold/gate.json",
   "said/scaffold/int.Expression_Frontend.json",
   "said/scaffold/int.ROOT.json",
   "said/testfix/master.json",
-  "said/tests/master.json",
   "source_docs/CLI.md",
   "source_docs/Evaluator.md",
   "source_docs/Expression_Frontend.md",
@@ -306,16 +228,13 @@
   "tests/round_1/seconds.json",
   "warnings.jsonl",
   "wf/deps_<t>.js",
-  "wf/implement_<t>.js",
-  "wf/implement_<t>.js",
   "wf/materials_<t>.js",
   "wf/plan_<t>.js",
   "wf/plan_<t>.js",
   "wf/plan_<t>.js",
   "wf/plan_<t>.js",
   "wf/scaffold_<t>.js",
-  "wf/scaffold_<t>.js",
   "wf/testfix_<t>.js",
-  "wf/tests_<t>.js"
+  "work/map.json"
  ]
 }

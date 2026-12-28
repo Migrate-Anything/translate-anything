@@ -44,19 +44,6 @@ Test suites of the old repo not run as they are on the new code (a kept suite, w
 
 - Source modules: 5 (4 leaves)
 - Implementation/integration units: 0
-- Implement step receipts (when that step ended): {'total': 0}
-
-## Review of translated functions
-
-All modules: 1 functions: 0 done, 0 hollow, 0 missing, 0 not needed; 0 units with findings, 1 batches not reviewed.
-
-### Module `core`
-
-A reviewer read each source function next to its target code after the implement step, once, before the test loop (tak/testing/target/review.py). Hollow: the target item exists but does not do the work; missing: no target code does it. Nobody read the code again after the test loop: the counts are of the code as the reviewer read it.
-
-| unit | functions | done | hollow | missing | not needed | not reviewed |
-|---|---|---|---|---|---|---|
-| `ROOT` | 1 | 0 | 0 | 0 | 0 | 1 batch(es) |
 
 ## Run log
 
@@ -85,7 +72,6 @@ Machine-readable: `.tak/runlog.json`.
 | Kept source test suites | — |
 | Red flags | `unsafe` 0, `unwrap` 0 |
 | Leftover stubs | `todo!(` 0; 0 units with advice in their code |
-| Review of translated functions | 1 functions: 0 done, 0 hollow, 0 missing, 0 not needed, read once before the test loop; 0 units with findings, 1 batches not reviewed |
 
 | phase | agent | model | effort | units ok | cost | agent hours |
 |---|---|---|---|---|---|---|
@@ -117,16 +103,10 @@ Resolved from the `models` config (first try; see `tak models`). A tier that con
 | decide | decision-reviewer | claude-opus-5-5 | high |
 | decide | planner | claude-opus-5-5 | high |
 | scaffold | scaffolder | claude-sonnet-5-5 | medium |
-| scaffold | integrator | claude-sonnet-5-5 | high |
-| implement | implementer | claude-opus-5-5 | high |
-| implement | integrator | claude-sonnet-5-5 | high |
-| complete | implementer | claude-opus-5-5 | high |
-| complete | integrator | claude-sonnet-5-5 | high |
-| complete | master-fixer | claude-opus-5-5 | high |
-| review | code-reviewer | claude-opus-5-5 | high |
 | tests | harness-builder | claude-opus-5-5 | high |
 | tests | measure-master | claude-opus-5-5 | high |
 | testfix | master-fixer | claude-opus-5-5 | high |
+| testfix | implementer | claude-opus-5-5 | high |
 | integrate | hybrid-builder | claude-opus-5-5 | high |
 | integrate | master-fixer | claude-opus-5-5 | high |
 | resplit | module-splitter | claude-opus-5-5 | high |
@@ -135,8 +115,6 @@ Resolved from the `models` config (first try; see `tak models`). A tier that con
 | materials | materials-reviewer | claude-opus-5-5 | high |
 | deliver | deliverer | claude-opus-5-5 | high |
 | * | retry after 1 tries | claude-opus-5-5 | high |
-| implement | implementer, units <= 6000 tokens | claude-sonnet-5-5 | high |
-| complete | implementer, units <= 6000 tokens | claude-sonnet-5-5 | high |
 
 ## Source analysis
 
@@ -226,7 +204,7 @@ No unit's code breaks a contract of the run (forbidden patterns).
 
 ## Advice left in units' code
 
-A fresh scan with the target profile's rules. A unit is done when its files build and its declared tests pass; this advice decides nothing, and a rule can be wrong (a marker in a string). The code-reviewer read it.
+A fresh scan with the target profile's rules. This advice decides nothing, and a rule can be wrong (a marker in a string).
 
 - 0 units with advice now.
 - Markers in all target code (comments too): `todo!(` 0, `TODO` 0

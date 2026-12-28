@@ -228,6 +228,27 @@ def _edges(ws: Workspace, answers: dict, mods: list[dict], lin: dict[str, list],
     return edges
 
 
+def _name_links_wait(ids: list[str], edges: list[dict]) -> list[dict]:
+    """The links of names alone (an edge with "via": no include line) that wait to the final wire because they close
+    a cycle of the modules: the ones that carry the fewest names first, until no cycle holds one. They are marked
+    `deferred` in place, and given back.
+    A round cannot always see such a link: it weighs a name by the parts of its block, and a name two parts declare is
+    no part's own; once the two parts are one module it is that module's. Its agent was never told, so it has nothing
+    to put right. The link stays an edge with its surface: a real use goes through the old code until the wire, as
+    over any deferred link."""
+    out: list[dict] = []
+    while True:
+        _, comps = cycles(ids, [(e["from"], e["to"]) for e in edges if not e.get("deferred")])
+        at = {m: i for i, c in enumerate(comps) for m in c}
+        ring = [e for e in edges if e.get("via") and not e.get("deferred") and at[e["from"]] == at[e["to"]]]
+        if not ring:
+            return out
+        e = min(ring, key=lambda e: (e["links"], e["from"], e["to"]))
+        e.update(deferred=True, confidence="low",
+                 reason=e["reason"] + "; deferred by tak: it closes a cycle of the modules, and no include line shows it")
+        out.append(e)
+
+
 def finish_split(ws: Workspace, force: bool = False, then: Callable[[Workspace], None] | None = None) -> dict:
     """Every round has passed: tak makes the final modules (their files, tests), the edges between them
     (surface, deferred) and the order; writes split.json and modules.json (receipt `split`). `then`: called with
@@ -247,6 +268,7 @@ def finish_split(ws: Workspace, force: bool = False, then: Callable[[Workspace],
     lin = {m["id"]: m["lineage"] for m in mods}
     edges = _edges(ws, w["answers"], mods, lin, *_module_links(ws, w["answers"], mods, find, pmod, lin))
     ids = [m["id"] for m in mods]
+    waits = _name_links_wait(ids, edges)
     graph, comps = cycles(ids, [(e["from"], e["to"]) for e in edges if not e.get("deferred")])
     for c in comps:
         if len(c) > 1:
@@ -285,6 +307,11 @@ def finish_split(ws: Workspace, force: bool = False, then: Callable[[Workspace],
             trust.record(ws, PHASE, SPLIT, f"module {m} of the split holds no file with role `migrate`: left out",
                          next="its folders are in no module (they hold no code to migrate)",
                          kind="analyze.module_empty")
+        for e in waits:
+            trust.record(ws, PHASE, SPLIT, f"the link {e['from']} -> {e['to']} ({e['reason']}; names: "
+                         + ", ".join(x["name"] for x in e["surface"][:8]) + ")",
+                         next="its names, if they are used, go through the old code until the final wire",
+                         kind="analyze.name_link_waits")
         if then:
             then(ws)
     return r

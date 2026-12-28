@@ -4,7 +4,7 @@ import os
 import stat
 
 from helpers.acceptance import back_cases, plan_calc
-from helpers.flow import last_try, tak, write
+from helpers.flow import tak, write
 from helpers.kept import config, write_config
 from testing.test_kept import to_tests
 
@@ -47,7 +47,7 @@ def test_a_rule_set_that_erases_the_output():
 # ---------------------------------------------------------------- difftest
 def _difftest(ws, src: str, tgt: str, **case):
     plan_calc(ws)
-    ws.set_phase("tests")
+    ws.set_phase("testfix")
     dt = ws.tak / "difftest"
     (ws.source / "prog.sh").write_text(src)
     write_json(dt / "config.json", {"corpus_none_reason": NO_CORPUS, "target_build": "",
@@ -78,15 +78,13 @@ def test_a_line_ending_is_behaviour_unless_a_rule_says_why_not(ws):
     assert difftest.run_cases(ws, 1)["matched"] == 5
 
 
-def test_a_difftest_case_whose_rules_erase_the_output_goes_back_then_is_left_out(ws):
+def test_a_difftest_case_whose_rules_erase_the_output_goes_back_and_is_left_out(ws):
     root = str(ws.root)
     erase = [["[0-9]+", "N", "the number is a time on the old program"]]
     _difftest(ws, "#!/bin/sh\necho \"$1\"\n", "#!/bin/sh\necho 0\n", normalize=erase)
     assert tak("verify", "harness", "--ws", root) == 1
     errs = ws.receipt("tests", "difftest.harness")["errors"]
     assert sum(e.startswith("[diff.normalize] case c") for e in errs) == 5       # Flag normalization that erases numeric output.
-    last_try(ws, "tests", "difftest.harness")          # the builder's last try
-    assert tak("verify", "harness", "--ws", root) == 0
     d = difftest.run_cases(ws, 0)
     assert sorted(d["weak"]) == [f"c{i}" for i in range(5)] and d["total"] == 0  # left out, never a pass
 
@@ -113,7 +111,7 @@ def test_a_kept_case_whose_rules_erase_the_output_is_weak_with_no_stand_in(ws):
 def test_an_acceptance_case_of_any_kind_whose_rules_erase_the_output_goes_back(ws):
     root = str(ws.root)
     plan_calc(ws)
-    ws.set_phase("tests")
+    ws.set_phase("testfix")
     write_json(ws.tak / "difftest" / "config.json", {"source_build": "make -s tinycalc", "target_build": "",
                                                      "programs": {"calc": {"source": "tinycalc",
                                                                            "target": "bin/tinycalc"}}})

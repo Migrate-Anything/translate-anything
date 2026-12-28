@@ -148,6 +148,12 @@ def _testfix_done(ws, rounds=1):
     drop_materials(ws)
 
 
+@pytest.fixture(autouse=True)
+def _frame(monkeypatch):
+    from helpers.fixloop import without_lead
+    without_lead(monkeypatch)
+
+
 def _round_results(ws, r):
     write_json(testunits.tests_dir(ws) / f"results_{r}.json", {"total": 1, "passed": 1, "pass_rate": 1.0, "tests": []})
     from tak.testing.diff import difftest
@@ -163,7 +169,7 @@ def _deliverer(ws):
     (d / "build.sh").write_text(BUILD)
 
 
-def test_a_failure_of_the_code_at_the_delivery_reopens_the_fix_loop(ws):
+def test_a_failure_of_the_code_at_the_delivery_is_reported_and_opens_no_loop_of_a_repo_in_one_piece(ws):
     setup(ws, CONTRACT.replace(', "echo nothing named here; exit 3"', ""))
     _testfix_done(ws)
     a = nxt(ws)
@@ -186,116 +192,10 @@ def test_a_failure_of_the_code_at_the_delivery_reopens_the_fix_loop(ws):
         deliver.rounds.report_bug(ws, "rust/calc/src/eval.rs", "command9", "rust/calc/src/eval.rs:1:BADFMT pub fn eval() {}")
     assert tak(ws, "deliver", "code-bug", "rust/calc/src/eval.rs", "--command", "! grep -rn BADFMT rust",
                "--why", "rust/calc/src/eval.rs:1:BADFMT pub fn eval() {}") == 0
+    # the code of a repo in one piece is the lead's, who chose when to stop: the deliverer goes on with its tries
     a = nxt(ws)
-    # the fix loop runs again, with what the deliverer did kept
-    assert ws.state["phase"] == "testfix" and "check run 1" in a["cmd"]
-    assert ws.state["testfix"]["reopen"]["after"] == 0 and ws.state["deliver"]["reopened"] == 1
-    assert not delivercontract.delivered(ws).exists() and ws.attempts("deliver", "deliver") == 0
-    ov = read_json(deliver.place.overlay_dir(ws) / "overlay.json")
-    assert "build.sh" in ov["files"] and "src/eval.c" in ov["deleted"]
-    assert any(x["kind"] == "deliver.reopened" for x in trust.lines(ws))
-    _round_results(ws, 1)
-    runs = read_json(deliver.rounds.round_path(ws, 1))["builds"]["main"]["runs"]
-    assert [x["exit"] for x in runs] == [1, 0, 0]               # the deliverer's build glue is in the round's tree
-    from helpers.fixloop import the_master
-
-    a = nxt(ws)                                                 # the loop's agent once more, from round 1
-    the_master(a)
-    assert a["why"].startswith("the delivery says 1 failures of its contract are the code's: 1 cases fail in round 1")
-    assert master.failing(ws, TESTFIX, 1)["failing"] == {"deliver": ["deliver:main:command0"]}
-    b = brief(ws, "testfix", "master")
-    assert "## Why this loop runs again" in b and "`deliver:main:command0`" in b and "Round 1 has already been run" in b
-    assert "use a new number (2, 3, ...)" in b
-    write(ws, EVAL, "pub fn eval() {}\n")                       # its fix, and a round of its own
-    _round_results(ws, 2)
-    assert tak(ws, "verify", "master", "testfix") == 0
-    _finish(ws, a)
-    a = nxt(ws)
-    hist = ws.state["testfix"]["history"]
-    assert [(h["round"], h.get("deliver_passed")) for h in hist] == [(0, None), (1, 2), (2, 3)]
-    assert ws.state["phase"] == "deliver" and [u["id"] for u in units_of(a)] == ["deliver"]
-    d = delivercontract.delivered(ws)
-    assert (d / "build.sh").read_text() == BUILD and not (d / "src" / "eval.c").exists()   # its work is back
-    assert "fix loop ran again" in brief(ws, "deliver", "deliver")
-    assert tak(ws, "verify", "deliver") == 0
-    nxt(ws)
-    log = subprocess.run(["git", "-C", str(d), "log", "--format=%s"], capture_output=True, text=True,
-                         check=False).stdout
-    assert "tak: delivered" in log
-    assert tak(ws, "report") == 0
-    assert "did not pass its check" not in (ws.root / "REPORT.md").read_text()
-
-
-def test_a_failure_the_deliverer_named_is_read_where_its_file_moved_to(ws, monkeypatch):
-    """The fix loop that runs again for a failure the deliverer named may move the file. In a C to Java run the
-    twelve failures said "a public class outside the package", the loop's agent moved the files, and the
-    deliverer's next brief listed its twelve failures under paths that were gone. The book keeps the path the
-    deliverer gave; every reader gets the path the file has now (tak/run/moved.py), and the words around it are
-    the same."""
-    from helpers.fixloop import the_master
-
-    from tak.phases.table import brief
-    from tak.run import moved
-    from tak.testing.target import tfiles
-    new, key = "calc/src/engine/eval.rs", "deliver:main:command0"
-
-    def why(b: str) -> str:
-        return b.split("## Why this loop runs again")[1].split("\n## ")[0]
-    setup(ws, CONTRACT.replace(', "echo nothing named here; exit 3"', ""))
-    _testfix_done(ws)
-    nxt(ws)
-    assert tak(ws, "deliver", "baseline") == 0
-    nxt(ws)
-    _deliverer(ws)
-    assert tak(ws, "verify", "deliver") == 1
-    assert tak(ws, "deliver", "code-bug", "rust/calc/src/eval.rs", "--command", "command0",
-               "--why", "rust/calc/src/eval.rs:1:BADFMT pub fn eval() {}") == 0
-    nxt(ws)
-    assert ws.state["phase"] == "testfix" and ws.state["testfix"]["reopen"]["keys"] == [f"{key}|{EVAL}"]
-    tfiles.snapshot(ws, "tak: test round 1", tag=ws.tag("test-round-1"))      # as `tak check run 1` commits the code
-    _round_results(ws, 1)
-    a = nxt(ws)
-    the_master(a)
-    before = why(brief(ws, "testfix", "master"))
-    assert f"`{key}` (it names `{EVAL}`)" in before
-    (it,) = deliver.rounds.failures(ws, 1)
-    assert it["files"] == [EVAL] and it["candidates"][0]["unit"] == "Evaluator"
-    # the loop's agent takes the fault out and moves the file; its next round commits the move
-    write(ws, new, "pub fn eval() {}\n")
-    (ws.target / EVAL).unlink()
-    tfiles.snapshot(ws, "tak: test round 2", tag=ws.tag("test-round-2"))
-    _round_results(ws, 2)
-    book = deliver.rounds.bugs_path(ws).read_bytes()
-    assert why(brief(ws, "testfix", "master")) == before.replace(f"`{EVAL}`", f"`{new}`")   # an agent sent again
-    (it,) = deliver.rounds.failures(ws, 1)                      # the round that failed, read again: the unit is found
-    assert it["files"] == [new] and it["candidates"][0]["unit"] == "Evaluator"
-    assert deliver.rounds.read_bugs(ws)[f"{key}|{EVAL}"]["file"] == new
-    assert tak(ws, "verify", "master", "testfix") == 0
-    _finish(ws, a)
-    a = nxt(ws)
-    assert ws.state["phase"] == "deliver" and [u["id"] for u in units_of(a)] == ["deliver"]
-    b = brief(ws, "deliver", "deliver")
-    with monkeypatch.context() as m:
-        m.setattr(moved, "table", lambda w: {})                 # the books read as they are written
-        written = brief(ws, "deliver", "deliver")
-    line = "- `{}` (command 0 of build `main`): "
-    assert line.format(new) in b and line.format(EVAL) in written
-    assert b == written.replace(line.format(EVAL), line.format(new))        # the path, and no other word
-    assert f"`rust/{new}`" not in b.split("no step of the migration lists them")[-1]     # nor is it on no book
-    # nothing was written for it, and the commands that write the book keep the deliverer's path
-    assert deliver.rounds.bugs_path(ws).read_bytes() == book
-    assert deliver.rounds.mark_bugs(ws, "sent", "left") == [f"{key}|{EVAL}"]
-    assert read_json(deliver.rounds.bugs_path(ws)) == {f"{key}|{EVAL}": {
-        **read_json(deliver.rounds.bugs_path(ws))[f"{key}|{EVAL}"], "file": EVAL, "status": "left"}}
-    assert deliver.rounds.mark_bugs(ws, "left", "sent") == [f"{key}|{EVAL}"]
-    # the report names the move and its evidence for a person, and the file is on no list of files nobody holds
-    assert deliver.place.placed(ws)["unheld"] == []
-    assert tak(ws, "verify", "deliver") == 0
-    nxt(ws)
-    assert tak(ws, "report") == 0
-    rep = (ws.root / "REPORT.md").read_text()
-    assert "## Files that changed place" in rep and f"- `{EVAL}` → `{new}` (unit `Evaluator`; " in rep
-    assert "target:unheld" not in rep and "missing file" not in rep
+    assert ws.state["phase"] == "deliver" and "reopen" not in ws.state["testfix"]
+    assert [u["id"] for u in units_of(a)] == ["deliver"]
 
 
 # A round's failures that the delivered repo's own check passes.
@@ -357,7 +257,7 @@ def test_a_contract_failure_the_delivered_repo_passes_is_no_known_failure(ws):
     ws._state = None
     assert ws.state["phase"] in ("report", "done")
     assert master.known(ws, TESTFIX) == []
-    assert master.passed_later(ws, TESTFIX) == [{"key": keys[0], "kind": "deliver", "why": f"said of {keys[0]}"}]
+    assert master.passed_later(ws, TESTFIX) == [{"key": keys[0], "kind": "deliver", "why": f"[old_code] said of {keys[0]}"}]
     assert not [x for x in trust.lines(ws) if (x["phase"], x["unit"]) == ("testfix", "final")]     # taken back
     raw = [x for x in read_jsonl(trust.path(ws)) if (x["phase"], x["unit"]) == ("testfix", "final")]
     assert [x["action"] for x in raw] == ["gone_on", "cleared"]                 # the file keeps both
@@ -369,7 +269,7 @@ def test_a_contract_failure_the_delivered_repo_passes_is_no_known_failure(ws):
     assert "- 1 failures of test round 0 pass in the delivered repo's own check: not failures of the delivery" in rep
     block = rep.split("### Failed in the round, pass in the delivered repo")[1].split("\n## ")[0]
     assert "1 cases failed in round 0 and pass in the delivered repo." in block
-    assert f"- `{keys[0]}` (deliver): said of {keys[0]}" in block
+    assert f"- `{keys[0]}` (deliver): [old_code] said of {keys[0]}" in block
 
 
 def test_a_case_that_still_fails_stays_known_beside_one_the_delivery_passed(ws):
@@ -425,74 +325,6 @@ def test_nothing_is_settled_by_a_check_that_ran_no_build_or_by_an_older_receipt(
     assert settled({"main": {"ok": True, "runs": [ok[0], {**ok[1], "cmd": "sh other.sh {prefix}"}, ok[2]]}}) \
         == {"deliver:main:check0"}                                                      # another command there
     assert deliver.rounds.passed_delivered(ws, 5) == set()                              # a round never measured
-
-
-def test_the_agent_of_the_loop_that_ran_again_changes_the_deliverers_file_with_its_code(ws):
-    """The fix loop runs again for a failure the deliverer said is the code's, and its agent moves a file of the
-    code to fix it. The build file the deliverer wrote names the old path; tak keeps that file and puts it back on
-    every round's tree, so the round after the move fails the contract's build on it. The agent, who could not
-    write the kept file, could only prove its fix in a scratch copy and leave the round failing. The kept files are
-    its to change now: the next round runs on what it wrote, and so does the next delivery."""
-    from helpers.acceptance import guard_says
-    from helpers.fixloop import the_master
-
-    from tak.testing.target import tfiles
-    new, glue = "calc/src/engine/eval.rs", BUILD.replace("calc/src/lib.rs", "calc/src/eval.rs")
-    setup(ws, GLUE)
-    _testfix_done(ws)
-    nxt(ws)
-    assert tak(ws, "deliver", "baseline") == 0
-    nxt(ws)
-    _deliverer(ws)
-    d = delivercontract.delivered(ws)
-    (d / "build.sh").write_text(glue)                           # the deliverer's build file names a code file
-    assert tak(ws, "verify", "deliver") == 1
-    assert tak(ws, "deliver", "code-bug", "rust/calc/src/eval.rs", "--command", "command0",
-               "--why", "rust/calc/src/eval.rs:1:BADFMT pub fn eval() {}") == 0
-    nxt(ws)
-    assert ws.state["phase"] == "testfix"
-    kept = deliver.place.overlay_dir(ws) / "files" / "build.sh"
-    assert kept.read_text() == glue
-    tfiles.snapshot(ws, "tak: test round 1", tag=ws.tag("test-round-1"))
-    _round_results(ws, 1)
-    a = nxt(ws)
-    the_master(a)
-    # its brief says where the deliverer's files are kept and that they are its to change; no word of it when the
-    # deliverer kept no file (it only deleted some)
-    from tak.phases.table import brief
-    why = brief(ws, "testfix", "master").split("## Why this loop runs again")[1].split("\n## ")[0]
-    assert (f"put back from `{kept.parent}/` (`build.sh`), on a tree where the new code sits under `rust/`: they "
-            "are yours to change in that folder in this loop") in why
-    kept.rename(ws.root / "aside")
-    assert "yours to change in that folder" not in brief(ws, "testfix", "master")
-    (ws.root / "aside").rename(kept)
-    # the loop's agent takes the fault out and moves the file: the round after it fails on the kept build file
-    write(ws, new, "pub fn eval() {}\n")
-    (ws.target / EVAL).unlink()
-    tfiles.snapshot(ws, "tak: test round 2", tag=ws.tag("test-round-2"))
-    _round_results(ws, 2)
-    runs = read_json(deliver.rounds.round_path(ws, 2))["builds"]["main"]["runs"]
-    assert [x["exit"] for x in runs] == [0, 1, 1] and deliver.rounds.summary(ws, 2) == {"total": 3, "passed": 1}
-    assert [it["key"] for it in deliver.rounds.failures(ws, 2)] == ["deliver:main:command1"]
-    # the kept file is the agent's to write (the list beside it is not); the next round runs on its change
-    assert guard_says(ws, kept) == "allow" and guard_says(ws, kept.parent.parent / "overlay.json") == "deny"
-    kept.write_text(glue.replace("calc/src/eval.rs", new))
-    _round_results(ws, 3)
-    assert deliver.rounds.summary(ws, 3) == {"total": 3, "passed": 3} and deliver.rounds.failures(ws, 3) == []
-    assert tak(ws, "verify", "master", "testfix") == 0
-    _finish(ws, a)
-    a = nxt(ws)
-    assert ws.state["phase"] == "deliver" and [u["id"] for u in units_of(a)] == ["deliver"]
-    assert (d / "build.sh").read_text() == glue.replace("calc/src/eval.rs", new)     # the deliverer works on from it
-    assert tak(ws, "verify", "deliver") == 0
-    nxt(ws)
-    assert not [x for x in trust.lines(ws) if (x["phase"], x["unit"]) == ("testfix", "final")]
-    assert tak(ws, "report") == 0
-    rep = (ws.root / "REPORT.md").read_text()
-    assert "known failures" not in rep and "pass in the delivered repo" not in rep
-    said = rep.split("## Delivery")[1].split("\n## ")[0]
-    assert "its agent changed 1 of the files the deliverer had written besides the code" in said
-    assert "worked on from them: `build.sh`." in said
 
 
 def test_a_delivery_that_fails_is_marked(ws, capsys, tmp_path):
@@ -559,12 +391,16 @@ def test_a_split_repo_runs_the_contract_in_its_final_check(mws):
     ws.state["wire"] = {"round": 0, "history": [{"round": 0, "failures": 1}]}
     ws.save()
     ws.set_phase("deliver")
-    delivercontract.delivered(ws).mkdir()
+    d = delivercontract.delivered(ws)
+    deliver.place.prepare(ws)
+    (d / "build.sh").write_text(BUILD)                          # what the deliverer wrote besides the code
     write_json(deliver.rounds.bugs_path(ws), {f"{it['key']}|core/src/eval.rs": {"build": "main", "kind": "command", "i": 0, "file": "core/src/eval.rs",
                                                    "why": "core/src/eval.rs:1:BADFMT", "status": "open"}})
     assert step_finish.reopen_fix(ws)
     bug = f"{it['key']}|core/src/eval.rs"
     assert ws.state["phase"] == "wire" and ws.state["wire"]["reopen"] == {"after": 0, "base": 1, "keys": [bug]}
+    kept = deliver.place.overlay_dir(ws) / "files" / "build.sh"
+    assert not d.exists() and kept.read_text() == BUILD and not step_finish.reopen_fix(ws)     # once a run
     for i in [wire.uid(e) for e in wire.edges(ws)] + wire.kept_units(ws) + wire.acc_units(ws):
         ws.write_receipt("wire", i, True, {})
     a = nxt(ws)
@@ -579,6 +415,7 @@ def test_a_split_repo_runs_the_contract_in_its_final_check(mws):
     b = brief(ws, "wirefix", "master")
     assert "## Why this loop runs again" in b and "`deliver:main:command0` (it names `core/src/eval.rs`)" in b
     assert "Round 1 has already been run" in b and "use a new number (2, 3, ...)" in b
+    assert f"put back from `{kept.parent}/` (`build.sh`)" in b and "yours to change in that folder" in b
     # the final check's loop reads its own rounds: what the delivered repo's check passes of round 1's failures
     from tak.phases.modules.loops import WIREFIX
     assert WIREFIX.passed_later(ws, 1) == set()
@@ -653,21 +490,9 @@ def test_the_deliverers_word_on_files_of_several_units_is_one_failure(ws, tmp_pa
     """Files of two units for one command whose output names none of them: one failure for the whole command, with
     the files the deliverer named as a draft of where its cause is (`said`). It passes when the command passes: a
     fix in one of the two files is not a pass."""
-    setup(ws, API_CONTRACT)
-    write(ws, EVAL, "BADAPI pub fn eval() {}\n")
-    write(ws, LEX, "BADAPI pub fn lex() {}\n")
-    _testfix_done(ws)
-    nxt(ws)
-    assert tak(ws, "deliver", "baseline") == 0
-    nxt(ws)
-    _deliverer(ws)
-    assert tak(ws, "verify", "deliver") == 1
-    for f in (EVAL, LEX):
-        assert tak(ws, "deliver", "code-bug", f"rust/{f}", "--command", "check1", "--why", API_LINE) == 0
-    a = nxt(ws)
-    assert ws.state["phase"] == "testfix" and "check run 1" in a["cmd"]
-    _round_results(ws, 1)
-    items = deliver.rounds.failures(ws, 1)
+    _api_round(ws, bad=(EVAL, LEX))
+    _said(ws, (EVAL, LEX))
+    items = deliver.rounds.failures(ws, 0)
     assert [it["key"] for it in items] == [KW] and items[0]["files"] == sorted([EVAL, LEX])
     assert [(c["unit"], c["by"]) for c in items[0]["candidates"]] == [("Evaluator", "said"), ("Lexer", "said")]
     assert "changes them together" in items[0]["detail"] and LEX in items[0]["detail"]

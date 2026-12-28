@@ -661,6 +661,23 @@ def _communicate_capped(p: subprocess.Popen, input: bytes | None, timeout: float
     raise subprocess.TimeoutExpired(p.args, timeout, bytes(bufs[0]), bytes(bufs[1]))
 
 
+_STOP_NOTE: str | None = None
+
+
+def stop_note(text: str | None) -> None:
+    """What a signal's stop says of this command from now on, in place of "nothing is recorded" (`stop_words`): a
+    command that only waits for work another process does loses nothing when it is stopped. None: the usual words."""
+    global _STOP_NOTE
+    _STOP_NOTE = text
+
+
+def stop_words(signame: str) -> str:
+    """What tak prints when a signal stops it."""
+    if _STOP_NOTE:
+        return f"tak was stopped by {signame} {_STOP_NOTE}"
+    return f"tak was stopped by {signame} before it ended: nothing of this command is recorded; run it again"
+
+
 def stop_groups() -> None:
     """tak is stopping (a signal): kill every group it runs, and start no new one."""
     global _STOPPING

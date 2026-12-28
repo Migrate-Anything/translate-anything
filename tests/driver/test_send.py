@@ -4,7 +4,6 @@ apart. The end of a fix loop (tak/phases/common/fixloop.py): said once, and the 
 what `tak next` asks before any phase (tak/phases/machine.py)."""
 
 from helpers.acceptance import plan_calc
-from helpers.flow import run_job
 
 from tak.driver import dispatch, job, swarm
 from tak.phases import machine
@@ -22,14 +21,10 @@ def never(pending):
 
 
 def test_a_step_checks_what_came_back_then_sends_what_is_left(ws):
-    """The gate's check builds, so it is a job; while it is to run nothing goes out. Then every unit not done and
-    not out of tries goes out in one dispatch, with the reason said from those units; all done: None."""
+    """Every unit not done and not out of tries goes out in one dispatch, with the reason said from those units; all
+    done: None."""
     plan_calc(ws)
-    ws.bump_attempt(P, "gate")                                   # sent once, back with no receipt
-    ids = ["Lexer", "Parser", "Evaluator", "gate"]
-    a = _send(ws, P, ids, build_kinds.SCAFFOLD, never, check="build the skeleton")
-    assert a["action"] == "job" and a["cmd"] == f"tak settle {P} gate --ws {ws.root}" and a["why"] == "build the skeleton"
-    assert run_job(a) == 0 and ws.is_done(P, "gate")
+    ids = ["Lexer", "Parser", "Evaluator"]
     ws.write_receipt(P, "Parser", True, {})
     a = _send(ws, P, ids, build_kinds.SCAFFOLD, lambda pending: f"scaffold {len(pending)} units: {pending}")
     assert a["action"] == "workflow" and a["units"] == 2 and a["why"] == "scaffold 2 units: ['Lexer', 'Evaluator']"
@@ -45,9 +40,9 @@ def test_the_second_half_alone_checks_nothing(ws):
     a unit back with no receipt is not checked there, and goes out again."""
     plan_calc(ws)
     ws.bump_attempt(P, "Lexer")
-    a = _out(ws, P, ["Lexer"], lambda i: _unit(i, build_kinds.IMPLEMENT, label="int"), "again")
+    a = _out(ws, P, ["Lexer"], lambda i: _unit(i, finish_kinds.SURVEY), "again")
     assert a["action"] == "workflow" and a["why"] == "again"
-    assert dispatched.open_dispatches(ws)[-1]["models"]["Lexer"]["agent"] == "integrator"          # the unit as made
+    assert dispatched.open_dispatches(ws)[-1]["models"]["Lexer"]["agent"] == "materials-surveyor"  # the unit as made
     ws.write_receipt(P, "Lexer", True, {})
     assert _out(ws, P, ["Lexer"], build_kinds.SCAFFOLD, never) is None
 
@@ -63,9 +58,9 @@ def test_a_unit_and_the_errors_of_its_last_check(ws):
     u = _unit("x", finish_kinds.SURVEY)
     assert u == {"id": "x", "kind": "doc", "agent": "materials-surveyor", "deps": []}
     assert list(u) == ["id", "kind", "agent", "deps"]                  # the order the units file is written in
-    v = _unit("x", build_kinds.IMPLEMENT, ["a", "b"], label="int")       # a kind with two words: the plan's says which
-    assert (v["kind"], v["agent"], v["deps"]) == ("int", "integrator", ["a", "b"])
-    assert _unit("x", build_kinds.IMPLEMENT)["agent"] == "implementer"
+    v = _unit("x", build_kinds.SCAFFOLD, ["a", "b"], label="int")       # a kind with two words: the plan's says which
+    assert (v["kind"], v["agent"], v["deps"]) == ("int", "scaffolder", ["a", "b"])
+    assert _unit("x", build_kinds.SCAFFOLD)["agent"] == "scaffolder"
     assert _errors(ws, P, "x") == [] and _errors(ws, P, "x", "no valid answer") == ["no valid answer"]
     ws.write_receipt(P, "x", False, {"errors": ["it does not build"]})
     assert _errors(ws, P, "x", "no valid answer") == ["it does not build"]

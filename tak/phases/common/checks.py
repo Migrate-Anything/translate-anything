@@ -6,7 +6,7 @@ goes) does not end its command: `run` fails the unit's receipt with the sentence
 is told and the unit is sent again within its tries. Every check goes through `run`. Only that error: any other is
 a fault of the kit or of the call and stays loud.
 
-A check that tak runs first, before any agent (the scaffold gate, the tests gate, the reach measure) is offered by
+A check that tak runs first, before any agent (the tests gate, the reach measure) is offered by
 its phase as a `tak verify ...` job: it is no settle.
 """
 

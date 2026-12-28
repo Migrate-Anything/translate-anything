@@ -5,6 +5,8 @@ tree-sitter-language-pack>=0.8,<0.9
 pytest>=8
 # the fake Python repo of the tests (tests/fixtures/tiny-py) imports yaml and click
 pyyaml
+# the words mini-swe-agent shows its agent are a template (profiles/harnesses/mini-swe-agent/agent.yaml)
+jinja2
 click
 pytest-xdist>=3
 ruff>=0.16,<0.17   # newer versions turn on more rules by default

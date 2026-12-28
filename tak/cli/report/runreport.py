@@ -184,12 +184,6 @@ def markdown(r: dict) -> list[str]:
         ("Leftover stubs", ", ".join(f"`{k}` {v}" for k, v in r["stubs"]["markers"].items())
          + f"; {r['stubs'].get('advice_units', r['stubs'].get('unfinished_units', 0))} units with advice in their "
            "code"),
-        ("Review of translated functions",
-         f"{v['functions']} functions: {v['done']} done, {v['hollow']} hollow, {v['missing']} missing, "
-         f"{v['not_needed']} not needed, read once before the test loop; {v['units_with_findings']} units with "
-         "findings" + (f", {v['unreviewed_batches']} batches not reviewed" if v["unreviewed_batches"] else "")
-         + (f", {v['units_left_out']} units left out (no `sources` in their plan)" if v.get("units_left_out") else "")
-         if (v := r.get("review")) else "—"),
     ]
     out = ["## Run log", "", "Machine-readable: `.tak/runlog.json`.", "",
            "| field | value |", "|---|---|"] + [f"| {k} | {v} |" for k, v in rows]
@@ -199,9 +193,4 @@ def markdown(r: dict) -> list[str]:
                 f"{g['units_ok']}/{g['units']} | {_fmt_usd(g['cost_usd'], {k: g.get(k) for k in WHY})} | "
                 f"{g['agent_hours']:.2f} |"
                 for g in c["per_phase_agent_model"]]
-    if r.get("first_try"):
-        out += ["", "First try of implementer units, by model and size (to check `models.small_leaf`):", "",
-                "| model | size | passed first try |", "|---|---|---|"]
-        out += [f"| {g['model']} | {g['size']} | {g['first_try_ok']}/{g['units']} ({g['rate']:.0%}) |"
-                for g in r["first_try"]]
     return out + [""]

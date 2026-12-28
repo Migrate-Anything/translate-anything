@@ -125,7 +125,7 @@ def test_a_log_read_while_a_module_is_at_work_finds_the_tops_records(ws, claude_
 
 
 def test_the_reports_counts_of_agents_read_every_modules_records(ws, tmp_path):
-    """The API errors of the workflows' agents, the implementers' first tries and the dispatches cut short: the
+    """The API errors of the workflows' agents and the dispatches cut short: the
     modules' records count as the top's."""
     from tak.core.util import now, write_json
     from tak.run.ws import ModuleWorkspace
@@ -135,9 +135,7 @@ def test_the_reports_counts_of_agents_read_every_modules_records(ws, tmp_path):
     rec = dispatch.load(m, plan) | {"status": "interrupted", "reason": "stuck", "interrupted_units": ["A"],
                                     "agents": {"A": {"model": "x", "api_error_kind": "rate_limit"}}}
     write_json(dispatch.path(m, "plan", plan), rec)
-    module_sent(m, tmp_path, "implement", ["B"], {"B": {"agent": "implementer", "size": 10, "model": "x"}})
     assert runlog._calls(ws)["api_errors"] == {"agent rate_limit": 1}
-    assert [(g["model"], g["units"]) for g in runlog.first_try(ws)] == [("x", 1)]
     cut = runlog._wall(ws, now())["interruptions"]
     assert [(i["module"], i["reason"], i["units"]) for i in cut] == [("m1", "stuck", 1)]
 
@@ -367,7 +365,7 @@ def test_build_has_every_field(ws, claude_dir, tmp_path):
     for wait in (5400, 1800):              # two commands that waited for the build lock (Workspace.lock's records)
         ws._log_lock("build", False, wait, 60)
     r = runlog.build(ws)
-    assert set(r) == {"schema", "meta", "loc", "cost", "wall", "calls", "human", "tests", "difftest", "acceptance", "first_try", "red_flags", "stubs"}
+    assert set(r) == {"schema", "meta", "loc", "cost", "wall", "calls", "human", "tests", "difftest", "acceptance", "red_flags", "stubs"}
     assert r["wall"]["lock_wait_hours"] == {"build": 2.0} and r["wall"]["lock_held_hours"] == {"build": 0.033}
     assert r["cost"]["total_usd"] == 3.0
     row = r["cost"]["per_phase_agent_model"][0]

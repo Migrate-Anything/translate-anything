@@ -5,7 +5,6 @@ from helpers.acceptance import plan_calc
 from helpers.flow import plan, tak, verify_harness, write_exe
 
 from tak.core.util import read_json, write_json
-from tak.phases.measure import step_measure
 from tak.phases.table import brief
 from tak.run import trust
 from tak.testing import acceptance
@@ -82,8 +81,8 @@ def test_a_library_says_how_its_runs_are_measured(ws):
     assert "`eval` -> `eval_text`, `eval_bytes`" in brief(ws, "tests", "difftest.harness")   # then the target side's
 
 
-def test_an_entry_no_run_calls_is_said_once_to_the_measures_builder_then_a_warning(ws, capsys):
-    from tak.run import scratch
+def test_an_entry_no_run_calls_is_said_once_to_the_lead_then_a_warning(ws, capsys):
+    from tak.phases.measure import lead
     library(ws)
     harness(ws, REACH)
     assert verify_harness(ws)["ok"]                                  # the old code's answers recorded
@@ -91,21 +90,21 @@ def test_an_entry_no_run_calls_is_said_once_to_the_measures_builder_then_a_warni
     rec = read_json(reach.path(ws))
     assert rec["reach"]["reached"] == ["eval_bytes"] and [u["target"] for u in rec["reach"]["unreached"]] == ["eval_text"]
     assert fs["not reached: eval_text"].kind == "tests.entry_unreached" and "eval_text" in fs["not reached: eval_text"].text
-    # the agent that builds the measure hands in: said once, by its check, while it is in its session
-    d = scratch.start(ws, "tests", "master")
-    (d / "left.md").write_text("- every part I left: the test file is not translated yet\n")
+    # the lead hands in: said once, by its check, while it is in its session
+    from helpers.measure import lead_hands_in
+
+    from tak.phases.measure import step_lead
+    left = dict.fromkeys([p.key for p in lead.parts_left(ws)], "not under test")
     capsys.readouterr()
-    assert tak("verify", "master", "tests", "--ws", str(ws.root)) == 1
+    assert "measure.found" in lead_hands_in(ws, left)
     out = capsys.readouterr().out
-    assert "[measure.found]" in out and "not reached: eval_text" in out and "This is the one time" in out
-    with open(d / "left.md", "a") as fh:
-        fh.write("- not reached: eval_text: only the bytes form takes the corpus\n")
-    assert tak("verify", "master", "tests", "--ws", str(ws.root)) == 0       # found again: advice, never a failure
-    assert "not reached: eval_text" in [f["id"] for f in ws.receipt("tests", "master")["found"]]
-    step_measure._end(ws)                                              # still so: a warning line with its words
+    assert "not reached: eval_text" in out and "This is the one time" in out
+    assert lead_hands_in(ws, left) == []                             # found again: not said again, never a failure
+    step_lead.book(ws, 0, [])                                        # a line of the warnings book
     w = [x for x in trust.lines(ws) if x.get("kind") == "tests.entry_unreached"]
     assert w and "eval_text" in w[0]["errors"][0]
-    assert "said once to the agent that builds the measure" in w[0]["next"] and "only the bytes form" in w[0]["next"]
+    print(w[0]["next"])
+    assert "said once" in w[0]["next"]
     assert "never reached: `eval_text`" in "\n".join(reach.section(ws))
 
 

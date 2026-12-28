@@ -59,6 +59,18 @@ def agent_end(log: Path, rc: int | None) -> dict:
             "turns": sum(1 for d in events if d.get("type") == "turn.completed") or None}
 
 
+# The `usage` of a `turn.completed` is the session's count from its start: in a session gone on with
+# (`codex exec resume`) it holds the sessions before too (harness.usage takes them out).
+TOTALS = True
+
+
+def session(log: Path) -> str | None:
+    """The session an agent's log is of (`thread.started`), which `codex exec resume` goes on with; None when the
+    log names none (the agent died first)."""
+    return next((d["thread_id"] for d in read_jsonl(log)
+                 if d.get("type") == "thread.started" and isinstance(d.get("thread_id"), str)), None)
+
+
 def usage(log: Path) -> dict | None:
     """The tokens of one agent (the shape of tak/driver/programs/usage.py): the `usage` of each `turn.completed` added up, its
     cache reads taken out of its input (`usage.inclusive`). No model (the log names none: the run log takes the one
@@ -96,6 +108,13 @@ def calls(log: Path) -> dict | None:
         tools[it["type"]] = tools.get(it["type"], 0) + 1
         failed += it.get("status") == "failed" or it.get("exit_code") not in (None, 0)
     return {"answered": None, "tools": tools, "tool_errors": failed, "compactions": None}
+
+
+def last_text(log: Path) -> str:
+    """The last words the agent wrote."""
+    said = [d["item"].get("text") for d in read_jsonl(log) if d.get("type") == "item.completed"
+            and isinstance(d.get("item"), dict) and d["item"].get("type") == "agent_message"]
+    return str(said[-1] or "") if said else ""
 
 
 def answered(out: str, rc: int) -> bool:

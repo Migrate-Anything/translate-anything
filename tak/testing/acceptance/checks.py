@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 
 from tak.boundary.publicapi import SHOWN
-from tak.core import checks, evidence, octets
+from tak.core import checks, octets
 from tak.core.paths import glob_name
 from tak.core.util import NotJson, TakError, read_json, run, slug, write_json
 from tak.run.modulesjson import split_top
@@ -24,7 +24,6 @@ from tak.testing.acceptance.base import (
     KINDS,
     NEEDS,
     REPO,
-    REVIEW,
     _subtree,
     acc_dir,
     api_boundary,
@@ -286,8 +285,6 @@ def verify_unit(ws: Workspace, uid: str) -> dict:
         probs += mining.repo_problems(ws, uid, mine)
     elif uid.startswith(API):
         probs += _api_unit_problems(ws, uid, mine, tree)
-    elif uid.startswith(REVIEW):
-        probs += review_case_problems(ws, uid, mine)
     else:
         g = next((fs for name, fs in groups(ws).items() if group_uid(name) == uid), None)
         if g is None:
@@ -301,42 +298,6 @@ def verify_unit(ws: Workspace, uid: str) -> dict:
         from tak.testing.acceptance import run
         probs += run.settle(ws, mine, uid, verify=True)[1]
     return ws.write_receipt("tests", uid, not probs, {"errors": probs, "cases": len(mine)})
-
-
-def review_case_problems(ws: Workspace, uid: str, mine: list[dict]) -> list[str]:
-    """An `acc.review.<unit>` unit: each finding of the review on the unit that names an input has a case that
-    runs its input, or the reason it has none in notes/<unit>.json. A case says which finding it comes from in
-    `review: {"function": "<file>::<name>"}`, and cites in `from` lines of the source that hold the function's name
-    (the same check as a downstream repo's cases)."""
-    # not at the top: tak.testing.target.review reaches this file through tak.testing.acceptance
-    from tak.testing.target import review
-    fs = review.case_findings(ws).get(uid)
-    if fs is None:
-        return [f"unknown acceptance unit {uid}"]
-    by_fn = {f["function"]: f for f in fs}
-    probs, got = [], set()
-    for c in mine:
-        r = c.get("review")
-        fn = r.get("function") if isinstance(r, dict) else None
-        if fn not in by_fn:
-            probs.append(f"{c['id']}: give \"review\": {{\"function\": \"<file>::<name>\"}} naming one of "
-                         f"{', '.join(sorted(by_fn)[:8])}")
-            continue
-        got.add(fn)
-        name = fn.partition("::")[2].rpartition("::")[2].rpartition(".")[2]
-        refs = c.get("from")
-        if not (isinstance(refs, list) and refs and all(isinstance(x, str) for x in refs)):
-            probs.append(f"{c['id']}: give \"from\": [\"<file>:<line>\", ...], the lines of the source where "
-                         f"`{name}` is defined or called on the path the input takes")
-        else:
-            probs += [f"{c['id']}: `from`: {p}" for x in refs if (p := evidence.problem(ws, x, root=ws.source,
-                                                                                         contains=[name]))][:5]
-    notes = read_json(api_notes_path(ws, uid), default={})
-    notes = notes if isinstance(notes, dict) else {}
-    probs += [f"{fn}: no case with \"review\": {{\"function\": \"{fn}\"}}: write one that runs this input: "
-              f"{f['input']!r}, or why it cannot be run in {api_notes_path(ws, uid)} as {{\"{fn}\": \"<why>\"}}"
-              for fn, f in by_fn.items() if fn not in got and len(str(notes.get(fn) or "").strip()) < 20]
-    return probs
 
 
 def _api_unit_problems(ws: Workspace, uid: str, mine: list[dict], tree) -> list[str]:
@@ -544,7 +505,7 @@ def unmet(ws: Workspace) -> dict[str, dict]:
 
 
 def waiting_for_human(ws: Workspace) -> bool:
-    """The tests phase stops for a human: needs not met, or mining downstream repos failed (and neither skipped)."""
+    """The run stops for a human before the new code is written: needs not met, or mining downstream repos failed (and neither skipped)."""
     s = skips(ws)
     if s.get("all"):
         return False

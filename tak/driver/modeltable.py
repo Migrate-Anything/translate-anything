@@ -13,13 +13,11 @@ from tak.driver.programs import harness
 from tak.run.models import (
     DEFAULT_MODELS,
     DISPATCHED,
-    SMALL_LEAF_PHASES,
     driver_effort,
     model_map,
     named,
     pick,
     resolve,
-    small_leaf,
     user_models,
 )
 
@@ -33,10 +31,6 @@ def table(ws) -> list[dict]:
     models = merge(DEFAULT_MODELS, user)
     if esc := models.get("escalate"):
         rows.append({"phase": "*", "agent": f"retry after {esc.get('after_attempts', 1)} tries", **pick(esc)})
-    if sl := small_leaf(user, DEFAULT_MODELS):
-        for p in SMALL_LEAF_PHASES:
-            rows.append({"phase": p, "agent": f"implementer, units <= {sl.get('max_tokens', 0)} tokens",
-                         **resolve(user, p, "implementer", base=DEFAULT_MODELS, size=0)})
     card = harness.of(ws)
     rows = [named(ws, r, card) for r in rows]
     mp = model_map(ws)

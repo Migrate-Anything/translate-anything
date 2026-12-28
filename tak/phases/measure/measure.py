@@ -8,13 +8,12 @@ of its own, and decides when the measure is good enough. tak decides none of tha
 same for every repo: an answer of the measure comes from the old code, recorded by tak's own commands (the hook
 denies a file tool on the answer files and on tak's records: tak/core/owned.py).
 
-The master is sent twice, because the measure has two halves that can be built at two times:
-- EARLY (dispatch phase `measure`): what the old code alone gives (the source side of the differential test, the
-  acceptance cases and their answers, a kept suite's baseline). It works beside the phases that plan and write the
-  new code (tak/driver/side.py), and writes nothing in the target: a file there breaks the build of the agents
-  writing it.
-- LATE (dispatch phase `tests`): what needs the new code (the target side of the differential test, the translated
-  tests, a kept suite's target half), and whatever the early send left undone.
+The master is sent once (EARLY, dispatch phase `measure`), for what the old code alone gives (the source side of the
+differential test, the acceptance cases and their answers, a kept suite's baseline). It works beside the phases that
+plan the new code (tak/driver/side.py), and writes nothing in the target: a file there breaks the build of the agents
+writing it. What needs the new code (LATE: the target side of the differential test, the translated tests, a kept
+suite's target half), and whatever this send left undone, is built by the agent that writes the code
+(tak/phases/measure/lead.py), or by agents of its team. The receipts of all the parts are those of the phase `tests`.
 
 The master takes the place of a chain of steps fixed by rules (a lister, the first writing, four lanes with their
 own reviewers, judges and one send-back each), started only once the new code was written: the steps that read only
@@ -24,21 +23,18 @@ the old code waited for the new code, and many of the chain's dispatches held on
 brief of the unit that wrote it in the chain: `tak brief tests <unit>`), the command that checks or records it, and
 whether it is in place (the receipt that command writes). The master's brief lists them (tak/phases/measure/brief_measure.py).
 
-What tak measures itself, once, when the late master hands in (`measured`, the check of the LATE send): the
-runner's own list of the translated tests against each unit's map of source cases (tak/testing/translated/testmap.py
-`verify_confirm`), what the differential test never reaches (tak/testing/diff/reach.py), and the coverage of the
-acceptance cases (tak/testing/acceptance/checks.py). In the chain each was a step of its own with one send-back to
-the unit it named. Here the master is still in its session when it runs its check: the first time something is
-found the check fails and prints it, the master fixes what it agrees with and writes a line of `left.md` for what
-it leaves, and runs the check again. That is the one time: found again, it is advice and one line of the warnings
-book at the end of the phase (tak/phases/measure/step_measure.py), and no agent is sent for it. A master left to
-itself may run none of these measures.
+What tak measures itself (`measured`), once, when the agent that writes the code hands in: the runner's own list of
+the translated tests against each unit's map of source cases (tak/testing/translated/testmap.py `verify_confirm`),
+what the differential test never reaches (tak/testing/diff/reach.py), and the coverage of the acceptance cases
+(tak/testing/acceptance/checks.py). At the top of a repo split in modules, whose measure is the acceptance cases
+alone, this master's own check runs them. The first time something is found the check fails and prints it, while the
+agent is still in its session; found again, it is advice and one line of the warnings book, and no agent is sent.
 
 What the master hands in (its check, `verify`):
 - `left.md` in its scratch folder: one line for each part that is not in place, the part's key and why.
 - `status.md` in its scratch folder, kept as it works: what the agent sent after it starts from.
-  The check copies both to `.tak/measure/<phase>/` (the scratch folder goes when the unit passes, and the late send
-  reads what the early one wrote).
+  The check copies both to `.tak/measure/<phase>/` (the scratch folder goes when the unit passes, and the agent that
+  writes the code reads them).
 - its words (`tak say`), as every unit.
 
 Not covered: the master's sub agents have no record of their own (as a fix loop's master's: tak/phases/common/master.py);
@@ -61,7 +57,6 @@ from tak.run.ws import Workspace
 from tak.source.analyze import keptbook
 from tak.testing import acceptance
 from tak.testing.diff import reach, sourceside
-from tak.testing.target import review
 from tak.testing.translated import sourcelist as SL
 from tak.testing.translated import testcmd, testmap, tests, testunits
 
@@ -70,14 +65,14 @@ KIND = master.KIND
 LEFT, STATUS = master.LEFT, master.STATUS
 EARLY, LATE = "measure", "tests"
 RECORD = "acc.record"       # the part "the acceptance cases' answers are recorded": no unit's, a command's
-FOUND = "found.json"        # what tak's own measures found when the late master handed in: {told: [...], at}
+FOUND = "found.json"        # what tak's own measures found when an agent handed in: {told: [...], at}
 FOUND_SHOWN = 30            # findings printed one by one by the check and in a brief
 
 
 @dataclass(frozen=True)
 class Part:
     """One part of the measure."""
-    key: str                # the name a line of `left.md` says it by (a unit id of the tests phase, or RECORD)
+    key: str                # the name a line of `left.md` says it by (a unit id of `tak brief tests`, or RECORD)
     what: str               # in a few words
     done: bool              # in place: the receipt of its command is ok
     old: bool               # the old code alone gives it
@@ -88,11 +83,10 @@ class Part:
 MINE = "acc.mine"           # the part "repos that use the library are found": a command's (acceptance.mining=true)
 
 
-def _acceptance(ws: Workspace, late: bool) -> list[Part]:
+def _acceptance(ws: Workspace) -> list[Part]:
     """The acceptance cases: the features first, then the groups of cases the features name (none before the
     features are written; a library's API modules by groups, and with config `acceptance.mining` the repos that use
-    it), the how-to of the needs a person must meet, then the answers. `late`: also the cases made from what the
-    code review found (they name functions of the new code)."""
+    it), the how-to of the needs a person must meet, then the answers."""
     base, checks_ = acceptance.base, acceptance.checks
     kind = base.detect_kind(ws)
     if kind == "off":
@@ -112,8 +106,6 @@ def _acceptance(ws: Workspace, late: bool) -> list[Part]:
                             "again: it names the next repos to write cases from)", bool(st.get("ok")), True,
                             page=False, check="acceptance mine"))
             units += list(acceptance.mining.repos(ws))
-    if late:
-        units += list(review.case_findings(ws))
     out += [Part(u, f"the acceptance cases of `{u}`", ws.is_done(LATE, u), True) for u in units]
     cases = base.load_cases(ws)
     if cases and not ws.config.get("yolo") and checks_.unmet(ws):
@@ -146,7 +138,7 @@ LISTING = "source_list"     # the part "the source's runner lists its tests": a 
 
 
 def _listing(ws: Workspace) -> list[Part]:
-    """Before the list of the tests to translate is written (tak writes it once, when the tests phase starts): what
+    """Before the list of the tests to translate is written (tak writes it once, before the agent that writes the code is sent): what
     each source test file is (it holds tests, it is a helper, it needs no translation), which only an agent can say.
     The list of units follows it. Read from the old code alone; with none, each test file is a unit of its own."""
     if testunits.inventory_path(ws).exists() or not testunits.candidate_files(ws):
@@ -181,12 +173,12 @@ def _translations(ws: Workspace) -> list[Part]:
 
 def parts(ws: Workspace, phase: str) -> list[Part]:
     """What the measure of this run is made of, as far as it can be told now. EARLY: the parts the old code alone
-    gives. LATE: all of them (a part the early send left is the late one's too)."""
+    gives. LATE: all of them."""
     if split_top(ws):       # the top of a repo split in modules: the whole repo's acceptance cases and kept suites
-        return _acceptance(ws, False) + _kept(ws, old=True)        # (each module has its own difftest and tests)
+        return _acceptance(ws) + _kept(ws, old=True)        # (each module has its own difftest and tests)
     out = [Part(sourceside.UNIT, "the differential test, its source side: how the old program is built and run, "
                 "the programs, the cases, the corpus", ws.is_done(LATE, sourceside.UNIT), True)]
-    out += _acceptance(ws, phase == LATE) + _kept(ws, old=True) + _listing(ws)
+    out += _acceptance(ws) + _kept(ws, old=True) + _listing(ws)
     if phase != LATE:
         return out
     return [*out, Part(sourceside.TARGET_UNIT, "the differential test, its target side: how the new program is "
@@ -282,23 +274,17 @@ def measured(ws: Workspace) -> tuple[list[Finding], dict[str, str]]:
     return out, off
 
 
-def last_send(ws: Workspace, phase: str) -> bool:
-    """Is `phase` the last send of this workspace's master: the late one; at the top of a repo split in modules the
-    early one, the only one it has (the modules have the tests phases)."""
-    return phase == LATE or split_top(ws)
-
-
-def found_path(ws: Workspace, phase: str = LATE) -> Path:
+def found_path(ws: Workspace, phase: str) -> Path:
     return home(ws, phase) / FOUND
 
 
-def told(ws: Workspace, phase: str = LATE) -> list[dict] | None:
+def told(ws: Workspace, phase: str) -> list[dict] | None:
     """What the master was told tak found, the one time it is said (None: nothing was said yet)."""
     rec = read_json(found_path(ws, phase), default={})
     return list(rec["told"] or []) if isinstance(rec, dict) and "told" in rec else None
 
 
-def found(ws: Workspace, phase: str = LATE) -> list[dict]:
+def found(ws: Workspace, phase: str) -> list[dict]:
     """What tak's measures still found at the master's last check: [{id, text, kind, unit}]."""
     return list((ws.receipt(phase, UID) or {}).get("found") or [])
 
@@ -307,7 +293,7 @@ def verify(ws: Workspace, phase: str, uid: str = UID) -> dict:
     """`tak verify master <phase>` of a measure's master: can the next step read what it hands in. It builds and
     judges no part: each part's own command did, when the master ran it. `left.md` is copied from the master's
     scratch folder each time it is there. Failing: parts are not in place and no `left.md` says anything of them. A
-    part with no line of its own is advice. The check of the master's last send (`last_send`) then runs tak's own
+    part with no line of its own is advice. At the top of a repo split in modules the check then runs tak's own
     measures of the measure (`measured`): what they find fails it once, with the findings printed; after that they
     are advice."""
     keys = [p.key for p in todo(ws, phase)]
@@ -320,7 +306,7 @@ def verify(ws: Workspace, phase: str, uid: str = UID) -> dict:
         lambda miss, src: (f"{len(miss)} parts of the measure that are not in place have no line in `{src}`: "
                            + master.some(miss)))
     extra = {}
-    if last_send(ws, phase):
+    if split_top(ws):
         fs, off = measured(ws)
         extra = {"found": [vars(f) for f in fs], **({"not_measured": off} if off else {})}
         shown = "\n".join(f"- `{f.id}`: {f.text}" for f in fs[:FOUND_SHOWN]) \

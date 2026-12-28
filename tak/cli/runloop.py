@@ -237,7 +237,9 @@ def loop(root, *, nxt: Callable | None = None, step: Callable | None = None,
         first = False
         if a.get("action") != "job":
             return a
-        step(ws, root, tell)
+        # the answer may have opened another part of the run (the first module after the analysis, the next one after
+        # a module that is done): the job is in the book of the part that is current now, not of the one asked
+        step(Workspace.locate(str(root)).current(), root, tell)
         ws = Workspace.locate(str(root)).current()
         rec = job.status(ws)
         if rec["status"] in WAITING:

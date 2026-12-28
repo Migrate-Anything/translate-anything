@@ -1,0 +1,59 @@
+{
+ "info": {
+  "model_stats": {
+   "instance_cost": 0.0,
+   "api_calls": 1
+  },
+  "mini_version": "3.1.0",
+  "exit_status": "",
+  "submission": "",
+  "context": {
+   "start": 2,
+   "n_compactions": 0
+  }
+ },
+ "messages": [
+  {
+   "role": "system",
+   "content": "You are a helpful assistant that can interact with a computer."
+  },
+  {
+   "role": "user",
+   "content": "Please solve this issue: Run the command 'echo start', then the command 'sleep 120', then submit.\n\nYou can execute bash commands and edit files to implement the..."
+  },
+  {
+   "role": "assistant",
+   "content": "I will run the command `echo start` as requested.",
+   "extra": {
+    "actions": [
+     {
+      "command": "echo start",
+      "tool_call_id": "call_11927573459267609618"
+     }
+    ],
+    "cost": 0.0,
+    "response": {
+     "model": "gemini-3.8-flash",
+     "object": "chat.completion",
+     "usage": {
+      "completion_tokens": 27,
+      "prompt_tokens": 840,
+      "total_tokens": 1170,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+     }
+    }
+   }
+  },
+  {
+   "role": "tool",
+   "content": "{\n  \"returncode\": 0,\n  \"output\": \"start\\n\"\n}",
+   "tool_call_id": "call_11927573459267609618",
+   "extra": {
+    "returncode": 0,
+    "exception_info": ""
+   }
+  }
+ ],
+ "trajectory_format": "mini-swe-agent-1.1"
+}

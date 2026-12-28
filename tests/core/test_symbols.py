@@ -84,7 +84,6 @@ def rws(tmp_path):
 
 @needs_cargo
 def test_rust_items_come_from_rustdoc_not_the_regex(rws):
-    from tak.testing.target.review import fn_body_lines
     from tak.testing.target.symbols import defines
     d = Defs(rws)
     assert d.by == "symbols"
@@ -102,14 +101,10 @@ def test_rust_items_come_from_rustdoc_not_the_regex(rws):
     b, = d.items("src/lib.rs", "B::fmt")
     assert (a["parent"], b["parent"]) == ("A", "B")
     assert d.body(b) == (2, True) and d.body(a) == (5, False)       # a comment is no code
-    assert fn_body_lines(rws, "src/lib.rs", "B::fmt", d) == 2
-    assert fn_body_lines(rws, "src/lib.rs", "A::fmt", d) == 5
-    assert fn_body_lines(rws, "src/lib.rs", "fmt", d) == 5          # no type: the longest, as before
     assert d.body(d.items("src/lib.rs", "empty")[0]) == (1, True)
     assert d.body(d.items("src/lib.rs", "made")[0])[1] is None       # a macro's call has no body of its own
     # `mod gen;`: the module is defined in its own file and in the file that declares it
     assert defines(rws, "src/lib.rs", "gen", d) and defines(rws, "src/gen.rs", "gen", d)
-    assert fn_body_lines(rws, "src/gen.rs", "gen", d) == 3             # the function, not the module of that name
     # a file the crate does not compile: the parser, and the receipt says which files
     assert defines(rws, "src/orphan.rs", "orphan", d)
     assert d.receipt() == {"defs_by": "symbols", "defs_by_syntax": ["src/orphan.rs"]}
@@ -178,7 +173,6 @@ def gws(tmp_path):
 
 @needs_go
 def test_go_items_come_from_go_ast(gws):
-    from tak.testing.target.review import fn_body_lines
     from tak.testing.target.symbols import defines
     d = Defs(gws)
     assert d.by == "symbols", d.by
@@ -188,7 +182,6 @@ def test_go_items_come_from_go_ast(gws):
     a, = d.items("calc/calc.go", "A.Close")
     b, = d.items("calc/calc.go", "B.Close")
     assert d.body(b)[1] is True and d.body(a)[1] is False
-    assert fn_body_lines(gws, "calc/calc.go", "B.Close", d) == 2
     assert {i["parent"] for i in d.items("calc/calc.go", "Name")} == {"A"}
     assert defines(gws, "calc/calc_test.go", "TestUse", d)            # test files are read too
     # a file go/ast cannot read: the parser reads what it can (not `Broken(`, whose signature never closes)

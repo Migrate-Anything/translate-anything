@@ -96,8 +96,8 @@ TAK uses [CodeWiki](https://github.com/FSoft-AI4Code/CodeWiki) to extract initia
 
 1. **Repo Understanding & Reference Oracle** — Classifies every file's role (`migrate`, `test`, `boundary`, `materials`, `vendored`, etc.), extracts hierarchical module documentation (*D*) via [CodeWiki](https://github.com/FSoft-AI4Code/CodeWiki), resolves every third-party dependency (`target lib mapping` or build-verified `custom wrapper`), and records repeatable ground-truth I/O from the original program (dropping flaky runs) into a locked **Read-only Test Oracle** (*O*).
 2. **Hierarchical Planning (Doc-IR: *D → C*)** — Compiles the module docs top-down with bounded planners into a structured target architecture plan (*C*), locking shared type/API contracts, dependency mappings, and exclusive file ownership for each work unit.
-3. **Target Implementation** — Builds a compilable typed scaffold first, then runs parallel implementer and integrator workers in **bounded context** (each seeing only its own source, doc, unit plan, and required interfaces), followed by automated code reviewers checking for missing or stubbed logic.
-4. **Verification & Delivery** — Generates multi-layer checks (translated/kept source test suites, differential tests against *O*, and end-to-end acceptance tests) and runs a guarded **Verify & Repair Loop** that routes failures back to owning units via *C* while keeping *O*, the source repo, and `.git` history frozen. Optionally integrates the result directly back into the original repository with `--deliver` and emits `REPORT.md` + `.tak/runlog.json`.
+3. **Target Implementation** — Builds a compilable typed scaffold first, then hands the code to one **lead agent** that owns it end to end. The lead writes what holds the parts together and gives the rest to a team of agents working in parallel, each in **bounded context** (its piece of work, the unit plans it covers, and the repositories). TAK starts, logs, and prices every team member and counts the stub bodies still left.
+4. **Verification & Delivery** — Generates multi-layer checks (translated/kept source test suites, differential tests against *O*, and end-to-end acceptance tests) and runs a guarded **Verify & Repair Loop** in which the same lead measures, fixes, and measures again. The recorded answers in *O* come only from the original program, and the source repo and `.git` history stay locked. The lead decides when to stop; TAK then checks the code itself and reports the run as not finished if the build, a stub, or a failing case says so. Optionally integrates the result directly back into the original repository with `--deliver` and emits `REPORT.md` + `.tak/runlog.json`.
 
 For full design details, ablations, and failure analyses, see the [paper](https://arxiv.org/pdf/2605.14634).
 
@@ -112,7 +112,7 @@ For full design details, ablations, and failure analyses, see the [paper](https:
 | Python ≥ 3.11 | `tak` orchestrator | `python3 --version` |
 | [`tree-sitter`](https://tree-sitter.github.io/) + language pack | AST imports, symbols, tests, and items *(optional; speeds up analysis)* | `python3 -c 'import tree_sitter_language_pack'` |
 | [CodeWiki](https://github.com/FSoft-AI4Code/CodeWiki) | Source Doc-IR generation | `codewiki --version` |
-| `claude` or `codex` CLI (logged in) | Agent harness runtime | `claude --version` / `codex --version` |
+| `claude` or `codex` CLI (logged in), or `mini` ([mini-swe-agent](https://github.com/SWE-agent/mini-swe-agent)) | Agent harness runtime | `claude --version` / `codex --version` / `mini --help` |
 | Target toolchain (e.g., Rust: `cargo`, `cargo-nextest`) | Build & test the migrated repo | `cargo nextest --version` |
 | [`tokei`](https://github.com/XAMPPRocky/tokei) *(optional)* | Source/target LOC counts in `REPORT.md` | `tokei --version` |
 
@@ -181,6 +181,8 @@ scripts/translate.sh /path/to/repo /path/to/repo-rust --pair python-rust --yolo
 scripts/translate.sh /path/to/repo /path/to/repo-rust --pair python-rust --harness codex --yolo
 ```
 
+To run on any model [litellm](https://github.com/BerriAI/litellm) can call, use `--harness mini-swe-agent` ([setup](docs/configuration.md#mini-swe-agent-notes)).
+
 Every run is **resumable**: re-running the same command picks up from the last verified receipt. `--pair` sets the primary source/target pair, while **mixed-language repositories** (e.g., C + assembly, Python + C extensions, JS + TS) are handled automatically. Useful flags:
 - `--spec FILE` — attach custom migration rules (e.g., *"export the C ABI of libyaml"*).
 - `--deliver contract.toml` — place the migrated code back into the original repository, replacing old sources and verifying the original build & install artifacts ([Delivery Guide](docs/delivery-and-acceptance.md)).
@@ -200,9 +202,9 @@ Every run is **resumable**: re-running the same command picks up from the last v
 
 ### Key Capabilities
 
-- **Multi-Harness Support:** Works natively with **Claude Code** and **Codex**, plus custom models behind Anthropic-compatible gateways (`models.map` + `models.compact_window`), and is extensible to any agent CLI via declarative `harness.toml` cards.
-- **Three-Layer Guard:** Protects frozen verification suites, source repositories, and target `.git` history via `hooks/guard.py`, OS write-bit locking on `.git`, and post-dispatch snapshot restoration.
-- **Tiered Model Routing & Telemetry:** Routes high-leverage phases to `strong`, mechanical/small units to `mid`, automatically escalates retries to `strong`, and writes full token/cost/pass-rate telemetry to `REPORT.md` and `.tak/runlog.json`.
+- **Multi-Harness Support:** Works natively with **Claude Code** and **Codex**, runs headless on **mini-swe-agent** with any litellm model, supports custom models behind Anthropic-compatible gateways (`models.map` + `models.compact_window`), and is extensible to any agent CLI via declarative `harness.toml` cards.
+- **Three-Layer Guard:** Protects the recorded test oracle, frozen decisions, source repositories, and target `.git` history via `hooks/guard.py`, OS write-bit locking on `.git`, and post-dispatch snapshot restoration.
+- **Tiered Model Routing & Telemetry:** Routes high-leverage phases to `strong`, mechanical units to `mid`, automatically escalates retries to `strong`, and writes full token/cost/pass-rate telemetry to `REPORT.md` and `.tak/runlog.json`.
 - **Drop-in Delivery & Acceptance Testing:** Verifies both original build/install parity (`--deliver`) and real end-user workflows (exact or LLM-judged acceptance cases, with isolated `.tak/secrets.env` handling).
 - **Zero Hardcoded Language Logic:** All language syntax, diagnostics, test parsers, package readers, and cross-language FFI faces live declaratively under `profiles/`.
 
@@ -212,7 +214,7 @@ Every run is **resumable**: re-running the same command picks up from the last v
 
 | Guide | What It Covers |
 |---|---|
-| [Configuration, Harnesses & Models](docs/configuration.md) | Claude Code vs. Codex, `tak doctor`, `--yolo` auto-install, headless recovery, tiered models, custom gateways, `runlog.json` |
+| [Configuration, Harnesses & Models](docs/configuration.md) | Claude Code, Codex, and mini-swe-agent, `tak doctor`, `--yolo` auto-install, headless recovery, tiered models, custom gateways, `runlog.json` |
 | [Guard, Safety & Isolation](docs/guard-and-safety.md) | Pre-tool hook, `.git` history lock, post-dispatch restore, source lock, background jobs, human review checkpoints |
 | [Delivery & Acceptance Tests](docs/delivery-and-acceptance.md) | In-place `--deliver` contracts (`DELIVER.toml`), build/ABI parity verification, acceptance cases & `secrets.env` |
 | [Adding Languages & Contributing](docs/adding-languages.md) | Adding source/target profiles, `syntax.scm`, bridges, FFI faces, `tak verify target`, running `pytest` & plugin validation |

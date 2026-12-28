@@ -445,7 +445,8 @@ def frozen(ws):
 def test_verify_dependency_rules(pyws):
     from helpers.flow import plan, write
 
-    from tak.phases.build.verify import verify_implement
+    from tak.phases.build.verify import dep_problems
+    from tak.units.plan import build_units
     ws = pyws
     frozen(ws)
     plan(ws, "ROOT", {"target_module": "", "integration_files": ["Cargo.toml"], "extra_packages": ["thiserror"]})
@@ -458,13 +459,17 @@ def test_verify_dependency_rules(pyws):
                             'thiserror = "1"\nreqwest = "0.12"\nlocal = { path = "local" }\n')
     write(ws, "src/config.rs", "pub fn load() { let v: u8 = serde_yaml::from_str(\"1\").unwrap(); }\n")
     write(ws, "src/compat/yaml.rs", "pub fn parse(s: &str) { let _ = serde_yaml::from_str::<u8>(s); }\n")
-    r = verify_implement(ws, "int.ROOT")
-    assert any("reqwest" in e for e in r["errors"]) and not any("thiserror" in e or "local" in e for e in r["errors"])
-    r = verify_implement(ws, "Config")
-    assert any("uses crate 'serde_yaml' directly" in e for e in r["errors"])
-    r = verify_implement(ws, "deps.PyYAML")
-    assert not any("serde_yaml" in e for e in r["errors"])
-    b = main_brief(ws, "deps.PyYAML", phase="implement")[0]
+    units = {u.id: u for u in build_units(ws, moduletree.tree(ws))}
+
+    def problems(uid):
+        return dep_problems(ws, units[uid])
+    r = problems("int.ROOT")
+    assert any("reqwest" in e for e in r) and not any("thiserror" in e or "local" in e for e in r)
+    r = problems("Config")
+    assert any("uses crate 'serde_yaml' directly" in e for e in r)
+    r = problems("deps.PyYAML")
+    assert not any("serde_yaml" in e for e in r)
+    b = main_brief(ws, "deps.PyYAML", phase="plan")[0]
     assert "dependency FACADE" in b and "recorded.json" in b
     # probe tests: one unit per facade with recorded probes, failures routed back to the facade
     from tak.testing.translated import testunits

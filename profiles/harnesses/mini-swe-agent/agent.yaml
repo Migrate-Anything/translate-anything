@@ -1,0 +1,66 @@
+# The words an agent of mini-swe-agent gets around its task (harness.toml beside this file gives the settings). The
+# program needs all four: it has no words of its own once a settings file is given.
+#
+# The task ({{task}}) is the one every agent of a run gets, whatever its program (tak/driver/task.py). What stands
+# below it is only what this program asks of an agent and the task cannot know:
+# - a reply with no command is a mistake here, where other programs take it for the end of the work;
+# - a session ends on one command, whose first line of output is a fixed word. The task's last step hands the result in
+#   and says to end with one line: here that line is this command;
+# - what the agent sees of a command's output. The program's own settings cut it at 10,000 characters; the kit's
+#   briefs are made for a shell tool that cuts at 30,000 (tak/phases/common/size.py CUT), so the cut is there. The
+#   shell (tak_mini_shell.py) keeps no more than those two ends, and the output's whole length (`total_chars`).
+agent:
+  system_template: |
+    You are a helpful assistant that can interact with a computer.
+  instance_template: |
+    {{task}}
+
+    ## How you work here
+
+    Your one tool is `bash`: it runs a shell command on this machine. You read and write files with it too.
+
+    - Every reply calls `bash` at least once. A reply without a call is an error.
+    - Every command runs in a new shell: a `cd` or a variable you set is gone in the next command.
+    - Of an output over 30,000 characters you see the first and the last 15,000. To read all of it, write it to a file and
+      print the file in parts.
+    - To end your session, run this command alone, not joined to another: `echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT`.
+      Run it where the task says to end with one line, after you handed in your result: nothing can be done after it.
+model:
+  observation_template: |
+    {%- if output.output | length <= 30000 -%}
+    {
+      "returncode": {{ output.returncode }},
+      "output": {{ output.output | tojson }}
+      {%- if output.exception_info %}, "exception_info": {{ output.exception_info | tojson }}{% endif %}
+    }
+    {%- else -%}
+    {
+      "returncode": {{ output.returncode }},
+      "output_head": {{ output.output[:15000] | tojson }},
+      "output_tail": {{ output.output[-15000:] | tojson }},
+      "elided_chars": {{ output.total_chars | default(output.output | length) - 30000 }},
+      "warning": "Output too long: its middle is left out."
+      {%- if output.exception_info %}, "exception_info": {{ output.exception_info | tojson }}{% endif %}
+    }
+    {%- endif -%}
+  format_error_template: |
+    {% if finish_reason is defined and (finish_reason == "length" or (finish_reason == "tool_calls" and not has_tool_calls)) -%}
+    Your last reply reached the output limit (finish_reason={{ finish_reason }}) before it called `bash`, so it was cut off. Write less in one reply, and end it with a call of `bash`.
+    {%- else -%}
+    Your last reply was not a correct call of `bash`:
+
+    <error>
+    {{error}}
+    </error>
+
+    Every reply calls the tool `bash` with the argument {"command": "<your command>"}. If your work is done and your result is handed in, end your session: run `echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT` alone.
+    {%- endif %}
+  model_kwargs:
+    drop_params: true
+environment:
+  env:
+    PAGER: cat
+    MANPAGER: cat
+    LESS: -R
+    PIP_PROGRESS_BAR: 'off'
+    TQDM_DISABLE: '1'

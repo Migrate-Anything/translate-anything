@@ -60,7 +60,7 @@ from tak.units.plan import dropped as plan_dropped
 
 NONE_KINDS = ("na", "not_a_test")
 WHY_MIN = 10
-CONFIRM = "confirm"             # the tests phase's unit that checks every map once the tests build (after the gate)
+CONFIRM = "confirm"             # the part of the measure that checks every map once the tests build (after the gate)
 WAIT = "wait_gate"              # a unit whose files did not build when it was checked: the confirm step checks it
 RUNNER = "runner"               # a unit's tests checked against the runner's list
 NAMES = "names"                 # a target with no list of its tests: each target name defined in the unit's files

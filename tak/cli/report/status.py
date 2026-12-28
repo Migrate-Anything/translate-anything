@@ -17,6 +17,7 @@ from tak.phases.common import master
 from tak.phases.common.reviews import pending_review
 from tak.phases.finish import matcheck
 from tak.phases.machine import stopped_after
+from tak.phases.measure import lead
 from tak.phases.measure.loops import TESTFIX
 from tak.phases.modules.loops import WIREFIX
 from tak.run import modulesjson, trust
@@ -61,7 +62,6 @@ def status(ws: Workspace, advice: bool = False) -> dict:
             us = build_units(ws, tree)
             out["units"] = len(us)
             out["scaffold"] = dict(_receipts(ws, "scaffold"))
-            out["implement"] = {"total": len(us), **_receipts(ws, "implement")}
             if advice:
                 out["advice"] = verify.code_advice(ws)
         except Exception as e:   # plan incomplete / conflicts  # noqa: BLE001
@@ -96,6 +96,8 @@ def status(ws: Workspace, advice: bool = False) -> dict:
         out["deliver"] = d
     if its := interruptions(ws):
         out["interruptions"] = its
+    if why := lead.unfinished(ws):          # one agent owned the writing of the code, and it ended before it was done
+        out["not_finished"] = why
     if ds := deaths(ws):
         out["agent_deaths"] = ds
     out["models"] = table(ws)

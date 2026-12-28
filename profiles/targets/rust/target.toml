@@ -160,7 +160,7 @@ tests = [
   { path = "probe/probe", name = "tests::inner", status = "pass" },     # a lib's own test: its binary is named apart
 ]
 stub = { fn_file = "src/stubs.rs", string_file = "src/stub_str.rs", fn = '''pub fn f() -> i32 {
-    {marker})
+    {marker}) // tak: todo
 }
 ''', string = '''// {marker})
 pub const S: &str = "{marker})";

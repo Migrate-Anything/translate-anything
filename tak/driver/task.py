@@ -24,6 +24,11 @@ from tak.run.ws import Workspace
 HOLE = re.compile(r"\{([a-z]+)\}")
 UNIT_HOLES = ("id", "kind", "agent")             # from the unit; the others are the run's (`run_values`)
 
+THREE_TRIES = "If after three honest attempts it still fails, stop and report the blockers (step 6)."
+# For an agent that leads a team: its verify command is the end of the whole program, and fails for as long as the
+# work takes. Told to stop after three tries, it would hand in a program half written.
+WHILE_BETTER = ("It is expected to fail many times before that: go on while you can make anything better (your brief "
+                "says when to stop).")
 LINES = (
     # No error behind it. The agent files are one per tool set and do not say which job this is, so the first line
     # does.
@@ -51,8 +56,7 @@ LINES = (
      "aside if only a part, and one sentence why. List only a note that is wrong for your work: a note that is right "
      "but does not bear on your work (it is about files or a step that are not yours) is not listed."),
     ("4. The verify command says whether the next step can read your answer, and runs the measures (the build, the "
-     'tests against the old code). Iterate until it prints "ok": true. If after three honest attempts it still '
-     "fails, stop and report the blockers (step 6)."),
+     'tests against the old code). Iterate until it prints "ok": true. ' + THREE_TRIES),
     # Many checks were rules of the kit (a draft to match, a marker, a reason long enough), wrong on a repo their
     # author never saw, and they failed the answer: they became advice that never fails it. "with the
     # advice's `[id]`": advice set aside was booked under the agent's own words, such as
@@ -102,15 +106,15 @@ def run_values(ws: Workspace, phase: str) -> dict[str, str]:
     return {"phase": phase, "pair": ws.state["pair"], "ws": str(ws.root), "kit": str(PLUGIN_ROOT)}
 
 
-def fill(run: dict, unit: dict) -> str:
+def fill(run: dict, unit: dict, words: str = TEXT) -> str:
     """TEXT for one unit: `run` as `run_values` gives it, `unit` with its `id`, `kind` and `agent` (the role)."""
     v = {**run, **{k: unit.get(k) for k in UNIT_HOLES}}
-    return HOLE.sub(lambda m: v[m[1]] if isinstance(v.get(m[1]), str) else m[0], TEXT)
+    return HOLE.sub(lambda m: v[m[1]] if isinstance(v.get(m[1]), str) else m[0], words)
 
 
 def text(ws: Workspace, phase: str, unit: dict) -> str:
     """The task of one unit of a dispatch phase of this run, for whatever starts its agent."""
-    return fill(run_values(ws, phase), unit)
+    return fill(run_values(ws, phase), unit, TEXT.replace(THREE_TRIES, WHILE_BETTER) if unit.get("team") else TEXT)
 
 
 def for_script(ws: Workspace, phase: str) -> dict:

@@ -10,10 +10,9 @@ that writes it. For who changes this code:
   changed `normalize` or `compare` runs nothing; a run the time cap cut stays cut until the run or the cap changes;
   a change of the old side (difftest.side_key) empties the store.
 - Silent runs are judged only for a source side written for the measure (tak/testing/diff/sourceside.py `glue`):
-  such a program with a silent run goes back with the inputs, in the tries (`problems`), then a warning line
-  (`tests.source_side_silent`) and REPORT. Not covered there: a source side that answers some of the requests of one
-  input (188 lines of 192: tak does not know a request from a line); a program that hangs while its input stays
-  open (tak closes it).
+  such a program with a silent run goes back with the inputs (`problems`), and REPORT says it. Not covered there: a
+  source side that answers some of the requests of one input (188 lines of 192: tak does not know a request from a
+  line); a program that hangs while its input stays open (tak closes it).
 - Not covered: inputs over MAX_INPUT bytes; inputs a grammar would make (only the repo's own and their byte
   variants); the budget does not cover every combination of a big matrix; a fault only three values together show
   (params come in pairs); a param the agent does not declare; a file written outside the case's folder; a program
@@ -828,7 +827,7 @@ def silent_left(ws: Workspace, rec: dict) -> list[str]:
             for p, s in silent(ws, rec).items() if not s.get("answered")]
 
 
-def problems(ws: Workspace, rec: dict, weak_too: bool) -> list[str]:
+def problems(ws: Workspace, rec: dict) -> list[str]:
     """What a recording says is wrong with the corpus (verify harness)."""
     probs = [f"corpus `{e}`: {why}" for e, why in (rec.get("input_errors") or {}).items()]
     by_e: dict[str, list] = {}
@@ -841,20 +840,19 @@ def problems(ws: Workspace, rec: dict, weak_too: bool) -> list[str]:
                          + (f"{len(bad)} did not run, e.g. {bad[0][0]}: {bad[0][1]}" if bad else
                             f"{len([i for i in rec.get('flaky') or [] if i.startswith(e + ':')])} gave two different "
                             "answers: normalize what differs between runs") + ")")
-    if weak_too:
-        probs += [checks.fail(ws, "diff.normalize", f"corpus:{e}", f"corpus `{e}`: weak: on every run with an output, "
-                              + normalize.erased_why(["output"])) if k == normalize.ERASED else
-                  f"corpus `{e}`: weak: on {WEAK_SAMPLE} of its runs the old program's answers equal those of "
-                  f"{standin.WHAT[k]}; compare what the program prints (stdout, and stderr for error cases)"
-                  for e, k in (rec.get("weak") or {}).items()]
-        probs += [f"corpus `{e}`: expect_files `{f}`: the old program wrote no such file in any of its runs (a wrong "
-                  "path? list what a run writes, in the case's folder, e.g. the file an output option names)"
-                  for e, fs in (rec.get("written") or {}).items() for f, n in fs.items() if not n]
-        probs += [f"corpus `{e}`: {c['planned'] - c['ran']} of the {c['planned']} rows of option sets x params never "
-                  f"ran inside the budget ({rec.get('planned')} runs planned, {rec.get('cut_by_time') or 0} cut by "
-                  "time): raise `corpus_budget`, or give fewer values"
-                  for e, c in (rec.get("combos") or {}).items() if c["ran"] < c["planned"]]
-        probs += silent_left(ws, rec)
+    probs += [checks.fail(ws, "diff.normalize", f"corpus:{e}", f"corpus `{e}`: weak: on every run with an output, "
+                          + normalize.erased_why(["output"])) if k == normalize.ERASED else
+              f"corpus `{e}`: weak: on {WEAK_SAMPLE} of its runs the old program's answers equal those of "
+              f"{standin.WHAT[k]}; compare what the program prints (stdout, and stderr for error cases)"
+              for e, k in (rec.get("weak") or {}).items()]
+    probs += [f"corpus `{e}`: expect_files `{f}`: the old program wrote no such file in any of its runs (a wrong "
+              "path? list what a run writes, in the case's folder, e.g. the file an output option names)"
+              for e, fs in (rec.get("written") or {}).items() for f, n in fs.items() if not n]
+    probs += [f"corpus `{e}`: {c['planned'] - c['ran']} of the {c['planned']} rows of option sets x params never "
+              f"ran inside the budget ({rec.get('planned')} runs planned, {rec.get('cut_by_time') or 0} cut by "
+              "time): raise `corpus_budget`, or give fewer values"
+              for e, c in (rec.get("combos") or {}).items() if c["ran"] < c["planned"]]
+    probs += silent_left(ws, rec)
     return probs
 
 

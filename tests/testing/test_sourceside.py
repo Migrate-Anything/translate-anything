@@ -40,7 +40,7 @@ def source_side(ws, twin=TWIN):
     """The harness as the source side's builder leaves it: the repo's own program `p`, a program `dump` whose source
     side is a twin written for the measure; no key of the target."""
     plan_calc(ws)
-    ws.set_phase("tests")
+    ws.set_phase("testfix")
     write_exe(ws.source / "tools" / "old", OLD)
     dt = difftest.dt_dir(ws)
     write_exe(dt / "twins" / "dump" / "dump.sh", OLD)
@@ -149,17 +149,6 @@ def test_a_source_side_that_says_nothing_on_an_input_goes_back_and_the_old_progr
     r = verify_harness(ws, "source")
     assert r["ok"], r["errors"]
     assert corpus.silent(ws, corpus.recorded(ws, difftest.config(ws)))["dump"]["answered"]
-    assert not [x for x in trust.lines(ws) if x.get("kind") == "tests.source_side_silent"]
-
-
-def test_a_silent_source_side_out_of_tries_is_taken_with_a_warning(ws):
-    _drops(ws)
-    for _ in range(ws.config["max_attempts"]):
-        ws.bump_attempt("tests", "difftest.source")
-    r = verify_harness(ws, "source")
-    assert r["ok"], r["errors"]
-    left = [x for x in trust.lines(ws) if x.get("kind") == "tests.source_side_silent"]
-    assert [x["unit"] for x in left] == ["difftest.source.silent"] and "program `dump`" in left[0]["errors"][0]
 
 
 def test_a_source_side_that_answers_every_input_has_no_silent_run(ws):

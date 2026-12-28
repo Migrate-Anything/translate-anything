@@ -16,7 +16,7 @@ from helpers.kept import (
     target_programs,
     write_config,
 )
-from helpers.measure import hands_in, in_place, the_builder
+from helpers.measure import in_place, the_builder
 
 from tak.boundary import design
 from tak.core.util import read_json, write_json
@@ -33,7 +33,7 @@ def to_tests(ws):
     ws.state["config"]["acceptance"] = {"kind": "off"}
     analysis(ws, ROLES, [SUITE])
     plan_calc(ws)
-    ws.set_phase("tests")
+    ws.set_phase("testfix")
     a = nxt(ws)
     the_builder(a)
     keys = [p.key for p in measure.todo(ws, "tests")]
@@ -45,33 +45,26 @@ def to_tests(ws):
 
 def test_kept_suite_flow(ws):
     root = str(ws.root)
-    to_tests(ws)
+    a = to_tests(ws)
     assert "Kept test suite `tests/`" in tak_brief(ws, "kept.tests")
     flaky = {"id": "clock", "cmd": "date +%s%N", "check": "same"}
     write_config(ws, config([flaky]))
     assert tak("verify", "kept", "kept.tests", "--ws", root) == 0       # its builder runs the suite's own check
     assert not (ws.source / "test_eval").exists()               # built in a copy, never in the source
     assert tak("kept", "baseline", "tests", "--ws", root) == 1  # a case with no steady answer: said to its builder
-    # the builder leaves it and says why; the phase then runs the baseline once more, as its last try
-    assert hands_in(ws, {"kept.tests.baseline": "the case `clock` prints the time of the run"}) == 0
-    a = nxt(ws)
-    assert a["action"] == "job" and "kept baseline tests" in a["cmd"] and "last try" in a["why"]
+    write_config(ws, config())                                  # which takes it out
+    assert tak("verify", "kept", "kept.tests", "--ws", root) == 0
     assert tak("kept", "baseline", "tests", "--ws", root) == 0
     base = read_json(keptbook.baseline_path(ws, SUITE))
-    assert len(base["cases"]) == 9 and [e["id"] for e in base["excluded"]] == ["clock"]
-    # flaky on the suite's last try: left out as unanswered, the suite still runs
-    assert base["excluded"][0]["state"] == "flaky" and base["excluded"][0]["left_out"]["kind"] == "unanswered"
+    assert len(base["cases"]) == 9 and base["excluded"] == []
     assert base["cases"]["calc3"]["stdout"] == "7\n"           # the real C program's output is the oracle
 
     # ---- round 0: one answer is wrong on the target side
     target_programs(ws, {**ANSWERS, "14/2": "8"})
     write(ws, ".fake_tests.json", json.dumps({}))
-    a = nxt(ws)
-    assert ws.state["phase"] == "testfix" and "check run 0" in a["cmd"] and "the kept suites" in a["why"]
     assert tak("check", "run", "0", "--ws", root) == 0
     res = read_json(kepttarget.results_path(ws, 0))
     assert res["total"] == 9 and res["passed"] == 8 and res["failures"][0]["id"] == "calc3"
-    a = nxt(ws)                                                 # the fix loop's one agent
     from helpers.fixloop import master_returns
 
     assert master.failing(ws, TESTFIX, 0)["failing"] == {"kept": ["kept:tests:calc3"]}
@@ -102,10 +95,7 @@ def test_a_case_that_signals_its_whole_group_does_not_kill_the_job(ws):
     usr2 = {"id": "usr2", "cmd": "kill -USR2 0; echo survived", "check": "same"}
     write_config(ws, config([usr2]))
     assert tak("verify", "kept", "kept.tests", "--ws", root) == 0
-    # its builder leaves the baseline to the phase's own run of it (a job, as the runner runs one)
-    assert hands_in(ws, {"kept.tests.baseline": "left to the phase's own run"}) == 0
-    a = nxt(ws)
-    assert a["action"] == "job" and "kept baseline tests" in a["cmd"]
+    job.offer(ws, "kept baseline tests", "test")          # as the runner runs a job
     p = subprocess.run(["setsid", sys.executable, "-m", "tak", "job", "run", "--ws", root], capture_output=True,
                        text=True, env={**os.environ, "PYTHONPATH": str(ROOT)}, timeout=600, check=False)
     assert p.returncode == 0, p.stderr[-2000:]
@@ -136,11 +126,9 @@ def test_kept_baseline_fails_is_its_builders_to_fix_and_build_error_is_routed(ws
     write_config(ws, config())           # the builder drops the cases that cannot pass
     assert tak("verify", "kept", "kept.tests", "--ws", root) == 0
     assert tak("kept", "baseline", "tests", "--ws", root) == 0  # the suite changed: its baseline, again
-    assert measure.todo(ws, "tests") == [] and hands_in(ws) == 0
+    assert measure.todo(ws, "tests") == []
     # the target side does not build: one failure, routed like any other
     write(ws, ".fake_tests.json", json.dumps({}))
-    a = nxt(ws)
-    assert "check run 0" in a["cmd"]
     assert tak("check", "run", "0", "--ws", root) == 0
     res = read_json(kepttarget.results_path(ws, 0))
     assert res["build_errors"] and res["build_errors"][0]["suite"] == "tests" and res["passed"] == 0
@@ -174,17 +162,11 @@ def test_a_case_that_passes_on_a_program_that_does_nothing_is_said_to_its_builde
     assert len(base["cases"]) == 12 and not base["excluded"]
     assert base["cases"]["quiet"]["stderr_n"] == "error: division by zero\n"
 
-    # the first cases are checked by the suite's own check; on the baseline's last try (the phase runs it once the
-    # builder is back with it not in place: tak/phases/measure/step_measure.py `_last`) weak cases are left out
+    # the first cases are checked by the suite's own check
     write_config(ws, {**config(), "cases": [runs, *config()["cases"]]})
     assert tak("verify", "kept", "kept.tests", "--ws", root) == 1
     errs = ws.receipt("tests", "kept.tests")["errors"]
     assert errs[0].startswith("case runs: weak: passes when `tinycalc` is replaced") and "A weak case" in errs[1]
-    ws.state.setdefault("tests", {})["last"] = ["kept.tests"]
-    ws.save()
-    assert tak("kept", "baseline", "tests", "--ws", root) == 0
-    rec = ws.receipt("tests", "kept.tests.baseline")
-    assert (rec["cases"], rec["weak"]) == (9, 1)
 
     # the shape: programs must be given ([] is allowed), inside the copy, and made by the build
     s = keptbook.suites(ws)[0]

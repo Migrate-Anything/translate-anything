@@ -738,7 +738,6 @@ def test_code_no_module_covers_is_roots_own(ws, monkeypatch):
     from helpers.flow import INT, plan
 
     from tak.phases.build.verify import verify_plan
-    from tak.units.plan import unit_sizes
     tree_p = ws.source_docs / "module_tree.json"
     t = json.loads(tree_p.read_text())
     del t["CLI"]                                         # src/main.c is in no module now
@@ -755,8 +754,6 @@ def test_code_no_module_covers_is_roots_own(ws, monkeypatch):
                for e in root())
     errs = root(owned_files=["calc/src/main.rs"])
     assert not any("no unit translates" in e or "split it" in e for e in errs)
-    assert unit_sizes(ws, moduletree.tree(ws))["ROOT"] == moduletree.tree(ws).own_tokens("ROOT")
-    assert "### Source files to translate (1)" in brief(ws, "implement", "ROOT")
     configure(ws, leaf_token_budget=1)                   # one file over the budget: it cannot be split by files
     assert not any("split" in e for e in root(owned_files=["calc/src/main.rs"]))
     from tak.units.plan import oversized_units
@@ -770,7 +767,7 @@ def test_units_say_the_source_files_they_translate(ws, monkeypatch):
     from tak.cli.report.reportmd import _unit_size_section
     from tak.phases.analyze.step_analyze import _docs
     from tak.phases.build.verify import verify_plan
-    from tak.units.plan import node_sources, unit_sizes
+    from tak.units.plan import node_sources
     write_json(ws.source_docs / "module_tree.json", {})               # no module tree: all code is ROOT's own
     files = ["src/eval.c", "src/lexer.c", "src/main.c", "src/parser.c"]
     monkeypatch.setattr(analyze.base, "files_with", lambda w, *roles: files)
@@ -803,12 +800,6 @@ def test_units_say_the_source_files_they_translate(ws, monkeypatch):
     assert any("more than one unit's 'sources'" in e and "src/lexer.c (ROOT__a, ROOT__b)" in e for e in errs)
     good = [unit(f.split("/")[1][:-2], [f]) for f in files] + [unit("ffi", [])]    # new code: no source file
     assert not [e for e in root(good) if "sources" in e or "split" in e or "~" in e]
-    sizes = unit_sizes(ws, moduletree.tree(ws))
-    assert sizes == {f"ROOT__{f.split('/')[1][:-2]}": t for f, t in srcs.items()}       # no size for ROOT__ffi
-    b = brief(ws, "implement", "ROOT__lexer")
-    assert "### Source files to translate (1: this unit's part of node `ROOT`)" in b and "src/lexer.c" in b
-    assert "src/parser.c" not in b
-    assert "Source files to translate: none" in brief(ws, "implement", "ROOT__ffi")
     write(ws, "calc/src/lexer.rs", "// a comment\nfn lex() {}\n\n")
     sec = "\n".join(_unit_size_section(ws))
     assert "| `ROOT__lexer` | 1 |" in sec and "| 1 |" in sec
@@ -1285,6 +1276,51 @@ def test_round_checks(php, change, error):
     change(ans)
     errs = round_errors(php, "root", ans)
     assert any(error in e for e in errs), errs
+
+
+def names_only_cycle(tmp_path):
+    """low/ includes top/ (a link every round sees). top/ calls `mp`, which it reaches only through a vendored
+    header, and which two folders declare: as parts neither owns it, once both are one module that module does."""
+    w = php_repo(tmp_path, {
+        "low1/one.h": ([], "int mp(void);", 5), "low1/one.c": (["one.h", "../top/top.h"], "int mp(void) { return top(); }", 40),
+        "low2/two.h": ([], "int mp(void);", 5), "low2/two.c": (["two.h", "../low1/one.h"], "int two(void) { return mp(); }", 40),
+        "third/hub.h": (["../low1/one.h"], "", 3),
+        "top/top.h": ([], "int top(void);", 5), "top/top.c": (["top.h", "../third/hub.h"], "int top(void) { return mp(); }", 60),
+        "tests/test_top.c": (["../top/top.h"], "int main(void) { return top(); }", 3),
+    }, {"entries": [{"path": p, "role": r, "reason": "code", "confidence": "high"} for p, r in
+                    (("low1/", "migrate"), ("low2/", "migrate"), ("top/", "migrate"), ("third/", "vendored"), ("tests/", "test"))]})
+    to_rounds(w)
+    return w
+
+
+def test_a_link_of_names_alone_that_closes_a_cycle_no_round_saw_waits_to_the_final_wire(tmp_path):
+    """The round passes: no link it reads closes a cycle. The modules' own names show one more link, of names alone.
+    The split does not stop on it (no agent was told, and the same answer would be read the same way for ever): the
+    link is deferred, keeps its names, and is in the warnings book."""
+    w = names_only_cycle(tmp_path)
+    assert round_errors(w, "root", {"open": [], "groups": [{"id": "low", "parts": ["low1/", "low2/"], **G},
+                                                           {"id": "top", "parts": ["top/"], **G}]}) == []
+    r = analysismd.end_split(w, force=True)
+    assert r["ok"], r["errors"]
+    md = modulesjson.modules(w)
+    edges = {(e["from"], e["to"]): e for e in md["edges"]}
+    assert set(edges) == {("low", "top"), ("top", "low")} and "deferred" not in edges[("low", "top")]
+    e = edges[("top", "low")]
+    assert e["deferred"] and e["via"] == "third/hub.h" and [x["name"] for x in e["surface"]] == ["mp"]
+    assert "closes a cycle" in e["reason"] and md["order"] == ["top", "low"]
+    assert [x for x in trust.lines(w) if x.get("kind") == "analyze.name_link_waits"]
+
+
+def test_only_links_of_names_alone_wait_and_the_ones_with_fewest_names_first():
+    from tak.source.analyze.split_finish import _name_links_wait
+
+    def edge(a, b, n, via=""):
+        return {"from": a, "to": b, "links": n, "reason": "r", "confidence": "high", **({"via": via} if via else {})}
+    real = [edge("a", "b", 3), edge("b", "a", 1)]              # include lines both ways: not tak's to undo
+    assert _name_links_wait(["a", "b"], real) == [] and not any("deferred" in e for e in real)
+    es = [edge("a", "b", 9), edge("b", "c", 5, "h.h"), edge("c", "a", 2, "h.h"), edge("c", "d", 1, "h.h")]
+    assert [(e["from"], e["to"]) for e in _name_links_wait(["a", "b", "c", "d"], es)] == [("c", "a")]
+    assert [bool(e.get("deferred")) for e in es] == [False, False, True, False]        # c -> d closes no cycle
 
 
 def test_what_only_weighs_a_round_by_the_draft_is_advice(php):

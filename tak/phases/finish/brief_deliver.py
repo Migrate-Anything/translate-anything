@@ -73,7 +73,7 @@ def _bugs_note(ws) -> str:
     if not bugs:
         return ""
     sent = [k for k, x in bugs.items() if x.get("status") == "sent"]
-    again = (ws.state.get("deliver") or {}).get("reopened", 0) >= 1
+    again = (ws.state.get("deliver") or {}).get("reopened", 0) >= 1 or not D.rounds.wire_active(ws)
     return ("\n## Failures of the code you (or an earlier try) reported\n"
             + "".join(f"- `{x['file']}` ({x['kind']} {x['i']} of build `{x['build']}`): {x['why']}"
                       f" [{x.get('status')}]\n" for x in bugs.values())
@@ -125,7 +125,7 @@ def _own_tests_note(ws, p: dict) -> str:
     rows = ", ".join(f"`{r}`" for r in sorted(own)[:30]) + (
         f", ... {len(own) - 30} more in `{delivercontract.ddir(ws) / 'placed.json'}` (`own_tests`)" if len(own) > 30
         else "")
-    # The implement units wrote test files for their own code (an implementer may add tests); the delivered repo
+    # The agents that wrote the code wrote test files for it too (they may add tests); the delivered repo
     # held them next to the translated tests, as the product's, and a scan of the whole tree by the one who received
     # it tripped on them. The deliverer was told nothing of them, and `deliver.code` refused a deleted code file. tak
     # cannot delete them itself: where a profile names no place for tests, a file of the book may hold code of the

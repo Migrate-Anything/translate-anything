@@ -1,11 +1,11 @@
-"""The baselines of the kept suites, and the test-fix loop: round 0 of the measure, then one agent that owns the loop
-(tak/phases/common/fixloop.py). The tests phase itself, the building of the measure, is tak/phases/measure/step_measure.py."""
+"""The phase `testfix`: the lead writes the code (tak/phases/measure/step_lead.py); when it is over, what its last round
+says goes in the run's books."""
 
 from __future__ import annotations
 
 from tak.core.util import read_json
 from tak.phases.common import fixloop, master
-from tak.phases.measure import kinds as K
+from tak.phases.measure import step_lead
 from tak.phases.measure.loops import TESTFIX
 from tak.run import trust
 from tak.testing import deliver, rounds
@@ -25,16 +25,9 @@ def kept_not_built_warning(ws, r: int, nb: int, total: int) -> None:
 
 
 def _testfix(ws):
-    """The test-fix loop. tak measures round 0 (a job); then one agent, the master, owns the loop
-    (tak/phases/common/fixloop.py, tak/phases/common/master.py): it reads what fails, fixes, measures again when it chooses and says
-    when it is done. tak sends no other agent and counts no round. When the master is back the loop is over
-    (`_close`). A loop the delivery reopened (tak/phases/finish/step_finish.py reopen_fix) starts from the round measured then."""
+    """The writing of the code: one agent, the lead (tak/phases/measure/step_lead.py), until it stops."""
     _dirtied(ws, rounds.numbers(ws))
-    reo = ws.state["testfix"].get("reopen") or {}
-    why = f"the delivery says {len(reo.get('keys') or [])} failures of its contract are the code's" if reo else ""
-    if act := fixloop.step(ws, TESTFIX, K.TESTFIX_MASTER, master.base(ws, TESTFIX), why):
-        return act
-    return _close(ws)
+    return step_lead.step(ws) or _close(ws)
 
 
 def _close(ws):
@@ -88,7 +81,7 @@ def _book(ws, ns: list[int], its: list[dict]) -> None:
     if nb := h.get("kept_not_built"):
         kept_not_built_warning(ws, n, nb, h["kept_total"])
     was_sent = master.sent(ws, P)
-    fixloop.book(ws, TESTFIX, n, its)
+    step_lead.book(ws, n, its)
     if off := rounds.difftest_off(ws, n):
         trust.record(ws, P, "final.unmeasured",
                      [f"the loop ended at round {n}, which ran no case of the difftest harness ({off})"],

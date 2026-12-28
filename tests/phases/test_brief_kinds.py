@@ -16,13 +16,14 @@ SAMPLES = {
     "env": ["env.build.cmake"], "gen.native": ["native.zlib"], "gen": ["gen.parser"],
     "deps.consolidate": ["consolidate"], "deps.list": ["list"], "deps.dep": ["dep.serde"], "deps.other": ["zz"],
     "plan": ["ROOT", "Lexer"], "boundary": ["boundary.core"], "decide.review": ["decisions.review"],
-    "decide": ["ROOT"], "scaffold.gate": ["gate"], "scaffold": ["Lexer", "int.ROOT"], "implement": ["Lexer"],
-    "review": ["review.1"], "testfix.master": ["master"], "intfix.master": ["master"], "wirefix.master": ["master"],
-    "buildfix.master": ["master"], "measure.master": ["master"], "tests.master": ["master"],
+    "decide": ["ROOT"], "scaffold": ["Lexer", "int.ROOT"],
+    "testfix.master": ["master"],
+    "testfix.member": ["team.lexer", "team.lexer.2"], "intfix.master": ["master"], "wirefix.master": ["master"],
+    "measure.master": ["master"],
     "tests.harness.target": ["difftest.harness"], "tests.harness.source": ["difftest.source"],
     "tests.kept": ["kept.unit", "kept.unit.target"], "tests.acc.features": ["acc.features"],
     "tests.acc.coverage": ["acc.coverage"], "tests.acc.needs": ["acc.needs"], "tests.acc.api": ["acc.api.1"],
-    "tests.acc.review": ["acc.review.lexer"], "tests.acc.repo": ["acc.repo.someone_tool"],
+    "tests.acc.repo": ["acc.repo.someone_tool"],
     "tests.acc.group": ["acc.generate"], "tests.source_rule": ["source_rule"], "tests.na": ["na"],
     "tests": ["tests_lexer_test_c"], "integrate": ["hyb.core"], "resplit": ["resplit.core"],
     "wire.kept": ["wire.kept.unit"], "wire.acc.build": ["wire.acc.build"], "wire.snippets": ["wire.snip.1"],
@@ -44,9 +45,9 @@ BRIEF_ONLY = {"analyze.other", "deps.other"}
 # of old runs reaches those the old runs dispatched
 NOT_COVERED = {
     "analyze.profile", "analyze.bridge", "analyze.recipe", "analyze.other", "decide", "env", "gen.native", "gen",
-    "deps.consolidate", "deps.dep", "deps.other", "buildfix.master",
+    "deps.consolidate", "deps.dep", "deps.other",
     "tests.harness.target", "tests.harness.source", "tests.kept", "tests.acc.features", "tests.acc.coverage",
-    "tests.acc.needs", "tests.acc.api", "tests.acc.review", "tests.acc.repo", "tests.acc.group", "tests.source_rule",
+    "tests.acc.needs", "tests.acc.api", "tests.acc.repo", "tests.acc.group", "tests.source_rule",
     "tests.na", "tests", "resplit", "wire.kept", "wire.acc.build", "wire.snippets", "materials.manifest",
     "materials.rewrite", "materials.review", "materials", "deliver",
 }
@@ -114,14 +115,14 @@ def test_the_checks_of_one_word_read_the_arguments_of_tak_verify_alike():
 
 
 def test_the_fix_loops_masters_are_the_loops():
-    masters = {k.phase for k in table.KINDS if k.name.endswith(".master")} - {"buildfix", "measure", "tests"}
+    masters = {k.phase for k in table.KINDS if k.name.endswith(".master")} - {"measure"}
     assert masters == set(loops.phases())
 
 
 def test_no_dispatch_phase_is_a_phase_of_the_machine_by_another_name():
     """A kind's phase is the dispatch phase (the folder of its receipts): the ones that are also steps of the machine
-    are spelt as it spells them."""
-    odd = {"env", "boundary", "decide", "review", "buildfix", "intfix", "wirefix", "measure"}
+    are spelt as it spells them (`tests` holds the receipts of the measure's parts)."""
+    odd = {"env", "boundary", "decide", "intfix", "wirefix", "measure", "tests"}
     assert {k.phase for k in table.KINDS if k.phase} - set(PHASES) == odd
 
 

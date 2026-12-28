@@ -7,7 +7,7 @@ from __future__ import annotations
 from tak.boundary import casemap, layout, linksurface
 from tak.core.util import TakError, json_sha, now
 from tak.driver import docs
-from tak.driver.docs import finished, skip
+from tak.driver.docs import finished
 from tak.phases.analyze import (
     analysismd,
     drafts,
@@ -255,12 +255,7 @@ def _docs(ws):
                 return act
             b = docs.codewiki_bin(ws)
         if why := docs.cannot_read(b, ws.profile.source.exts):
-            # no CodeWiki docs: the module tree is ROOT alone and the planner splits the code itself (a docs tool is a
-            # hint of how to cut the code)
-            skip(ws.source_docs, why)
-            trust.record(ws, "docs", "codewiki", [why], next="the run goes on without CodeWiki's docs: the module "
-                                                             "tree is the repo alone, the planner splits its code",
-                         kind="docs.codewiki_failed")
+            docs.go_without(ws, why)
         else:
             return _job(ws, "docs source", "generate CodeWiki docs for the source repo (long-running)")
     tree = moduletree.tree(ws)
@@ -273,7 +268,7 @@ def _docs(ws):
 def _repo_tests(ws):
     """Right after the analysis, every repo: the old code's side of the tests, once,
     at the repo level: each kept suite's source half and its baseline, then the map of its cases to modules. The
-    target side is built where it runs: a repo of one module in its tests phase, a module's mixed build, the wire."""
+    target side is built where it runs: a repo of one module with the rest of its measure, a module's mixed build, the wire."""
     st = ws.state.setdefault("repo_tests", {})
     if st.get("finished"):
         return None

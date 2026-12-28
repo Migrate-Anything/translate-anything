@@ -8,9 +8,9 @@ import sys
 from pathlib import Path
 
 from tak.boundary import layout
-from tak.cli import done
+from tak.cli import done, measurewait
 from tak.core.util import TakError, emit, read_json
-from tak.driver import docs
+from tak.driver import docs, team
 from tak.phases import loops
 from tak.phases.analyze import analysismd
 from tak.phases.common import master
@@ -150,11 +150,15 @@ def cmd_integrate(a, ws):
     if a.action == "baseline":
         r = hybrid.baseline(ws)
         return done(r)
-    d = hybrid.run_round(ws, a.n)
-    emit({"round": a.n, "total": d["total"], "passed": d["passed"], "build_errors": len(d["build_errors"]),
-          **({"done_modules_changed": {m: {k: x[k] for k in ("tests", "difftest")}
-                                         | {"files": len(x["files"]), "broken": len(x["broken"])}
-                                      for m, x in rc.items()}} if (rc := donecheck.recheck(ws, a.n)) else {})})
+
+    def here() -> dict:
+        d = hybrid.run_round(ws, a.n)
+        return {"round": a.n, "total": d["total"], "passed": d["passed"], "build_errors": len(d["build_errors"]),
+                **({"done_modules_changed": {m: {k: x[k] for k in ("tests", "difftest")}
+                                               | {"files": len(x["files"]), "broken": len(x["broken"])}
+                                            for m, x in rc.items()}} if (rc := donecheck.recheck(ws, a.n)) else {})}
+    return measurewait.run(ws, a, "integrate", a.n, f"integrate run {a.n}", ["integrate", "run", str(a.n)], here,
+                           measured=a.n in hybrid.rounds(ws))
 
 
 def cmd_resplit(a, ws):
@@ -181,8 +185,9 @@ def cmd_wire(a, ws):
     measures a new round each time: tak/phases/common/master.py)."""
     if a.round in wire.rounds(ws):
         emit(read_json(wire.final_path(ws, a.round)) | {"read_back": True})
-        return
-    emit(wire.final_check(ws, a.round))
+        return 0
+    return measurewait.run(ws, a, "wire", a.round, f"wire check --round {a.round}",
+                           ["wire", "check", "--round", str(a.round)], lambda: wire.final_check(ws, a.round))
 
 
 def cmd_check(a, ws):
@@ -192,15 +197,18 @@ def cmd_check(a, ws):
     n = a.n
     if a.action == "failing":       # what a round left on the disk, read: nothing runs
         emit(master.failing(ws, loops.loop(a.loop), n))
-        return
+        return 0
     if a.loop != "testfix":
         raise TakError(f"check {a.action}: only the test-fix loop has it (--loop is for `failing`)")
     if a.action == "again":         # the round's failing cases on the old code once more: nothing else runs
         if not rounds.measured(ws, n):
             raise TakError(f"round {n} was not measured: `tak check run {n} --ws {ws.root}` first")
         emit(recheck.again(ws, n, rounds.items(ws, n)))
-        return
-    emit(rounds.run(ws, n))
+        return 0
+    if not (a.here or a.worker or rounds.measured(ws, n)) and (why := team.busy(ws)):
+        raise TakError(why)
+    return measurewait.run(ws, a, "check", n, f"check run {n}", ["check", "run", str(n)], lambda: rounds.run(ws, n),
+                           measured=rounds.measured(ws, n), progress=lambda: {"parts_done": rounds.parts_done(ws, n)})
 
 
 def cmd_fix(a, ws):

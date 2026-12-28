@@ -168,10 +168,11 @@ while (( run < MAX_RUNS )); do
   fi
 
   st="$("$TAK" status --ws "$OUT")"
-  fields phase='d["phase"]' known='d.get("known_failures") or 0' warned='(d.get("warnings") or {}).get("total", 0)' \
+  fields phase='d["phase"]' known='d.get("known_failures") or 0' unfinished='1 if d.get("not_finished") else 0' warned='(d.get("warnings") or {}).get("total", 0)' \
       review='d.get("review") or ""' <<< "$st"
   if [[ $phase == done ]]; then
     said=()
+    [[ $unfinished != 0 ]] && said+=("the new code is NOT FINISHED: REPORT.md, Not finished")
     [[ $known != 0 ]] && said+=("delivered with $known known failures: REPORT.md, Known failures")
     [[ $warned != 0 ]] && said+=("$warned warnings: REPORT.md, How far to trust this delivery")
     if (( ${#said[@]} )); then

@@ -19,6 +19,9 @@ starts from the frozen recipe; `tak verify recipe` runs the whole sample check a
 line of the warnings book says so, and the units that reported go on without it. A unit that reported is waiting
 on another agent: its return is not a try (dispatch.waiting).
 
+The agent that owns the writing of the code (tak/phases/measure/lead.py) reports nothing: it changes the recipe itself,
+through the same check, and its team tells it (tak/phases/measure/brief_lead.py). History keeps its changes with no batch.
+
 Not covered: the source side (the answers recorded from the old code were run with its commands: changing them
 needs those answers recorded again first); a change that passes the sample but hides a fault on the whole repo
 (REPORT lists every change and its reason); the units that passed before a change are not measured again (the
@@ -202,7 +205,7 @@ def note_change(ws, side: str, old: dict | None, new: dict, batch: int | None) -
         return out
     a, b = flat(old), flat(new)
     changed = {k: [a.get(k), b.get(k)] for k in sorted(set(a) | set(b)) if a.get(k) != b.get(k)}
-    reps = [r["id"] for r in _load(ws.top)["reports"] if r["side"] == side and r["batch"] == batch]
+    reps = [r["id"] for r in _load(ws.top)["reports"] if batch and r["side"] == side and r["batch"] == batch]
     with ws.top.lock("recipe-wrong"):
         h = read_json(history_path(ws.top), default={}) or {}
         h.setdefault("changes", []).append({"at": now(), "side": side, "batch": batch, "reports": reps,
@@ -227,11 +230,13 @@ def section(ws) -> list[str]:
         return []
     out = ["", "### Changes to a frozen recipe", "",
            ("A unit reported a command of the recipe wrong or missing (`tak recipe wrong`); the recipe-writer changed "
-            "it and the sample check passed again. The units that passed before a change were not measured again."),
+            "it, or the agent that writes the code did, and the sample check passed again. The units that passed before "
+            "a change were not measured again."),
            ""]
     for c in h:
         why = "; ".join(f"{by[i]['unit']} on `{by[i]['key']}`: {by[i]['why'][:200]}" for i in c["reports"] if i in by)
-        out.append(f"- {c['side']} (batch {c['batch']}, {c['at']}): " + ", ".join(f"`{k}`" for k in c["keys"])
+        who = f"batch {c['batch']}" if c["batch"] else "the agent that writes the code"
+        out.append(f"- {c['side']} ({who}, {c['at']}): " + ", ".join(f"`{k}`" for k in c["keys"])
                    + (f". Reported: {why}" if why else ""))
     for r in left:
         how = ("the recipe-writer kept the recipe as it was" if r["status"] == "kept" else

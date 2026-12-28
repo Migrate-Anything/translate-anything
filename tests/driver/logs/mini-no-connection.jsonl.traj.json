@@ -1,0 +1,36 @@
+{
+ "info": {
+  "model_stats": {
+   "instance_cost": 0.0,
+   "api_calls": 1
+  },
+  "mini_version": "3.1.0",
+  "exit_status": "InternalServerError",
+  "submission": "",
+  "context": {
+   "start": 2,
+   "n_compactions": 0
+  }
+ },
+ "messages": [
+  {
+   "role": "system",
+   "content": "You are a helpful assistant that can interact with a computer."
+  },
+  {
+   "role": "user",
+   "content": "Please solve this issue: Create a file a.txt containing 1, then submit.\n\nYou can execute bash commands and edit files to implement the necessary changes.\n\n## Re..."
+  },
+  {
+   "role": "exit",
+   "content": "litellm.InternalServerError: InternalServerError: OpenAIException - Connection error.",
+   "extra": {
+    "exit_status": "InternalServerError",
+    "submission": "",
+    "exception_str": "litellm.InternalServerError: InternalServerError: OpenAIException - Connection error.",
+    "traceback": "httpcore.RemoteProtocolError: Server disconnected without sending a response.\nhttpx.RemoteProtocolError: Server disconnected without sending a response.\nopenai.APIConnectionError: Connection error.\nlitellm.llms.openai.common_utils.OpenAIError: Connection error.\nlitellm.exceptions.InternalServerError: litellm.InternalServerError: InternalServerError: OpenAIException - Connection error."
+   }
+  }
+ ],
+ "trajectory_format": "mini-swe-agent-1.1"
+}

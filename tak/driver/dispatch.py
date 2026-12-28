@@ -42,7 +42,6 @@ from tak.driver import frozen
 from tak.driver.programs import ends, harness
 from tak.run import dispatched, env, hints, recipewrong, scratch, trust
 from tak.run.ws import Workspace
-from tak.testing.target import buildplace, buildwait
 
 
 def driver_pid() -> int | None:
@@ -84,14 +83,16 @@ def new_label(ws: Workspace, phase: str) -> str:
 
 
 def start(ws: Workspace, phase: str, label: str, units: list[str], script: Path, models: dict | None = None,
-          route: str | None = None, side: bool = False) -> dict:
+          route: str | None = None, side: bool = False, lead: bool = False) -> dict:
     """`route` "process": tak starts the agents itself, in a job (tak/driver/swarm.py), and the dispatch is that job's:
     the driver that sent it ends its turn at once, so neither its end (`interrupt` with no label), its next `tak next`
     (`recover`) nor its watchdog closes it; the job does. `side`: that job is not the workspace's one job but a
-    process beside it (tak/driver/side.py), and `tak next` goes on with the phases while the dispatch is open."""
+    process beside it (tak/driver/side.py), and `tak next` goes on with the phases while the dispatch is open. `lead`:
+    a unit of it leads a team (tak/driver/team.py)."""
     rec = {"label": label, "phase": phase, "script": str(script), "units": units, "started": now(),
            "driver": driver_id(), "driver_pid": driver_pid(), "status": "running", "models": models or {},
-           **({"route": route} if route else {}), **({"side": True} if side else {})}
+           **({"route": route} if route else {}), **({"side": True} if side else {}),
+           **({"lead": True} if lead else {})}
     if _lock(ws, phase):
         rec["git_lock"] = True
     write_json(path(ws, phase, label), rec)
@@ -270,28 +271,9 @@ def said(ws: Workspace, phase: str, uid: str) -> dict | None:
 
 def reported(ws: Workspace, uid: str) -> bool:
     """The unit has a report or an ask of its own open, which another agent answers: the frozen recipe reported
-    wrong, a tool asked for. Whatever its last check said, it waits (`waiting`). Kept by the unit's id alone: no
-    phase, no round."""
+    wrong, a tool asked for. Whatever its last check said, it waits, and its return is no try. Kept by the unit's id
+    alone: no phase, no round."""
     return recipewrong.waits(ws, uid) or env.asks_open(ws, uid)
-
-
-def waiting(ws: Workspace, phase: str, uid: str) -> bool:
-    """The unit's last check failed only on errors that wait for another agent: a failed build that names no file
-    of a unit, which the agent that owns the whole build is fixing (tak/testing/target/buildplace.py), or tests that
-    could not be built while the build fails in files of other units (tak/testing/target/buildwait.py). Its return
-    is not a try: what it did is not judged yet. So is a unit that reported the frozen recipe wrong
-    (tak/run/recipewrong.py) or asked for a tool (.tak/env/wanted/) while its report or ask is open: it waits on the
-    recipe-writer or the env-installer."""
-    if reported(ws, uid):
-        return True
-    rc = ws.receipt(phase, uid)
-    if not rc or rc.get("ok"):
-        return False
-    named, errors = rc.get("checks") or [], rc.get("errors") or []
-    if not named or len(named) != len(errors):
-        return False
-    return all(buildplace.holds(ws, x["case"]) if x["check"] == "build.unplaced" else x["check"] == buildwait.CHECK
-               for x in named)
 
 
 def _this_try(agent: dict, since: float) -> bool:
@@ -334,7 +316,7 @@ def close(ws: Workspace, rec: dict, reason: str | None = None, agents: dict[str,
         w = said(ws, phase, uid)
         by = "said" if w is not None else "log" if ended(a) else "receipt" if ws.is_done(phase, uid) else None
         if by:
-            waits = waiting(ws, phase, uid)            # every error left waits for another agent: not a try
+            waits = reported(ws, uid)                  # another agent answers it first: not a try
             if not waits:
                 ws.bump_attempt(phase, uid)
             w = w or {}

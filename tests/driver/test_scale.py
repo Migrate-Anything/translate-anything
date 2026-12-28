@@ -45,10 +45,7 @@ def test_large_tree_units_and_batching(ws):
     # the driver batches into bounded workflows
     for n in ["ROOT", *[f"G{g}" for g in range(groups)], *[f"G{g}_M{i}" for g in range(groups) for i in range(per)]]:
         ws.write_receipt("plan", n, True, {})
-    for u in us:
-        ws.write_receipt("scaffold", u.id, True, {})
-    ws.write_receipt("scaffold", "gate", True, {})
-    ws.state["phase"] = "implement"
+    ws.state["phase"] = "scaffold"
     ws.save()
     from tak.phases.machine import next_action
     ws._state = None

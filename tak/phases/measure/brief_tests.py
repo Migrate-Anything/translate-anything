@@ -1,4 +1,4 @@
-"""Briefs for the tests phase: test translation, the gate, tests that do not apply, library gaps, probes, the difftest
+"""Briefs of the parts of the measure: test translation, the gate, tests that do not apply, library gaps, probes, the difftest
 harness, kept suites."""
 
 from __future__ import annotations

@@ -9,8 +9,7 @@ An error is a unit's when a reader of the tool's format (a reader script beside 
 `diag_regex` with its levels from `diag_levels`) puts it in a file of that unit. The text reader (blocks with the word "error") only drafts: in a
 check that exits 0 it reads nothing, and its errors are in no unit's scope. A failed build none of whose errors such a
 reader puts in a unit's file (only errors with no file, as a linker's; only files no unit owns; only the text reader's;
-none read) is `unplaced`: it does not fail every unit, the whole-build check that holds it waits for the one
-agent that owns the whole build (tak/testing/target/buildplace.py).
+none read) is `unplaced`: it does not fail every unit, it is said as the whole build's.
 """
 
 from __future__ import annotations
@@ -189,8 +188,7 @@ UNPLACED_WHY = {"no_file": "the errors name no file", "no_unit_file": "the error
 def unplaced_of(ws: Workspace, errors: list[dict], returncode: int, output: str,
                 owner: dict[str, str] | None) -> dict | None:
     """A failed build none of whose errors a reader of the tool's format (cargo's JSON, the profile's diag_regex)
-    puts in a file of a unit: no unit's scope holds it, so it goes to the agent that owns the whole build
-    (tak/testing/target/buildplace.py) instead of past every unit. A build with an error in a unit's file is not unplaced: that error is fixed first
+    puts in a file of a unit: no unit's scope holds it, so it is said apart instead of past every unit. A build with an error in a unit's file is not unplaced: that error is fixed first
     (cargo's summary `aborting due to 2 previous errors` names no file and goes with it)."""
     if returncode == 0:
         return None

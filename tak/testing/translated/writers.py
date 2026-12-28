@@ -1,4 +1,4 @@
-"""Who wrote what of the tests phase: a file of the target no unit of the plan owns, a case of a measure.
+"""Who wrote what of the measure: a file of the target no unit of the plan owns, a case of a measure.
 
 A translated test file belongs to the test unit that registered it; the target side of an acceptance snippet to its
 case; a case of the difftest harness or a kept suite's commands to the unit that built that measure. `tak who`
@@ -54,7 +54,7 @@ def _snippets(ws: Workspace) -> dict[str, dict]:
 def writer_of(ws: Workspace, rel: str) -> dict | None:
     """Who wrote a file of the target that no unit of the plan owns: {kind: "test", unit, sources} for a translated
     test file a test unit registered, {kind: "snippet", case, unit} for the target side of an acceptance snippet
-    case; None for any other file (the code's, or one no agent of the tests phase wrote). The one place that knows
+    case; None for any other file (the code's, or one no agent of the measure wrote). The one place that knows
     it: `tak who` answers by it."""
     unit, sources = _writer(ws, rel)
     if unit is not None:

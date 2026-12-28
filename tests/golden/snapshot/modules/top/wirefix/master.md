@@ -38,7 +38,7 @@ The expected values inside the translated test files under `<ws>/target` came fr
 Each time a group of work is done, write `<ws>/.scratch/wirefix.master/status.md` again: what you fixed, the last round you measured, and what is half done. If your session is cut, the agent sent after you starts from that file.
 
 ## When you stop
-You are done when every case passes. A case may be left only when nothing you may change makes it pass; that its fix is large, or not written yet, is no such reason. Write `<ws>/.scratch/wirefix.master/left.md`: one line for each case that still fails in the last round you measured, with its key and what keeps it from passing. Then run `tak verify master wirefix --ws <ws>`, and hand in your result as your task says.
+You are done when every case passes. A case may be left only when nothing you may change makes it pass; that its fix is large, or not written yet, is no such reason. Write `<ws>/.scratch/wirefix.master/left.json` (`tak schema left` prints its format): the cases that still fail in the last round you measured, in groups by cause, each group with what keeps its cases from passing and the kind of that cause. Then run `tak verify master wirefix --ws <ws>`. It fails while a case is left whose cause is yours to fix by the kind you gave it: go on with those cases, measure again and write the form again. When it passes, or you can make no more cases pass, hand in your result as your task says.
 
 ## Where things are
 The kit (read only) is `<kit>`: every `tak/...` file this brief names is under it.

@@ -62,7 +62,7 @@ def test_both_without_mining_writes_feature_and_api_cases(ws, monkeypatch):
     no_mining(monkeypatch)
     set_acc(ws, kind="both", mining=False, api_batch=2)
     plan_calc(ws)
-    ws.set_phase("tests")
+    ws.set_phase("testfix")
     first_batch(ws)
     b = brief(ws, "tests", "acc.features")
     assert "acceptance.kind=both" in b and "`package` is not needed" in b and "features" in b
@@ -99,7 +99,7 @@ def test_library_without_mining(ws, monkeypatch):
     no_mining(monkeypatch)
     set_acc(ws, kind="library", mining=False)
     plan_calc(ws)
-    ws.set_phase("tests")
+    ws.set_phase("testfix")
     first_batch(ws)
     write_json(acceptance.base.features_path(ws), {"kind": "library", "api_features_none_reason": "a test of something else", "reason": "the API is documented",
                                                    "modules": ["Evaluator", "Parser"]})
@@ -114,7 +114,7 @@ def test_a_package_named_only_in_the_build_file_of_a_drafted_language_is_found(w
     no_mining(monkeypatch)
     set_acc(ws, kind="library", mining=False)
     plan_calc(ws)
-    ws.set_phase("tests")
+    ws.set_phase("testfix")
     first_batch(ws)
     srclock.unlock(ws)
     (ws.source / "calc.zzbuild").write_text('package "zzpkg"\n')
@@ -134,7 +134,7 @@ def test_a_search_for_repos_that_failed_is_the_builders_to_skip(ws, capsys):
     agent and the run does not stop for a person."""
     set_acc(ws, kind="library", mining=True)
     plan_calc(ws)
-    ws.set_phase("tests")
+    ws.set_phase("testfix")
     first_batch(ws)
     write_json(acceptance.base.features_path(ws), {"kind": "library", "api_features_none_reason": "a test of something else", "reason": "x", "package": "eval",
                                                    "modules": ["Evaluator"]})
@@ -195,7 +195,7 @@ def test_c_snippet_runs_unchanged_on_the_targets_export_layer(ws, tmp_path, monk
     plan(ws, "ROOT", {"target_module": "", "integration_files": INT["ROOT"],
                       "exports": [{"name": "add", "file": "calc/src/eval.rs"}]})
     assert acceptance.base.api_boundary(ws).kind == "c-abi"
-    ws.set_phase("tests")
+    ws.set_phase("testfix")
     first_batch(ws)
     write_json(acceptance.base.features_path(ws), {"kind": "library", "api_features_none_reason": "a test of something else", "reason": "x", "modules": ["Evaluator"]})
     assert acceptance.checks.verify_features(ws)["ok"]
@@ -280,7 +280,7 @@ def test_linked_cases_run_under_the_memory_checker_and_in_two_threads(ws, tmp_pa
     plan_calc(ws)
     plan(ws, "ROOT", {"target_module": "", "integration_files": INT["ROOT"],
                       "exports": [{"name": "node_new", "file": "calc/src/eval.rs"}]})
-    ws.set_phase("tests")
+    ws.set_phase("testfix")
     first_batch(ws)
     write_json(acceptance.base.features_path(ws), {"kind": "library", "api_features_none_reason": "a test of something else", "reason": "x", "modules": ["Evaluator"]})
     assert acceptance.checks.verify_features(ws)["ok"]
@@ -374,7 +374,7 @@ def test_each_public_function_is_called_through_the_export_layer(ws, tmp_path, m
     plan_calc(ws)
     plan(ws, "ROOT", {"target_module": "", "integration_files": INT["ROOT"],
                       "exports": [{"name": "eval_node", "file": "calc/src/eval.rs"}]})
-    ws.set_phase("tests")
+    ws.set_phase("testfix")
     first_batch(ws)
     write_json(acceptance.base.features_path(ws), {"kind": "library", "api_features_none_reason": "a test of something else", "reason": "x", "modules": ["Evaluator", "Parser"]})
     assert acceptance.checks.verify_features(ws)["ok"]
@@ -438,7 +438,7 @@ def test_the_api_modules_follow_the_plan_and_the_agent_may_group_them(ws):
     for n in ("Lexer", "Parser"):
         ws.plan_json(n).unlink()
     assert acceptance.base.modules(ws) == ["CLI", "Evaluator", "Expression_Frontend"]
-    ws.set_phase("tests")
+    ws.set_phase("testfix")
     first_batch(ws)
     feats = {"kind": "library", "api_features_none_reason": "a test of something else", "reason": "README: link libcalc and call eval_node",
              "modules": ["Evaluator", "Lexer", "Nope"]}
@@ -462,7 +462,7 @@ def test_a_library_lists_its_api_features_and_each_gets_a_case(ws, monkeypatch):
     root = str(ws.root)
     set_acc(ws, kind="library", mining=False)
     plan_calc(ws)
-    ws.set_phase("tests")
+    ws.set_phase("testfix")
     first_batch(ws)
     feats = {"kind": "library", "reason": "the API is documented", "modules": ["Evaluator", "Parser"]}
     write_json(acceptance.base.features_path(ws), feats)

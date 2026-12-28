@@ -352,13 +352,6 @@ def test_a_run_of_a_pair_goes_to_the_end(fixture, target, mode, tmp_path, monkey
     if mode == "on":                         # the kit's own notes reached the agents: the target's rulebook
         assert any("## Hints" in b and "rules.files" in b for k, b in run.briefs.items() if k.startswith("plan:")), \
             sorted(run.briefs)
-    steps = " ".join(run.steps)
-    assert "['gate']" in steps, f"the planted build error of the wiring was never sent back: {run.steps}"
-    first = next(i for i, s in enumerate(run.steps) if s.startswith("implement:workflow:implement:"))
-    assert any(repo.bad_unit in s for s in run.steps[first + 1:] if s.startswith(("implement:workflow:implement:",
-                                                                                     "implement:workflow:buildfix:"))), \
-        "the unit's planted build error was never sent back"
-    assert any(x["phase"] == "review" and x["unit"] == "unreviewed" for x in trust.lines(ws)), "review skipped"
     unm = {x["unit"] for x in trust.lines(ws) if x["action"] == "not_measured"}
     if mode == "off":                        # no profile: the measures that read one say they cannot run; the
         assert {"stub", "forbidden"} <= unm and "definitions" not in unm, unm   # parser is kept: items are read

@@ -1,4 +1,4 @@
-"""the plan and implement briefs say what the contract is (with hints off too), and the target
+"""the plan's briefs say what the contract is (with hints off too), and the target
 profile's `idiom` reaches them as a hint (none when the profile leaves it empty or hints are off)."""
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ def _set_idiom(ws, text: str) -> None:
 
 def _briefs(ws) -> list[str]:
     with runcopy.active(str(ws.root)):                 # as `tak brief` reads them
-        return [brief(ws, "plan", "ROOT"), brief(ws, "plan", "Evaluator"), brief(ws, "implement", "Evaluator")]
+        return [brief(ws, "plan", "ROOT"), brief(ws, "plan", "Evaluator")]
 
 
 def test_every_profile_of_the_kit_says_its_idiom():
@@ -52,7 +52,6 @@ def test_the_briefs_say_the_contract_and_the_targets_idiom(ws):
         assert CONTRACT_RULE.strip() in b
         assert IDIOM in b and "target.idiom" in b
         assert "faithful, complete translation" not in b
-    assert "written the target's own way" in _briefs(ws)[2]
 
 
 def test_an_empty_idiom_leaves_no_line_and_the_contract_stays(ws):

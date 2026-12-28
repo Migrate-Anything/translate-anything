@@ -22,18 +22,17 @@
 
 - Source modules: 5 (4 leaves)
 - Implementation/integration units: 6
-- Implement step receipts (when that step ended): {'total': 6, 'ok': 6}
 
 ## Translated size per unit
 
 Lines of code (no comments, no blank lines) of the source files each unit translates, and of the files it wrote, lowest share first. A unit far below the others may hold a sketch, not a translation.
 
-| unit | source files | source lines | target lines | target / source | hollow or missing |
-|---|---|---|---|---|---|
-| `Parser` | 2 | 53 | 1 | 2% | — |
-| `Lexer` | 2 | 37 | 1 | 3% | — |
-| `Evaluator` | 1 | 19 | 1 | 5% | — |
-| `CLI` | 1 | 13 | 1 | 8% | — |
+| unit | source files | source lines | target lines | target / source |
+|---|---|---|---|---|
+| `Parser` | 2 | 53 | 1 | 2% |
+| `Lexer` | 2 | 37 | 1 | 3% |
+| `Evaluator` | 1 | 19 | 1 | 5% |
+| `CLI` | 1 | 13 | 1 | 8% |
 
 ## What the differential test reaches
 
@@ -50,9 +49,9 @@ Machine-readable: `.tak/runlog.json`.
 | field | value |
 |---|---|
 | Lines of code (source → target) | <loc> |
-| Cost | not known (CodeWiki not measured for 1 of its runs: no usage in their metadata.json) (2 of 2 agents not measured: their program's card reads no tokens) |
+| Cost | not known (CodeWiki not measured for 1 of its runs: no usage in their metadata.json) (1 of 1 agents not measured: their program's card reads no tokens) |
 | Cost per model | — |
-| Cost per phase | codewiki not measured, testfix not measured, tests not measured |
+| Cost per phase | codewiki not measured, testfix not measured |
 | Wall time | <n> h total, <n> h in 0 driver runs (their waits on workflows in it) |
 | Wall time per phase | <hours> |
 | Time waiting on the model | not measured (the agent program's log does not say) |
@@ -61,7 +60,7 @@ Machine-readable: `.tak/runlog.json`.
 | Context compactions | not measured (the agent program's log does not say) |
 | Tool calls | not measured (the agent program's log does not say) |
 | API errors | none |
-| Agent program | fake (version not known) (2 agents, each a process of its own) |
+| Agent program | fake (version not known) (1 agents, each a process of its own) |
 | Interruptions | 0 |
 | Human hours | 0.0 (0 entries) |
 | Test pass rate | 2/2 (100.0%, round 1) |
@@ -71,18 +70,10 @@ Machine-readable: `.tak/runlog.json`.
 | Kept source test suites | — |
 | Red flags | `unsafe` 0, `unwrap` 0 |
 | Leftover stubs | `todo!(` 1; 1 units with advice in their code |
-| Review of translated functions | — |
 
 | phase | agent | model | effort | units ok | cost | agent hours |
 |---|---|---|---|---|---|---|
 | testfix | master-fixer | claude-opus-5-5 | high | 1/1 | not measured | 0.00 |
-| tests | measure-master | claude-opus-5-5 | high | 1/1 | not measured | 0.00 |
-
-First try of implementer units, by model and size (to check `models.small_leaf`):
-
-| model | size | passed first try |
-|---|---|---|
-| claude-sonnet-5-5 | small (<= 6000 tokens) | 3/4 (75%) |
 
 ## Models
 
@@ -109,16 +100,10 @@ Resolved from the `models` config (first try; see `tak models`). A tier that con
 | decide | decision-reviewer | claude-opus-5-5 | high |
 | decide | planner | claude-opus-5-5 | high |
 | scaffold | scaffolder | claude-sonnet-5-5 | medium |
-| scaffold | integrator | claude-sonnet-5-5 | high |
-| implement | implementer | claude-opus-5-5 | high |
-| implement | integrator | claude-sonnet-5-5 | high |
-| complete | implementer | claude-opus-5-5 | high |
-| complete | integrator | claude-sonnet-5-5 | high |
-| complete | master-fixer | claude-opus-5-5 | high |
-| review | code-reviewer | claude-opus-5-5 | high |
 | tests | harness-builder | claude-opus-5-5 | high |
 | tests | measure-master | claude-opus-5-5 | high |
 | testfix | master-fixer | claude-opus-5-5 | high |
+| testfix | implementer | claude-opus-5-5 | high |
 | integrate | hybrid-builder | claude-opus-5-5 | high |
 | integrate | master-fixer | claude-opus-5-5 | high |
 | resplit | module-splitter | claude-opus-5-5 | high |
@@ -127,8 +112,6 @@ Resolved from the `models` config (first try; see `tak models`). A tier that con
 | materials | materials-reviewer | claude-opus-5-5 | high |
 | deliver | deliverer | claude-opus-5-5 | high |
 | * | retry after 1 tries | claude-opus-5-5 | high |
-| implement | implementer, units <= 6000 tokens | claude-sonnet-5-5 | high |
-| complete | implementer, units <= 6000 tokens | claude-sonnet-5-5 | high |
 
 ## Tests
 
@@ -149,12 +132,23 @@ Pass rate over the 1 checked modules (of 1): 7/7 = 100.0%.
 
 One agent owned the loop (tak/phases/common/master.py): it chose what to fix, measured when it chose, and said when it was done. It started from round 0 and the last round it measured is round 1; tak measured nothing after it, so code it changed after that round is newer than these numbers.
 
-What it said: done
+What it said: ok
 
 | part of the measure | round 0: passed / ran | round 1: passed / ran | |
 |---|---|---|---|
 | tests | 1 / 2 | 2 / 2 |  |
 | difftest | 4 / 5 | 5 / 5 |  |
+
+### Files of the measure the agent changed
+
+It may change them when they are what is wrong (a case, a command, a translated test); the answers still come from the old code. No rule judged these changes:
+
+- `.tak/difftest/cases/c0.json (new)`
+- `.tak/difftest/cases/c1.json (new)`
+- `.tak/difftest/cases/c2.json (new)`
+- `.tak/difftest/cases/c3.json (new)`
+- `.tak/difftest/cases/c4.json (new)`
+- `.tak/difftest/config.json (new)`
 
 ## Materials
 
@@ -180,7 +174,7 @@ No unit's code breaks a contract of the run (forbidden patterns).
 
 ## Advice left in units' code
 
-A fresh scan with the target profile's rules. A unit is done when its files build and its declared tests pass; this advice decides nothing, and a rule can be wrong (a marker in a string). The code-reviewer read it.
+A fresh scan with the target profile's rules. This advice decides nothing, and a rule can be wrong (a marker in a string).
 
 - 1 units with advice now: stub 1.
   - `Lexer`: [stub] calc/src/frontend/lexer.rs still contains stub marker 'todo!(' (1x)
@@ -189,7 +183,6 @@ A fresh scan with the target profile's rules. A unit is done when its files buil
 ## Notes
 
 - [info] no third-party packages: dependency phase skipped
-- [warn] 1 files agents left outside their scratch folders in tests were moved to .scratch/strays/tests_<t>/: map_t.tests_test_eval.c.json
-- [info] the measure: every part in place
+- [warn] 1 files agents left outside their scratch folders in testfix were moved to .scratch/strays/testfix_<t>/: map_t.tests_test_eval.c.json
 - [info] the fix loop ended at round 1: nothing fails
 - [warn] report target:unheld: gone on with (2 file(s) of the target are on no book of tak's (no unit owns them; no measure, test or docs step lists them): `.fake_tests.json`, `bin/tinycalc`); they ship as they are; REPORT.md (Files on no book) lists them

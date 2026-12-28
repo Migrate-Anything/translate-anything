@@ -20,7 +20,7 @@ from tak.testing.translated.junit import (
     empty_results,
 )
 
-GATE = "gate"           # the unit of the tests phase that is this gate (tak runs it, no agent)
+GATE = "gate"           # the part of the measure that is this gate (tak runs it, no agent)
 
 
 def gate(ws: Workspace) -> dict:

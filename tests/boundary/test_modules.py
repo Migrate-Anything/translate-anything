@@ -269,6 +269,33 @@ def test_modules_run_one_after_the_other(ws):
     same_as_golden("modules", ws, ws.root.parent)     # every brief of the run, and the report, word for word
 
 
+def test_a_modules_patch_keeps_the_line_ends_and_bytes_of_the_old_files(ws):
+    """The patch of a done module is applied to a fresh copy of the source for the next one: files with CRLF or CR line
+    ends, and lines that are not UTF-8, come out as the first module left them, deleted or changed."""
+    from helpers.repo_tests import three_modules
+    olds = {"crlf.c": b"int a;\r\nint b;\r\n", "cr.c": b"int a;\rint b;\r", "latin.c": b"/* caf\xe9 */\nint c;\n",
+            "kept.c": b"int a;\r\nint b;\r\nint c;\r\n"}
+    d = ws.source / "src/core"
+    d.chmod(0o755)
+    for f, b in olds.items():
+        (d / f).write_bytes(b)
+    three_modules(ws)
+    core, cli = ModuleWorkspace(ws, "core"), ModuleWorkspace(ws, "cli")
+    for m in (core, cli):
+        write_json(m.tak / "state.json", {"phase": "integrate"})
+    t = hybrid.prepare(core)
+    for f in ("crlf.c", "cr.c", "latin.c"):
+        (t / "src/core" / f).unlink()
+    new = olds["kept.c"].replace(b"int b", b"long b")
+    (t / "src/core/kept.c").write_bytes(new)
+    hybrid.save_patch(core)
+    ws.state["modules_done"] = ["core"]
+    ws.save()
+    t = hybrid.prepare(cli)
+    assert not any((t / "src/core" / f).exists() for f in ("crlf.c", "cr.c", "latin.c"))
+    assert (t / "src/core/kept.c").read_bytes() == new
+
+
 def test_stop_after_a_module_phase(ws):
     root = str(ws.root)
     to_modules(ws)
@@ -375,6 +402,29 @@ def test_a_report_asked_for_before_the_runs_last_step_ends_nothing(ws):
     assert ws.state["phase"] == "done" and not read_json(srclock.path(ws)).get("locked")
     assert "tak/final" in git(ws.target, "tag").split()
     assert tak("report", "--ws", root) == 0 and Workspace(ws.root).state["phase"] == "done"
+
+
+def test_each_module_has_a_lead_of_its_own_that_answers_for_the_modules_code(ws):
+    """The lead writes a module's code as it does a whole repo's; the files of the modules done before it are not its."""
+    from tak.phases.measure import lead
+    from tak.units.plan import seed_map
+    to_modules(ws)
+    nxt(ws)                                                      # core starts
+    core, cli = ModuleWorkspace(ws, "core"), ModuleWorkspace(ws, "cli")
+    plan(core, "ROOT", {"target_module": "", "integration_files": ["Cargo.toml", "core/Cargo.toml", "core/src/lib.rs"],
+                        "owned_files": ["core/src/ffi.rs"]})
+    plan_core(core)
+    seed_map(core, moduletree.tree(core))
+    core.set_phase("testfix")
+    a = nxt(ws)
+    the_master(a)
+    assert a["module"] == "core" and phase_of(a) == "testfix"
+    assert "You own the writing of it" in brief(core, "testfix", "master")
+    assert "core/src/eval.rs" in lead.code_files(core)
+    write(ws, "cli/src/main.rs", "fn main() {}\n")
+    ws.state["modules_done"] = ["core"]
+    ws.save()
+    assert lead.code_files(cli) == ["cli/src/main.rs"]
 
 
 def test_the_module_gate_can_be_turned_off(ws):

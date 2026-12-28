@@ -20,13 +20,6 @@
    "decide/decision-reviewer": "claude-opus-5-5 high",
    "decide/planner": "claude-opus-5-5 high",
    "scaffold/scaffolder": "claude-sonnet-5-5 medium",
-   "scaffold/integrator": "claude-sonnet-5-5 high",
-   "implement/implementer": "claude-opus-5-5 high",
-   "implement/integrator": "claude-sonnet-5-5 high",
-   "complete/implementer": "claude-opus-5-5 high",
-   "complete/integrator": "claude-sonnet-5-5 high",
-   "complete/master-fixer": "claude-opus-5-5 high",
-   "review/code-reviewer": "claude-opus-5-5 high",
    "tests/harness-builder": "claude-opus-5-5 high",
    "tests/measure-master": "claude-opus-5-5 high",
    "testfix/master-fixer": "claude-opus-5-5 high",
@@ -38,16 +31,12 @@
    "materials/materials-reviewer": "claude-opus-5-5 high",
    "deliver/deliverer": "claude-opus-5-5 high",
    "*/retry after 1 tries": "claude-opus-5-5 high",
-   "implement/implementer, units <= 6000 tokens": "claude-sonnet-5-5 high",
-   "complete/implementer, units <= 6000 tokens": "claude-sonnet-5-5 high"
+   "testfix/implementer": "claude-opus-5-5 high"
   },
   "units": {
-   "plan/planner/None/0": "claude-opus-5-5 high",
-   "scaffold/scaffolder/None/0": "claude-sonnet-5-5 medium",
-   "implement/implementer/500/0": "claude-sonnet-5-5 high",
-   "implement/implementer/50000/0": "claude-opus-5-5 high",
-   "implement/implementer/500/1": "claude-opus-5-5 high",
-   "testfix/master-fixer/None/1": "claude-opus-5-5 high"
+   "plan/planner/0": "claude-opus-5-5 high",
+   "scaffold/scaffolder/0": "claude-sonnet-5-5 medium",
+   "testfix/master-fixer/1": "claude-opus-5-5 high"
   }
  },
  "map": {
@@ -71,13 +60,6 @@
    "decide/decision-reviewer": "opus high fai/Big",
    "decide/planner": "opus high fai/Big",
    "scaffold/scaffolder": "sonnet medium fai/Mid",
-   "scaffold/integrator": "sonnet high fai/Mid",
-   "implement/implementer": "opus high fai/Big",
-   "implement/integrator": "sonnet high fai/Mid",
-   "complete/implementer": "opus high fai/Big",
-   "complete/integrator": "sonnet high fai/Mid",
-   "complete/master-fixer": "opus high fai/Big",
-   "review/code-reviewer": "opus high fai/Big",
    "tests/harness-builder": "opus high fai/Big",
    "tests/measure-master": "opus high fai/Big",
    "testfix/master-fixer": "opus high fai/Big",
@@ -89,16 +71,12 @@
    "materials/materials-reviewer": "opus high fai/Big",
    "deliver/deliverer": "opus high fai/Big",
    "*/retry after 1 tries": "opus high fai/Big",
-   "implement/implementer, units <= 6000 tokens": "sonnet high fai/Mid",
-   "complete/implementer, units <= 6000 tokens": "sonnet high fai/Mid"
+   "testfix/implementer": "opus high fai/Big"
   },
   "units": {
-   "plan/planner/None/0": "opus high",
-   "scaffold/scaffolder/None/0": "sonnet medium",
-   "implement/implementer/500/0": "sonnet high",
-   "implement/implementer/50000/0": "opus high",
-   "implement/implementer/500/1": "opus high",
-   "testfix/master-fixer/None/1": "opus high"
+   "plan/planner/0": "opus high",
+   "scaffold/scaffolder/0": "sonnet medium",
+   "testfix/master-fixer/1": "opus high"
   }
  },
  "cheap": {
@@ -122,13 +100,6 @@
    "decide/decision-reviewer": "haiku medium",
    "decide/planner": "haiku medium",
    "scaffold/scaffolder": "haiku medium",
-   "scaffold/integrator": "haiku medium",
-   "implement/implementer": "haiku medium",
-   "implement/integrator": "haiku medium",
-   "complete/implementer": "haiku medium",
-   "complete/integrator": "haiku medium",
-   "complete/master-fixer": "haiku medium",
-   "review/code-reviewer": "haiku medium",
    "tests/harness-builder": "haiku medium",
    "tests/measure-master": "haiku medium",
    "testfix/master-fixer": "haiku medium",
@@ -139,15 +110,13 @@
    "materials/materials-writer": "haiku medium",
    "materials/materials-reviewer": "haiku medium",
    "deliver/deliverer": "haiku medium",
-   "*/retry after 1 tries": "haiku high"
+   "*/retry after 1 tries": "haiku high",
+   "testfix/implementer": "haiku medium"
   },
   "units": {
-   "plan/planner/None/0": "haiku medium",
-   "scaffold/scaffolder/None/0": "haiku medium",
-   "implement/implementer/500/0": "haiku medium",
-   "implement/implementer/50000/0": "haiku medium",
-   "implement/implementer/500/1": "haiku high",
-   "testfix/master-fixer/None/1": "haiku high"
+   "plan/planner/0": "haiku medium",
+   "scaffold/scaffolder/0": "haiku medium",
+   "testfix/master-fixer/1": "haiku high"
   }
  }
 }

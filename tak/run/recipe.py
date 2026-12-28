@@ -422,10 +422,18 @@ def freeze(ws, side: str) -> dict:
     caller then notes the measures the target's commands leave out (tak/phases/analyze/recipecheck.py `_freeze`)."""
     rec = read_json(draft_path(ws, side))
     src, dst = files_dir(ws, side, draft=True), files_dir(ws, side)
-    if dst.exists():
-        rmtree(dst)
+    new, old = (dst.with_name(f".{side}.{x}") for x in ("new", "old"))      # copied beside it, then put in its place: a
+    for p in (new, old):                                                   # build or a test may be reading the old one
+        if p.exists():
+            rmtree(p)
     if src.is_dir():
-        shutil.copytree(src, dst, symlinks=True, ignore=shutil.ignore_patterns("sample", "sample.*"))
+        shutil.copytree(src, new, symlinks=True, ignore=shutil.ignore_patterns("sample", "sample.*"))
+    if dst.exists():
+        dst.rename(old)
+    if new.exists():
+        new.rename(dst)
+    if old.exists():
+        rmtree(old)
     write_atomic(path(ws, side), json.dumps(rec, indent=1, ensure_ascii=False) + "\n")
     return rec
 

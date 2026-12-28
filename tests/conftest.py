@@ -209,6 +209,7 @@ look = "allocator structs"
 # `fake-claude` has Claude Code's reader: what the agent prints ($AGENT_PLAN `out`) is read as `claude -p` output (a
 # usage limit, its reset).
 # `fake-codex` has Codex's reader and names a model per tier: what the agent prints is read as `codex exec --json`.
+# `fake-mini` has mini-swe-agent's reader: what the agent writes beside its log is read as its trajectory.
 _AGENT_CLI = json.dumps(str(ROOT / "tests" / "helpers" / "agent_cli.py"))
 FAKE_HARNESS = {"fake": f"""[harness]
 program = {json.dumps(sys.executable)}
@@ -243,6 +244,11 @@ probe = [{_AGENT_CLI}, "--probe", "{{prompt}}"]
 strong = "gpt-fake-strong"
 mid = "gpt-fake-mid"
 cheap = "gpt-fake-cheap"
+""", "fake-mini": f"""[harness]
+program = {json.dumps(sys.executable)}
+reader = "mini"
+args = [{_AGENT_CLI}, "{{prompt}}", ["-m", "{{model}}"], "-o", "{{log}}.traj.json"]
+probe = [{_AGENT_CLI}, "--probe", "{{prompt}}"]
 """}
 # fake profiles: `--pair fake-rust` (a C source) and `--pair fake-py-rust`, both to a fake Rust target
 _profiles = Path(tempfile.mkdtemp(prefix="tak-profiles-"))
@@ -275,7 +281,8 @@ for d, txt in {"langs/fake/lang.toml": LANG, "langs/fake-py/lang.toml": PY_SOURC
                # the kit's own cards of agent programs (every `tak init` reads the run's), and two fake programs:
                # tests/helpers/agent_cli.py with one command line each, the task by an argument and by stdin
                **{f"harnesses/{f.relative_to(ROOT / 'profiles' / 'harnesses')}": f.read_text()
-                  for f in (ROOT / "profiles" / "harnesses").rglob("*") if f.is_file()},
+                  for f in (ROOT / "profiles" / "harnesses").rglob("*")
+                  if f.is_file() and f.parent.name != "__pycache__"},    # a program's Python compiles a card's module
                **{f"harnesses/{k}/harness.toml": v for k, v in FAKE_HARNESS.items()},
                **{f"grammars/{f.relative_to(ROOT / 'profiles' / 'grammars')}": f.read_text()
                   for f in (ROOT / "profiles" / "grammars").rglob("*") if f.is_file()},
@@ -289,6 +296,9 @@ os.environ["TAK_PROFILES_DIR"] = str(_profiles)
 # every Claude session. Set before tak is imported (tak/run/registry.py reads it then); each test gets its
 # own (_own_registry).
 os.environ["TAK_REGISTRY"] = str(_profiles / "registry.json")
+# a measure's command runs the measure itself, as a job of the run does: a test calls it in this process, with what
+# the test put in place. tests/testing/test_measurewait.py sets the wait to test the process of its own.
+os.environ["TAK_MEASURE_WAIT_S"] = "0"
 sys.path.insert(0, str(ROOT))
 
 
@@ -417,15 +427,6 @@ def _no_early_measure(monkeypatch):
     on (tests/testing/test_measuring.py)."""
     import tak.run.config as mcfg
     monkeypatch.setitem(mcfg.DEFAULT_CONFIG["measure"], "early", False)
-
-
-@pytest.fixture(autouse=True)
-def _no_review(monkeypatch):
-    """The fake docs of these tests give their code graph no kinds, so the code review has no function to read and
-    books each unit as not reviewed (tak/testing/target/review.py unreviewed): a step most flows here are not about. The tests
-    of the review and the hints-off smoke turn it on (tests/units/test_review.py)."""
-    import tak.run.config as mcfg
-    monkeypatch.setitem(mcfg.DEFAULT_CONFIG["review"], "on", False)
 
 
 def hand_in(w, label, lost=(), words=None):

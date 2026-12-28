@@ -12,8 +12,6 @@ from tak.core import lexical
 from tak.core.util import read_json
 from tak.run.codefiles import production_files
 from tak.run.ws import ModuleWorkspace, Workspace
-from tak.source import moduletree
-from tak.testing.target import review
 
 
 def _words(ws: Workspace, f: str) -> int:
@@ -33,7 +31,7 @@ def _words(ws: Workspace, f: str) -> int:
 def layer_size(ws: Workspace) -> dict:
     """How big the layer is next to the code it calls: {"files", "words"} of the layer files
     there now, and "code_words" of the target's other code files. A plain count, the same in every language; no
-    threshold: REPORT shows it, the layer review judges (tak/testing/target/review.py)."""
+    threshold: REPORT shows it."""
     layer = [f for f in design.layer_files(ws) if (ws.target / f).is_file()]
     if not layer:
         return {}
@@ -43,7 +41,7 @@ def layer_size(ws: Workspace) -> dict:
 
 
 def _layer_line(w: Workspace) -> str:
-    """REPORT: the layer's size and what the layer review said (items forwarding, items doing work)."""
+    """REPORT: the layer's size."""
     try:
         n = layer_size(w)
     except Exception:  # noqa: BLE001  (a module not built yet, no profile)
@@ -51,21 +49,7 @@ def _layer_line(w: Workspace) -> str:
     if not n:
         return ""
     out = f"; layer: {n['files']} files, {n['words']:,} words, against {n['code_words']:,} words of translated code"
-    got = {"forwards": 0, "works": 0}
-    try:
-        bs = review.layer_batches(w, moduletree.tree(w))
-    except Exception:  # noqa: BLE001
-        bs = []
-    for b in bs:
-        for k, v in ((w.receipt(review.PHASE, b["id"]) or {}).get("counts") or {}).items():
-            if k in got:
-                got[k] += v
-    if any(got.values()):
-        out += f" (review: {got['forwards']} items forward, {got['works']} do work the new code should)"
-    elif bs:
-        out += " (not reviewed)"
     return out
-
 
 def checked(top: Workspace, m: str) -> str:
     """What checked the way callers reach module m (`root`: the repo): the kept suites' last round (a repo of one

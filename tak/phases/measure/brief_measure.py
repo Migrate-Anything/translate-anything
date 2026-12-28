@@ -1,8 +1,7 @@
 """The brief of the master of the measure (tak/phases/measure/measure.py): one agent that builds what the new code is measured
-with, sent twice: early for the half the old code alone gives, late for the half that needs the new code.
+with, for the half the old code alone gives.
 
-The text is the one a trial ran, one agent per half, each with these words in place of the tests phase's chain of
-steps. The trial named the program's two languages and the parts of its run; here the head every brief has names the
+The text is the one a trial ran, one agent with these words in place of a chain of steps. The trial named the program's two languages and the parts of its run; here the head every brief has names the
 languages, and the parts are listed from the run (`measure.parts`). What was added to the trial's words has its own
 comment. The brief says what the measure is, the one rule (an answer comes from the old code), and how to hand in. It
 says nothing of how to build a measure: that is the agent's, and the pages it points at (the briefs of the units that
@@ -18,6 +17,7 @@ from __future__ import annotations
 from tak.phases.common import master
 from tak.phases.common.briefing import AGAIN, SUB_AGENTS, _common
 from tak.phases.measure import measure
+from tak.run.modulesjson import split_top
 from tak.run.ws import Workspace
 from tak.source.analyze import keptbook
 from tak.testing import acceptance
@@ -26,42 +26,27 @@ from tak.testing.diff import difftest
 PARTS_MAX = 60          # parts listed one by one in the brief; a run with more is told the count and the command
 
 
-def _job(ws: Workspace, phase: str) -> str:
-    early = phase == measure.EARLY
+def _job(ws: Workspace) -> str:
     return (
         "\n## Your job\n"
         # The trial's words, the two languages left to the head of the brief.
-        + ("A program is being rewritten in another language. The old code is in "
-           f"`{ws.source}` (read-only). Other agents are writing the new code in `{ws.target}` at this moment; it is "
-           "not done, and you do not wait for it. Your job is the measure: the tools that will say, once the new "
-           "code is written, whether it does what the old code does. You build the part of the measure that needs "
-           "only the old code. Another agent builds the rest when the new code is there, starting from what you "
-           "leave.\n\n" if early else
-           f"A program was rewritten in another language. The old code is in `{ws.source}` (read-only). The new code "
-           f"is in `{ws.target}`: it is written and builds. Your job is the measure: the tools that say whether the "
-           "new code does what the old code does. You finish the measure, so that all of it runs on the new "
-           "code.\n\n")
+        "A program is being rewritten in another language. The old code is in "
+        f"`{ws.source}` (read-only). Other agents are writing the new code in `{ws.target}` at this moment; it is "
+        "not done, and you do not wait for it. Your job is the measure: the tools that will say, once the new "
+        "code is written, whether it does what the old code does. You build the part of the measure that needs "
+        "only the old code. Another agent builds the rest when the new code is there, starting from what you "
+        "leave.\n\n"
         # The trial's words. "if your program has a tool for that": the words of the brief of a fix loop's master
         # (tak/phases/common/brief_master.py), the same for every agent program. The trial also said "and nothing is sent back to
         # you": left out, since the hand-in check may say what tak measured (below).
-        + "You are in charge of the whole job: what to build first, how, and when it is good enough. No one reviews "
+        "You are in charge of the whole job: what to build first, how, and when it is good enough. No one reviews "
         "it after you. " + SUB_AGENTS
-        # The trial's words (the late half only: the early one has no new code to look at).
-        + ("" if early else
-           "\nYou do not fix the new code. Another agent does that after you, from what your measure says. A case "
-           "that fails because the new code is wrong is a good case: leave it failing. A case that fails because "
-           "the measure is wrong (a driver that asks the two programs different things, a wrong build command, a "
-           "time limit too short, a test that does not build) is yours to fix.\n")
         # Added for the kit, as in the brief of a fix loop's master: the task every agent gets (tak/driver/task.py)
-        # says "only edit files you own", and the trial's agents got no such task. The early half's second sentence
-        # is the trial's ("Do not read and do not write anything under the new program's folder ..."); the late
-        # half's is the trial's too ("Under the new program's folder you write only the measure's own files ...").
-        + (f"\nThe files you own: the measure's own files under `{ws.tak}` (the pages below name them). Do not read "
-           f"and do not write anything under `{ws.target}`: it changes under you, and a file you put there breaks "
-           "the build of the agents writing it.\n" if early else
-           f"\nThe files you own: the measure's own files under `{ws.tak}`, and under `{ws.target}` only the "
-           "measure's own files (test files, the drivers and the snippets the pages below name), never the "
-           "program's code. No other unit works while you do.\n"))
+        # says "only edit files you own", and the trial's agents got no such task. The second sentence is the
+        # trial's ("Do not read and do not write anything under the new program's folder ...").
+        + f"\nThe files you own: the measure's own files under `{ws.tak}` (the pages below name them). Do not read "
+        f"and do not write anything under `{ws.target}`: it changes under you, and a file you put there breaks "
+        "the build of the agents writing it.\n")
 
 
 def _line(ws: Workspace, p: measure.Part) -> str:
@@ -69,9 +54,8 @@ def _line(ws: Workspace, p: measure.Part) -> str:
     return f"- `{p.key}`: {p.what}. {'In place' if p.done else 'To build'}: {how}.\n"
 
 
-def _parts(ws: Workspace, phase: str) -> str:
-    ps = measure.parts(ws, phase)
-    early = phase == measure.EARLY
+def _parts(ws: Workspace) -> str:
+    ps = measure.parts(ws, measure.EARLY)
     todo = [p for p in ps if not p.done]
     shown = todo[:PARTS_MAX] + [p for p in ps if p.done][:max(0, PARTS_MAX - len(todo))]
     return (
@@ -87,18 +71,9 @@ def _parts(ws: Workspace, phase: str) -> str:
         # Added for the kit, no error behind it: the groups of acceptance cases are named by the features the
         # master itself writes, so the list of the first reading does not have them (the trial's brief said "then,
         # once features.json is written, ... for each group of cases it names").
-        + f"The list is made again each time this brief is printed (`tak brief {phase} {measure.UID} --ws "
+        + f"The list is made again each time this brief is printed (`tak brief {measure.EARLY} {measure.UID} --ws "
         f"{ws.root}`): the groups of acceptance cases are on it once the features are written, and a part that "
         "passed reads \"in place\".\n"
-        + ("" if early else
-           # The trial's words, with the kit's commands. The two facts are those of the brief of a fix loop's
-           # master (tak/phases/common/brief_master.py), true of the same command.
-           f"\nThen run the whole measure on the new code: `tak check run <n> --ws {ws.root}` (`<n>` is a round "
-           "number, 0 first; a number is measured once, so use a new one each time), and read what fails with "
-           f"`tak check failing <n> --ws {ws.root}` (`tak show <key> --round <n> --ws {ws.root}` prints one case "
-           "whole). For each failure decide: the code's (leave it) or the measure's (fix it, then measure again). "
-           f"Only one such run at a time; while it runs it puts back every file under `{ws.target}` that changes, "
-           "and it commits that folder.\n")
         + "\n## The pages that say how each part is written\n"
         # The sentence says what a page gives and where a format is printed (`tak schema`). A page that sent its
         # reader to the kit's code for a format ("see the module docstring of <kit file>") had the agent read that
@@ -106,8 +81,7 @@ def _parts(ws: Workspace, phase: str) -> str:
         "tak has a page for each part: the files to write, the command that prints their format (`tak schema "
         "<name>`: the keys, how tak uses each one, what the check refuses) and the command that checks them. A page "
         "calls its part a unit, by the id on the list above; a unit it says is written before or after it is another "
-        "part of your own job"
-        + (" or of the agent after you.\n" if early else ".\n"))
+        "part of your own job or of the agent after you.\n")
 
 
 def _answers(ws: Workspace) -> tuple[list[str], list[str]]:
@@ -135,32 +109,23 @@ def _rule(ws: Workspace) -> str:
         "let tak's command record again (" + ", ".join(cmds) + ").\n")
 
 
-def _again(ws: Workspace, phase: str) -> str:
-    """For a master sent after another: where that one's notes are. The late send reads the early one's first."""
-    out = ""
-    if phase == measure.LATE and (ws.tries(measure.EARLY, measure.UID) or ws.receipt(measure.EARLY, measure.UID)):
-        files = measure.notes(ws, measure.EARLY)
-        out += (
-            "\n## An agent built the first half before you\n"
-            # The trial's words ("An agent before you built the part of the measure that needs only the old code;
-            # read its notes first"), with where the kit keeps the notes once that agent's folder is gone.
-            "It built the part of the measure that needs only the old code. "
-            + ("Read its notes first: " + " and ".join(f"`{f}`" for f in files) + " (what is built, what it left "
-               "undone and what you must know). " if files else "It left no notes. ")
-            + "What it left undone is yours now.\n")
-    if ws.tries(phase, measure.UID):
-        out += (
-            AGAIN
-            # The words of the brief of a fix loop's master (tak/phases/common/brief_master.py `_again`), for the same case.
-            + f"What it built is as it left it. Read `{master.scratch_file(ws, phase, measure.STATUS)}` "
-            "first, if it is there: it says what was built and what was half done.\n")
-    return out
+def _again(ws: Workspace) -> str:
+    """For a master sent after another session of its job: where that one's notes are."""
+    phase = measure.EARLY
+    if not ws.tries(phase, measure.UID):
+        return ""
+    return (
+        AGAIN
+        # The words of the brief of a fix loop's master (tak/phases/common/brief_master.py `_again`), for the same case.
+        + f"What it built is as it left it. Read `{master.scratch_file(ws, phase, measure.STATUS)}` "
+        "first, if it is there: it says what was built and what was half done.\n")
 
 
-def _found(ws: Workspace, phase: str) -> str:
-    """For a late master sent after one that was told what tak's measures found: the same findings, as they stood
-    at that one's last check (it may have died before it read them)."""
-    fs = (measure.found(ws, phase) or measure.told(ws, phase) or []) if measure.last_send(ws, phase) else []
+def _found(ws: Workspace) -> str:
+    """For a master sent after one that was told what tak's measures found (the top of a repo split in modules): the
+    same findings, as they stood at that one's last check (it may have died before it read them)."""
+    phase = measure.EARLY
+    fs = measure.found(ws, phase) or measure.told(ws, phase) or []
     if not fs:
         return ""
     return (
@@ -175,41 +140,30 @@ def _found(ws: Workspace, phase: str) -> str:
         "here, then why.\n")
 
 
-def _stop(ws: Workspace, phase: str) -> str:
+def _stop(ws: Workspace) -> str:
+    phase = measure.EARLY
     left, status = (master.scratch_file(ws, phase, n) for n in (measure.LEFT, measure.STATUS))
-    early = phase == measure.EARLY
     return (
         "\n## As you work\n"
         # The trial's words; the reason is the one of a fix loop's master (sessions cut in the middle).
         f"Keep `{status}` up to date: what is built and checked, what is half done. If your session is cut, the "
         "agent sent after you starts from it.\n"
         "\n## When you stop\n"
-        # The trial's words, with the kit's way to hand in (the trial's agents only replied). A late agent may write
-        # both files into the early agent's folder (no word was added for it): the check reads this folder and says
-        # so when the file is not there.
-        + ("Stop when every part the old code alone can give is in place and you would trust this measure to judge "
-           "the new code, or when what is left cannot be built from the old code alone. " if early else
-           "Stop when the measure runs on the new code and you would trust what it says, or when what is left "
-           "cannot be built. ")
-        + f"Write `{left}`: one line for each part that is not in place, "
+        # The trial's words, with the kit's way to hand in (the trial's agents only replied).
+        "Stop when every part the old code alone can give is in place and you would trust this measure to judge "
+        "the new code, or when what is left cannot be built from the old code alone. "
+        f"Write `{left}`: one line for each part that is not in place, "
         "with its name from the list above and why"
-        + ("; and one line for each thing the agent after you, the one that has the new code, must know. " if early
-           else "; and one line for each failure of the last round that you say is the measure's and could not "
-                "fix. ")
-        + f"Then run `tak verify master {phase} --ws {ws.root}`"
-        # Added for the kit, a design choice with no wrong decision of an agent behind it: a late agent left to
-        # itself may run neither the runner's check of the maps nor the reach measure, so the check runs them.
+        "; and one line for each thing the agent after you, the one that has the new code, must know. "
+        f"Then run `tak verify master {phase} --ws {ws.root}`"
+        # Added for the kit, a design choice with no wrong decision of an agent behind it: a master left to itself may
+        # not run tak's measures of the measure, so the check runs them where nobody after it would.
         + (" (it also runs tak's own measures of your measure, which can take as long as a round, and prints "
-           "what they find, once)" if measure.last_send(ws, phase) else "")
-        + ", and hand in your result as your task says"
-        + (": what you built, and what is left.\n" if early else
-           ": what you built, the last round you measured and its numbers.\n"))
+           "what they find, once)" if split_top(ws) else "")
+        + ", and hand in your result as your task says: what you built, and what is left.\n")
 
 
-def brief(ws: Workspace, tree, uid: str, rnd: str, phase: str = measure.LATE) -> str:
-    early = phase == measure.EARLY
+def brief(ws: Workspace, tree, uid: str, rnd: str) -> str:
     return "".join([
-        f"# The measure, unit `{uid}`: " + ("build what the old code alone gives of it\n" if early else
-                                            "finish it on the new code\n"),
-        _common(ws, rules=not early), _again(ws, phase), _job(ws, phase), _parts(ws, phase), _found(ws, phase),
-        _rule(ws), _stop(ws, phase)])
+        f"# The measure, unit `{uid}`: build what the old code alone gives of it\n",
+        _common(ws), _again(ws), _job(ws), _parts(ws), _found(ws), _rule(ws), _stop(ws)])

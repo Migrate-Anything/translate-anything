@@ -35,10 +35,10 @@ def test_the_agent_files_are_the_tool_sets_and_say_nothing_of_a_job():
 
 def test_every_role_has_a_tool_set_and_the_model_config_names_roles():
     roles = set(models.agents())
-    assert len(roles) == 28 and {r for k in table.KINDS for _, r in k.sent} == roles
+    assert len(roles) == 27 and {r for k in table.KINDS for _, r in k.sent} == roles
     assert set(models.ROLE_TYPE.values()) == set(models.TOOLS)
     by_type = {t: sum(v == t for v in models.ROLE_TYPE.values()) for t in models.TOOLS}
-    assert by_type == {"unit-editor": 13, "unit-writer": 11, "unit-reader": 2, "unit-master": 2}
+    assert by_type == {"unit-editor": 13, "unit-writer": 10, "unit-reader": 2, "unit-master": 2}
     # the two roles that may start agents of their own: the master of a fix loop (tak/phases/common/master.py) and the one
     # of the measure (tak/phases/measure/measure.py)
     assert sorted(r for r in roles if "Agent" in models.TOOLS[models.agent_type(r)]) == ["master-fixer",
@@ -61,12 +61,11 @@ def test_a_unit_is_sent_with_its_role_and_its_agent_file(ws):
     assert "${PLUGIN}:${u.agent_type || u.agent}" in swarm and "role `{agent}`" in task.TEXT
 
 
-def test_the_pairs_of_the_model_table_are_the_kinds_roles_but_for_five_known():
+def test_the_pairs_of_the_model_table_are_the_kinds_roles_but_for_three_known():
     """`tak models` lists a (phase, role) pair for what a run can send out (models.DISPATCHED, kept by hand: it is
-    under the table of unit kinds). It is the kinds' own pairs, each phase under its config key, but for five. Kept
-    as they are: taking them from the table would change what `tak models` prints (the final wire's three agents
-    are not listed; two of a build's repair are, and no step sends them)."""
+    under the table of unit kinds). It is the kinds' own pairs, each phase under its config key, but for the final
+    wire's three agents, which are not listed."""
     derived = {(models.phase_key(k.phase), role) for k in table.KINDS if k.phase for _, role in k.sent}
     listed = set(models.DISPATCHED)
     assert derived - listed == {("wire", "acceptance-builder"), ("wire", "harness-builder"), ("wire", "integrator")}
-    assert listed - derived == {("complete", "implementer"), ("complete", "integrator")}
+    assert not listed - derived

@@ -9,5 +9,8 @@ context = ["context length", "context window", "contextwindowexceeded", "maximum
 limit = ["rate limit", "usage quota"]
 # Treat transient proxy pages and temporary gateway credential exhaustion as retryable API outages,
 # regardless of HTTP status. Invalid API keys remain permanent authentication failures.
+# "This model is currently experiencing high demand. Spikes in demand are usually temporary." (a 503) and "User location
+# is not supported for the API use." (a 400 that the same question, asked again, did not get): Google's API.
 down = ["attention required", "just a moment", "cloudflare", "<html", "<!doctype", "no active credentials",
-        "credentials are cooling down", "are cooling down"]
+        "credentials are cooling down", "are cooling down", "experiencing high demand",
+        "user location is not supported"]

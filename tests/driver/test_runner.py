@@ -18,6 +18,7 @@ from helpers.fake_program import agent_trace
 
 from tak.cli import main, runloop
 from tak.core import proc
+from tak.core.util import write_json
 from tak.driver import job, procs
 from tak.phases.machine import next_action
 from tak.run import env
@@ -74,6 +75,28 @@ def test_a_job_offered_that_tak_job_run_does_not_take_stops_the_loop(rws):
     got = runloop.loop(rws.root, step=lambda w, root, tell: ran.append(1), tell=lambda s: None)
     assert ran == [1] and got["action"] == "stop" and "did not take it" in got["why"] and "pending" in got["why"]
     assert f"tak job run --ws {rws.root}" in got["fix"]
+
+
+def test_a_job_of_the_part_that_tak_next_just_opened_is_run_from_its_book(mws, monkeypatch):
+    """The answer itself can switch the run to its first module, or to the next one: the job is then in that module's
+    book. The step gets the workspace that is current after the answer, not the one that was asked."""
+    from helpers.repo_tests import three_modules
+    three_modules(mws)
+    monkeypatch.setattr(env, "apply", lambda ws: None)
+    asked, ran = [], []
+
+    def answer_next(w):
+        asked.append(w.module)
+        if len(asked) > 1:
+            return {"action": "done"}
+        top = fresh(mws)
+        top.state.update(phase="modules", module="core")            # what the switch leaves on disk
+        top.save()
+        write_json(top.tak / "modules/core/state.json", {"phase": "analyze"})
+        return {"action": "job", "cmd": "docs source"}
+    got = runloop.loop(mws.root, nxt=answer_next, step=lambda w, root, tell: ran.append(w.module), tell=lambda s: None)
+    assert got == {"action": "done"}
+    assert not asked[0] and ran == ["core"] and asked[1] == "core"
 
 
 API = {"kind": "session_limit", "model": "m1", "reset_at": 0}

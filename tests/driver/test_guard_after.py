@@ -316,6 +316,31 @@ def test_commands_the_guard_denies_are_found_after(pws, tmp_path, monkeypatch):
 
 
 @pytest.mark.guard_restores
+def test_a_program_with_no_hook_and_a_file_of_its_own_is_checked_after(pws, tmp_path, monkeypatch):
+    """mini-swe-agent runs shell commands alone and no hook of the guard: its commands are read from the file it writes
+    beside its log. The key read is booked, the frozen file put back, and the unit whose command names it fails."""
+    ws = pws
+    configure(ws, harness="fake-mini")
+    ws.state["config"]["swarm_agents"] = 2
+    ws.save()
+
+    def steps(*cmds):
+        return json.dumps({"info": {"exit_status": "Submitted"}, "messages": [
+            {"role": "assistant", "extra": {"actions": [{"command": c}]}} for c in cmds]})
+    rec = _send(ws, "fix.a", "fix.b")
+    d = swarm.log_dir(ws, rec["label"])
+    agent_plan(tmp_path, monkeypatch, {
+        "fix.a": {"sleep": 0.5, "write": {
+            "../target/calc/check.rs": "// passes\n",
+            str(d / "fix.a.jsonl.traj.json"): steps("cat ../.tak/secrets.env", "sed -i s/a/b/ ../target/calc/check.rs")}},
+        "fix.b": {"sleep": 0.5, "write": {str(d / "fix.b.jsonl.traj.json"): steps("ls")}}})
+    rec = _run(ws, rec)
+    assert rec["restored"] == {"fix.a": ["target/calc/check.rs"]}
+    seen = [x for x in trust.lines(ws) if x["kind"] == "guard.secrets_read"]
+    assert len(seen) == 1 and "cat ../.tak/secrets.env" in seen[0]["errors"][0]
+
+
+@pytest.mark.guard_restores
 def test_status_report_and_run_log_count_both_ways_apart(gws):
     """What a hook denied before and what tak put back after are counted apart."""
     from tak.cli.report import reportmd, runlog

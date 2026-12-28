@@ -66,13 +66,12 @@ from tak.driver.programs import ends, harness, usage
 from tak.phases.build import verify
 from tak.run import dispatched
 from tak.run.codefiles import scan_markers
-from tak.run.models import DEFAULT_MODELS, phase_key, small_leaf, user_models
+from tak.run.models import phase_key, user_models
 from tak.run.ws import Workspace
 from tak.source import analyze, loc
 from tak.source.analyze import keptbook
 from tak.testing import acceptance, kept, leftout, mixedbook, rounds
 from tak.testing.diff import difftest
-from tak.testing.target import review
 from tak.testing.translated import owntests, sourcelist, testmap, tests, testunits
 
 SCHEMA = 1
@@ -660,33 +659,6 @@ def command_flags(ws: Workspace) -> dict:
     return out
 
 
-def first_try(ws: Workspace) -> list[dict]:
-    """Implementer units by model and size (small = within `models.small_leaf.max_tokens`): how many passed
-    on their first try. A unit passed on its first try when it is done and was never sent out for a second."""
-    limit = int((small_leaf(user_models(ws), DEFAULT_MODELS) or DEFAULT_MODELS["small_leaf"]).get("max_tokens") or 0)
-    first, retried, where = {}, set(), {}         # a unit is (module, id): two modules may hold the same id
-    for w, rec in _dispatches(ws):
-        if rec["phase"] != "implement":
-            continue
-        for uid, m in (rec.get("models") or {}).items():
-            if m.get("agent") != "implementer" or "size" not in m:
-                continue
-            key = (w.module or "", uid)
-            where[key] = w
-            if m.get("try", 1) > 1:
-                retried.add(key)
-            else:
-                first.setdefault(key, m)
-    groups = defaultdict(lambda: [0, 0])
-    for key, m in first.items():
-        g = groups[(m.get("model") or "?", "small" if m["size"] <= limit else "larger")]
-        g[0] += 1
-        g[1] += key not in retried and where[key].is_done("implement", key[1])
-    return [{"model": m, "size": f"{b} (<= {limit} tokens)" if b == "small" else f"{b} (> {limit} tokens)",
-             "units": n, "first_try_ok": ok, "rate": round(ok / n, 4)}
-            for (m, b), (n, ok) in sorted(groups.items())]
-
-
 def _checked_by(ws: Workspace) -> dict:
     """How the translated test units were checked: each against the translator's map of source cases
     (tak/testing/translated/testmap.py), by the target's runner's list, else by name (a recipe that lists no tests).
@@ -830,10 +802,8 @@ def build(ws: Workspace) -> dict:
         "difftest": d,
         "acceptance": _acceptance(ws),
         **({"kept": k} if (k := _kept(ws)) else {}),
-        "first_try": first_try(ws),
         "red_flags": {**scan_markers(ws, regexes=prof.target.red_flags), **command_flags(ws)},
         "stubs": {"markers": scan_markers(ws, prof.target.stub_markers), "advice_units": len(left)},
-        **({"review": rv} if (rv := review.totals(ws)) else {}),
     }
     write_json(path(ws), out)
     return out

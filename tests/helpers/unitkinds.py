@@ -13,17 +13,17 @@ import types
 
 from tak.phases.common.master import Loop
 
-PHASES = ("analyze", "env", "gen", "deps", "plan", "boundary", "decide", "scaffold", "implement", "review",
-          "buildfix", "testfix", "intfix", "wirefix", "measure", "tests", "integrate", "resplit", "wire",
+PHASES = ("analyze", "env", "gen", "deps", "plan", "boundary", "decide", "scaffold",
+          "testfix", "intfix", "wirefix", "measure", "tests", "integrate", "resplit", "wire",
           "materials", "deliver")
 ODD = ("nophase", "docs", "modules", "")
 ROUNDS = ("", "3")
 VERB_IDS = (None, "", "source", "target", "consolidate", "list", "suites", "analyze", "x", "testfix", "tests",
-            "measure", "buildfix", "intfix", "wirefix", "ROOT", "root")
+            "measure", "intfix", "wirefix", "ROOT", "root")
 
 
 def ids(constants: list[str], samples: list[str]) -> list[str]:
-    out = {"", "x", "ROOT", "Lexer", "master", "int.ROOT", *samples}
+    out = {"", "x", "ROOT", "Lexer", "master", "int.ROOT", "gate", *samples}
     for c in constants:
         out |= {c, c + "x", c + ".x", c[:-1], "x" + c, c.rstrip("."), c.upper(), c + c, c + "1", "." + c}
     return sorted(out)

@@ -37,6 +37,7 @@ from types import SimpleNamespace
 
 from tak.core import checks, logs
 from tak.core.util import TakError, json_sha, read_json, rmtree, run_proc, swapped
+from tak.driver import team
 from tak.profiles.readernames import PACKAGE_READERS
 from tak.run import delivercontract, env, recipe, recipewrong, targetpkgs, trust
 from tak.run.ws import Workspace
@@ -531,9 +532,12 @@ def _tools(ws: Workspace, side: str, rec: dict, probs: list) -> None:
 def verify(ws: Workspace, side: str) -> dict:
     """Check the recipe-writer's answer by running it; freeze it when it passes. While units' reports have the
     recipe open again (tak/run/recipewrong.py), the answer is that batch's (its own receipt), and a pass is
-    frozen over the old recipe with a line of history."""
+    frozen over the old recipe with a line of history. So is a pass while the lead writes the code (tak/phases/measure/
+    lead.py: the recipe is its own to change); its answer has a receipt of its own too, so that one that fails says
+    nothing against the recipe in use."""
     batch = recipewrong.current_batch(ws, side) if side in recipewrong.SIDES else None
-    unit = recipewrong.batch_uid(side, batch) if batch else uid(side)
+    led = not batch and recipe.load(ws, side) is not None and team.lead_dispatch(ws) is not None
+    unit = recipewrong.batch_uid(side, batch) if batch else uid(side) + (".lead" if led else "")
     probs: list = []
     try:
         rec = read(ws, side)
@@ -552,7 +556,7 @@ def verify(ws: Workspace, side: str) -> dict:
         old = recipe.load(ws, side)
         _freeze(ws, side)
         rmtree(check_dir(ws, side), ignore_errors=True)
-        if batch:
+        if batch or led:
             recipewrong.note_change(ws, side, old, raw, batch)
     h = json_sha(raw, 12)
     return ws.write_receipt("analyze", unit, ok, {"errors": probs, "ran": out, "hash": h,

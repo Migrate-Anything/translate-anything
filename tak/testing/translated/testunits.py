@@ -1,7 +1,7 @@
 """The translated tests' units: the inventory of the source test files (a unit each, its helpers and support files),
 the target test files each unit registers, and the check of a unit's translation.
 
-.tak/tests/inventory.json         tak: the units (written once, when the tests phase starts)
+.tak/tests/inventory.json         tak: the units (written once, before the lead is sent)
 .tak/tests/registered/<unit>.json  tak: the target test files a unit wrote
 
 A registered file that the agent of a fix loop moved is still that unit's translated test file: the readers here

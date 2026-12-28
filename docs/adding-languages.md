@@ -65,7 +65,7 @@ Every profile field is a hint, so TAK can migrate languages that have no built-i
 ### Current Target Limitations
 
 - **Go:** Multi-module split repositories (equivalent to Cargo workspaces via `go.work`) are not yet covered.
-- **Java:** External Maven Central dependency resolution, multi-module splits, and C-to-Java JNI callers are not yet covered; C-to-Java delivery contracts should set `abi = false`.
+- **Java:** Multi-module splits and C-to-Java JNI callers are not yet covered. Libraries named in `pom.xml` are fetched with Maven (`mvn` on `PATH`); versions that come from a parent POM or a Gradle catalog are not read. C-to-Java delivery contracts should set `abi = false`.
 
 ---
 

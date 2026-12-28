@@ -26,7 +26,8 @@ session = "cd {dir} && claude, then /translate-anything:translate {args}"
 prompt = "arg"
 # The arguments that start one agent, in the order the program gets them. A {hole} is filled per agent:
 # {prompt} {model} {effort} {toolset} {budget} {kit} (the kit's folder) {ws} (the run's workspace) {cwd} (the folder
-# the agent starts in). An argument in brackets of its own is a group that is left out, whole, when one of its holes
+# the agent starts in) {log} (the path of the agent's log, for a program that writes more to a file of its own beside
+# it). An argument in brackets of its own is a group that is left out, whole, when one of its holes
 # has no value (a unit with no effort set gets no `--effort`).
 #   --plugin-dir: the kit as a plugin, for its agent files (`toolsets` below) and its guard hook
 #   --permission-mode bypassPermissions: nobody is there to answer a permission question
@@ -40,9 +41,23 @@ args = ["-p", "{prompt}", ["--agent", "{toolset}"], ["--model", "{model}"], ["--
 # tak asks it after a wait on the model's API, to see whether the API answers again.
 probe = ["-p", "{prompt}", "--output-format", "json", "--tools", "", "--no-session-persistence",
          ["--model", "{model}"]]
+# An agent that goes on in the session it had (the agent that owns a fix loop, sent again after it came back):
+# `compact` first sums the session up, by Claude Code's own command sent as the task of one short run, then
+# `resume` starts the agent in it with its task. `--resume` takes the session's id, which the first line of the
+# agent's log names; Claude Code finds a session only from the folder it was started in, and tak starts every agent
+# of a run in the same one. Tried on 2.1.353: the run of `/compact` prints `compact_boundary` and ends with 0, and
+# the session then answers from its summary.
+resume = ["-p", "{prompt}", "--resume", "{session}", ["--agent", "{toolset}"], ["--model", "{model}"],
+          ["--effort", "{effort}"], "--plugin-dir", "{kit}", "--permission-mode", "bypassPermissions",
+          "--output-format", "stream-json", "--verbose", ["--max-budget-usd", "{budget}"],
+          "--disallowedTools", "ScheduleWakeup,CronCreate"]
+compact = ["-p", "/compact", "--resume", "{session}", ["--model", "{model}"], "--plugin-dir", "{kit}",
+           "--permission-mode", "bypassPermissions", "--output-format", "stream-json", "--verbose"]
 # the variable that says at how many tokens the program compacts a conversation: config `models.compact_window` is
 # set as it, for the driver and every agent. Left out: that config key does nothing for the program
 compact_window = "CLAUDE_CODE_AUTO_COMPACT_WINDOW"
+# A program written in Python that is to load a module of the card's has one key more, `pythonpath`: the module's folder,
+# from the card's own ("." is that one). It stands first on the PYTHONPATH an agent's program starts with. Not used here
 # variables unset for the driver and every agent while config `models.map` is set: each would undo the map (this
 # one gives every sub agent one model, whatever model the run set for it). Left out: none
 map_unset = ["CLAUDE_CODE_SUBAGENT_MODEL"]
@@ -89,9 +104,10 @@ fable = "ANTHROPIC_DEFAULT_FABLE_MODEL"
 #     does not read the variable and runs as before. The agents that own a whole job have their own value
 #     (`toolset_env` below).
 #   BASH_MAX_TIMEOUT_MS: the longest one shell command of an agent may run when the agent asks for it (Claude Code's
-#     own ceiling is 10 minutes). The agent that owns a fix loop runs the whole measure in one command
-#     (`tak check run <n>`): a measure that takes longer than that ceiling is cut, and a second try at it cannot
-#     end either. An hour; the default of a command that asks for no time stays Claude Code's.
+#     own ceiling is 10 minutes): a build or a part of the measure an agent runs itself takes longer on a large
+#     repo. An hour; the default of a command that asks for no time stays Claude Code's. No measure depends on it:
+#     the command of a whole measure (`tak check run <n>`) starts the measure in a process of its own and waits for
+#     it 45 minutes at a time, under this hour (tak/cli/measurewait.py).
 [harness.env]
 CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS = "0"
 CLAUDE_CODE_PROMPT_CACHE_TTL = "5m"

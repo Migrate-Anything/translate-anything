@@ -18,7 +18,7 @@ When you run the old or the new program yourself to look at a case, give it a ti
 
 Create each owned file as a COMPILABLE STUB: every item of the contract with the exact public
 signature, the imports the signatures need, bodies replaced by the pair's stub marker. No logic, no tests.
-To try a build, use `tak build --unit CLI --ws <ws>`, never the toolchain's own build command (files of other units may not be there yet; the gate builds the whole skeleton after you). Finish: `tak verify scaffold CLI --ws <ws>` must print "ok": true.
+To try a build, use `tak build --unit CLI --ws <ws>`, never the toolchain's own build command (files of other units may not be there yet). Finish: `tak verify scaffold CLI --ws <ws>` must print "ok": true.
 
 ## Where things are
 The kit (read only) is `<kit>`: every `tak/...` file this brief names is under it.

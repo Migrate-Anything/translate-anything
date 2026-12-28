@@ -75,7 +75,7 @@ _NOTED: set[tuple] = set()      # the profile notes this process has written to 
 # One module (a small repo): analyze -> docs ... testfix -> materials -> deliver -> report -> done.
 # A repo split into modules: analyze -> modules (each module: docs ... testfix -> integrate) -> wire -> materials ...
 # (deliver does something only when the run has a delivery contract: tak/testing/deliver/)
-PHASES = ["analyze", "gen", "docs", "deps", "plan", "scaffold", "implement", "tests", "testfix", "integrate", "resplit",
+PHASES = ["analyze", "gen", "docs", "deps", "plan", "scaffold", "testfix", "integrate", "resplit",
           "modules", "wire", "materials", "deliver", "report", "done"]
 
 

@@ -71,7 +71,7 @@ def test_a_report_is_checked_for_its_protocol(run):
 def test_a_report_opens_the_recipe_again_once_and_the_reporter_waits(run):
     r = _report(run)
     assert r["ok"] and "not counted as a try" in r["next"]
-    assert dispatch.waiting(run, "deps", UNIT)                              # its return is not a try
+    assert dispatch.reported(run, UNIT)                              # its return is not a try
     with pytest.raises(TakError, match="reported already"):
         _report(run)                                                       # the same key and log again
     a = step_recipes.reopen(run)
@@ -98,7 +98,7 @@ def test_a_change_that_passes_the_whole_sample_is_frozen_with_its_history(run):
     assert run.receipt("analyze", "recipe.target")["ok"]                 # the first writer's receipt is its own
     assert step_recipes.reopen(run) is None
     (rep,) = read_json(recipewrong.wrong_path(run))["reports"]
-    assert rep["status"] == "fixed" and not dispatch.waiting(run, "deps", UNIT)
+    assert rep["status"] == "fixed" and not dispatch.reported(run, UNIT)
     (c,) = read_json(recipewrong.history_path(run))["changes"]
     assert c["keys"] == {"fetch.cmd": [None, "fetch-it"]} and c["reports"] == [1]
     assert any("fetch.cmd" in x and UNIT in x for x in recipe.section(run))
@@ -123,7 +123,7 @@ def test_a_new_report_opens_a_new_batch_and_out_of_tries_the_old_recipe_stands(r
     (w,) = [x for x in trust.lines(run) if x["kind"] == "recipe.report_out_of_tries"]
     assert "fetch.env" in w["errors"][0] and "old target recipe stands" in w["next"]
     assert [r["status"] for r in read_json(recipewrong.wrong_path(run))["reports"]] == ["fixed", "unanswered"]
-    assert not dispatch.waiting(run, "deps", UNIT)                          # its next return counts again
+    assert not dispatch.reported(run, UNIT)                          # its next return counts again
     assert any("not answered" in x for x in recipe.section(run))
 
 
@@ -156,3 +156,27 @@ def test_the_brief_of_a_target_unit_says_how_to_report(run):
     from tak.phases.common.briefing import _common
     assert "tak recipe wrong target" in _common(run)
     json.dumps(_common(run))
+
+
+def test_the_lead_changes_the_recipe_itself_and_a_try_that_fails_leaves_the_one_in_use(run):
+    """The agent that owns the writing of the code waits for no recipe-writer: nobody sends it again."""
+    from tak.phases.table import brief
+    dispatch.start(run, "testfix", "testfix-1", ["master"], Path("x.js"), lead=True)
+    old = recipe.load(run, "target")
+    _answer(run, build={"cmd": "true", "reader": {"cmd": CARGO}})
+    assert not recipecheck.verify(run, "target")["ok"]
+    assert recipe.load(run, "target") == old and run.receipt("analyze", "recipe.target")["ok"]
+    _answer(run, fetch={"cmd": "fetch-it"})
+    (recipe.files_dir(run, "target", draft=True) / "runner.sh").write_text("echo new\n")
+    assert recipecheck.verify(run, "target")["ok"]
+    assert recipe.load(run, "target")["fetch"] == {"cmd": "fetch-it"}
+    assert (recipe.files_dir(run, "target") / "runner.sh").read_text() == "echo new\n"
+    assert not [p for p in recipe.recipes_dir(run).iterdir() if p.name.startswith(".")]      # nothing left beside it
+    (c,) = read_json(recipewrong.history_path(run))["changes"]
+    assert c["keys"] == {"fetch.cmd": [None, "fetch-it"]} and c["reports"] == []
+    assert any("the agent that writes the code" in x and "fetch.cmd" in x for x in recipe.section(run))
+    assert step_recipes.reopen(run) is None
+    for uid in ("master", "team.one"):
+        b = brief(run, "testfix", uid)
+        assert str(recipe.path(run, "target")) in b and "tak recipe wrong" not in b and "end your turn" not in b
+        assert ("tak verify recipe target" in b) == (uid == "master")

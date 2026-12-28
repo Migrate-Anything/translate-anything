@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from tak.core.util import TakError
 from tak.source import materials
-from tak.testing import acceptance, kept, stub
+from tak.testing import acceptance, kept, leftform, stub
 from tak.testing.diff import corpus, difftest, reach
 
 TEXTS = {
@@ -29,6 +29,7 @@ TEXTS = {
     "acceptance": acceptance.SCHEMA,
     "kept": kept.SCHEMA,
     "materials": materials.SCHEMA,
+    "left": leftform.SCHEMA,
 }
 
 

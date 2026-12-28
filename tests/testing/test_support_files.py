@@ -91,7 +91,7 @@ def test_the_tests_wait_for_their_support_files_and_import_them(ws):
     assert answer(ws, ROLES, with_support(SUPPORT)) == 0
     ws.state["config"]["acceptance"] = {"kind": "off"}
     plan_calc(ws)
-    ws.set_phase("tests")
+    ws.set_phase("testfix")
     nxt(ws)                                # the agent that builds the measure is out; tak wrote the list of units
     us = {u["id"]: u for u in testunits.inventory(ws)["units"]}
     assert us["t.tests_test_eval.c"]["uses"] == ["t.tests_common.h"]      # it waits for the helper it names
@@ -179,7 +179,7 @@ def test_the_list_says_what_each_test_file_is_and_the_units_follow_it(ws):
     assert lint["ok"] and [x["check"] for x in lint["lint"]] == ["tests.list_draft"]
     r = submit(ws, {"files": files})
     assert r["ok"], r["errors"]
-    ws.set_phase("tests")
+    ws.set_phase("testfix")
     nxt(ws, place=False)                                         # the tests phase: the list of units is written
     assert "source_rule" not in [p.key for p in measure.parts(ws, measure.LATE)]      # no longer a part
     us = inv = {u["id"]: u for u in testunits.inventory(ws)["units"]}
@@ -213,7 +213,7 @@ def test_with_no_list_the_units_are_the_draft(ws):
     ws.state["config"]["acceptance"] = {"kind": "off"}
     plan_calc(ws)
     ws.bump_attempt(measure.EARLY, measure.UID)                   # it came back, the list not among what it built
-    ws.set_phase("tests")
+    ws.set_phase("testfix")
     nxt(ws, place=False)
     inv = testunits.inventory(ws)
     assert inv["by"] == "draft" and "skipped" not in inv

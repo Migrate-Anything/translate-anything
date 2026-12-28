@@ -18,7 +18,7 @@ Flow:
               with ROOT's answer and words.
 
 Once the review is done the answers stand: the one agent of the fix loop owns every file of the target, and no unit
-fixes code after implement, so no unit reports a decision that blocks a fix and no decision sends code back.
+fixes code of its own, so no unit reports a decision that blocks a fix and no decision sends code back.
 """
 
 from __future__ import annotations
@@ -182,7 +182,7 @@ def _decided(title: str) -> str:
     """The head of the decisions part of a brief (render)."""
     return (f"\n## {title}\nROOT decided these once for the whole program; every unit follows them (they win over a "
             "contract that says otherwise; a signature the run's spec pins wins over them). "
-            # No sentence asks the unit to report a wrong decision: no unit fixes code after implement, and no such
+            # No sentence asks the unit to report a wrong decision: no unit fixes code of its own, and no such
             # report is taken.
             "Where one is wrong for the code in front of you, do not work around it in your files: say where and why "
             "in your result.\n")

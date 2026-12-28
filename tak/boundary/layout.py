@@ -18,7 +18,7 @@ From the module's part tak drafts a file of compile-time checks for the target (
 hint: Rust `<crate>/src/ffi/layout.rs`, `const _: () = assert!(offset_of!(cJSON, r#type) == 24, ...)`), so the
 build fails, naming the type and field, as soon as the export layer's struct differs from what C reads. tak writes
 nothing in the target: the draft is the hint `layout.draft` of the scaffolder that owns the
-file, and the scaffold gate's advice `layout.draft` says when the file differs from it. An error in the file counts
+file, and the advice `layout.draft` of the lead's check says when the file differs from it. An error in the file counts
 as an error of the file that declares the type (the plan's `exports`), so that unit's build check fails.
 
 .tak/analyze/layouts.json    tak: {"key", "kind", "build_flags": [...], "objects", "gone"?: [objects of a
@@ -439,7 +439,7 @@ def _mods(ws: Workspace, where: str) -> list[Path]:
 
 
 def rs_problems(ws: Workspace) -> list[str]:
-    """Advice of the scaffold gate (`layout.draft`): the layout file is the draft, and the export layer declares it.
+    """Advice of the lead's check (`layout.draft`): the layout file is the draft, and the export layer declares it.
     A file changed by hand, or dropped, leaves a struct C code reads unchecked at build time."""
     d = draft(ws)
     if d is None:

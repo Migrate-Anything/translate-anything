@@ -91,12 +91,14 @@ def prepare(ws: Workspace) -> Path:
     return t
 
 
-def save_patch(ws: Workspace) -> str:
+def save_patch(ws: Workspace) -> None:
+    """The module's change to the old build. git writes the file itself: a diff read as text loses the CR of a source
+    file with CRLF or CR line ends (and cannot be read at all when a line is not UTF-8), and then it does not apply
+    to the next module's fresh copy of the source."""
     t = mixedbook.tree(ws)
     mixedbook.git_in(t, "add", "-A")
-    diff = mixedbook.git_in(t, "diff", "--cached", "--binary", ws.state["integrate"]["base"])
-    mixedbook.patch_path(ws, ws.module).write_text(diff)
-    return diff
+    mixedbook.git_in(t, "diff", "--cached", "--binary", "--no-color", "--no-ext-diff",
+                     f"--output={mixedbook.patch_path(ws, ws.module).resolve()}", ws.state["integrate"]["base"])
 
 
 def _kept_files(ws: Workspace, cfg: dict | None = None) -> list[str]:

@@ -8,10 +8,21 @@ that fails with no file of a unit named):
    a loop is long, and may start sub agents: tak/phases/common/master.py). A master sent again (its
    session was cut, or it came back without what its check asks) finds the result of a build of the code as it is
    now in its brief: tak runs that build first, as a job;
-4. the master is back, passed or out of tries: the loop is over. `history` reads every round the master measured
+4. the master is back with cases left that are its own to fix by its own form (its check failed:
+   tak/phases/common/master.py `verify`): it is sent again, at most config `fix_sessions` times in all, and only
+   after a session that made some case pass (`spent`). A master that came back by itself goes on in the session it
+   had, summed up first, where the card of the agent program says how (tak/driver/swarm.py); a session that was cut is
+   followed by a new one, as before;
+5. the master is back, passed or out of sessions: the loop is over. `history` reads every round the master measured
    from the disk, and `book` says what a reader of the report must know of the master itself. tak measures nothing
    after the master. Each loop says its own end in its own words, once (`close`); what two of them say alike of the
    failures left is `left`.
+
+Why sessions are counted and reasons are not read: an agent that owns a loop ended it after one session with most
+cases failing, each with a line that said its part was not written yet, and its check passed because every case had
+a line. A case that fails for a fault of the measure itself, which no fix of the code makes pass, must not hold the
+loop: so the master says the kind of each cause, the loop goes on only for the kinds that are its own, and a
+session that makes no case pass ends it whatever the kinds say.
 
 Not covered: see tak/phases/common/master.py.
 """
@@ -23,8 +34,8 @@ from collections.abc import Callable
 from tak.driver import swarm
 from tak.phases.common import master
 from tak.phases.common.record import Kind
-from tak.phases.common.send import _dispatch, _errors, _job, _pending, _settle, _unit
-from tak.run import trust
+from tak.phases.common.send import _dispatch, _errors, _job, _settle, _unit
+from tak.run import dispatched, trust
 from tak.run.ws import Workspace
 
 
@@ -34,23 +45,91 @@ def step(ws: Workspace, lp: master.Loop, kind: Kind, base: int = 0, why: str = "
     dispatch's reason."""
     phase, U = lp.phase, master.UID
     if base not in lp.numbers(ws):
-        return _job(ws, lp.measure(base), f"round {base} of the measure: {lp.what}")
+        # --here: the job runs the measure itself (the runner waits for a job with no time limit); without it the
+        # command starts the measure in a process of its own, as it does for an agent (tak/cli/measurewait.py)
+        return _job(ws, lp.measure(base) + " --here", f"round {base} of the measure: {lp.what}")
     if act := _settle(ws, phase, [U], kind):
         return act
     if not master.sent(ws, phase) and not lp.items(ws, base) and not lp.waiting(ws, base):
         return None
-    if not _pending(ws, phase, [U]):
+    if ws.is_done(phase, U) or spent(ws, lp):
         return None
     k = ws.tries(phase, U)
     if k and master.built(ws, phase).get("tries") != k:
         return _job(ws, f"fix build {phase}", "build the code as the agent before left it: the agent sent now reads "
                                               "the result in its brief")
     master.note_measure(ws, phase)
+    back = _note_send(ws, lp)
     n, wait = len(lp.items(ws, base)), len(lp.waiting(ws, base))
     said = (f"{why}: " if why else "") + f"{n} cases fail in round {base} of the measure" \
         + (f", {wait} wait for a judge" if wait else "") + ": one agent owns the whole fix loop" \
         + (f" (sent again: try {k + 1})" if k else "")
-    return _dispatch(ws, phase, [_unit(U, kind)], said, route=swarm.PROCESS)
+    unit = _unit(U, kind)
+    if back and (log := _last_log(ws, phase)):
+        unit["resume"] = log
+    return _dispatch(ws, phase, [unit], said, route=swarm.PROCESS)
+
+
+def _failures(ws: Workspace, lp: master.Loop) -> int:
+    """The failing cases of the newest round measured."""
+    n = master.last(ws, lp)
+    return len(lp.items(ws, n)) if n is not None else 0
+
+
+def _note_send(ws: Workspace, lp: master.Loop) -> bool:
+    """The master is about to be sent: the loop's state keeps how many cases failed then and how many times it had
+    come back (`sends`, one entry per send, written once however often `tak next` asks). True when the session
+    before this one ended by itself (the master came back; it was not cut)."""
+    st = lp.state(ws)
+    sends = st.setdefault("sends", [])
+    k, a = ws.tries(lp.phase, master.UID), ws.attempts(lp.phase, master.UID)
+    back = bool(sends) and a > sends[-1]["attempts"] if not sends or sends[-1]["tries"] != k \
+        else bool(sends[-1].get("back"))
+    if not sends or sends[-1]["tries"] != k:
+        # what the check of the session before said: the dispatch takes the receipt away, and the brief of the
+        # master sent now says it (tak/phases/common/brief_master.py `_again`)
+        said = [str(e) for e in (ws.receipt(lp.phase, master.UID) or {}).get("errors") or []] if back else []
+        sends.append({"tries": k, "attempts": a, "failures": _failures(ws, lp), "back": back, "said": said})
+        ws.save()
+    return back
+
+
+def spent(ws: Workspace, lp: master.Loop) -> str | None:
+    """Why the master, not done, is not sent again; None while it is. In the words of the warnings book:
+    - it came back `fix_sessions` times (config), or its sessions were cut `max_interrupts` times;
+    - it came back from its last session with cases left that are its own by its own form and no fewer cases
+      failing than when that session began: one more session is not shown to help. A master that came back with no
+      form at all, or one that cannot be read, is sent again within its sessions: that is not a session's work
+      measured."""
+    phase, U = lp.phase, master.UID
+    cfg = ws.config
+    a = ws.attempts(phase, U)
+    if a >= cfg["fix_sessions"]:
+        return f"it came back {a} times, all the sessions it has (config fix_sessions)"
+    if ws.interrupts(phase, U) >= cfg["max_interrupts"]:
+        return f"its sessions were cut {ws.interrupts(phase, U)} times (config max_interrupts)"
+    sends = lp.state(ws).get("sends") or []
+    rc = ws.receipt(phase, U) or {}
+    if sends and a > sends[-1]["attempts"] and rc.get("own") and not _unread(rc):
+        now, then = _failures(ws, lp), sends[-1]["failures"]
+        if now >= then:
+            return (f"its last session made no case pass ({then} failed when it began, {now} when it came back)")
+    return None
+
+
+def _unread(rc: dict) -> bool:
+    """The master's last check failed on the form itself (none, or one that cannot be read)."""
+    return any(c.get("check") in ("master.left", "master.left_form") for c in rc.get("checks") or [])
+
+
+def _last_log(ws: Workspace, phase: str) -> str | None:
+    """The log of the master's last session of this loop, when it is still there: what the agent program printed,
+    which names the session to go on with (tak/driver/swarm.py)."""
+    recs = [r for r in dispatched.all_dispatches(ws) if r.get("phase") == phase and master.UID in (r.get("units") or [])]
+    if not recs:
+        return None
+    log = swarm.log_dir(ws, recs[-1]["label"]) / f"{master.UID}.jsonl"
+    return str(log) if log.is_file() else None
 
 
 def history(ws: Workspace, lp: master.Loop) -> tuple[int, list[dict]]:
@@ -105,7 +184,15 @@ def book(ws: Workspace, lp: master.Loop, n: int, its: list[dict]) -> None:
     phase = lp.phase
     U, base = master.UID, master.base(ws, lp)
     was_sent = master.sent(ws, phase)
-    if was_sent and not ws.is_done(phase, U):
+    rc = ws.receipt(phase, U) or {}
+    if was_sent and not ws.is_done(phase, U) and rc.get("own") and not _unread(rc):
+        k = rc.get("own_kinds") or {}
+        trust.record(ws, phase, U, [(f"the agent that owns the fix loop left {rc['own']} cases it says are its own to "
+                                     "fix (" + ", ".join(f"{v} {w}" for w, v in sorted(k.items())) + "): "
+                                     + (spent(ws, lp) or "the loop was ended"))],
+                     next="the code and the rounds are taken as its last session left them",
+                     kind="fix.left_own")
+    elif was_sent and not ws.is_done(phase, U):
         trust.record(ws, phase, U, _errors(ws, phase, U, "the agent that owns the fix loop never handed in its work "
                                                          "(its sessions were cut)"),
                      next="the code and the rounds are taken as its last session left them",
