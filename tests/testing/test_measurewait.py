@@ -18,12 +18,15 @@ from tak.core import proc
 from tak.core.util import now, read_json, write_json
 from tak.testing import rounds
 
-# Holds the lock as a worker does (the open file handed down), until its stdin closes; then writes the round's end.
-HOLDER = ("import fcntl, json, sys\n"
+# Holds the lock as a worker does (the open file handed down), until its stdin closes; then writes the round's end,
+# whole and at once as a worker does: a command that waits may read the record at any moment.
+HOLDER = ("import fcntl, json, os, sys\n"
           "fh = open(sys.argv[1], 'a'); fcntl.flock(fh, fcntl.LOCK_EX); print('held', flush=True)\n"
           "end = sys.stdin.read().strip()\n"
           "if end:\n"
-          "    rec = json.load(open(sys.argv[2])); rec.update(json.loads(end)); json.dump(rec, open(sys.argv[2], 'w'))\n")
+          "    rec = json.load(open(sys.argv[2])); rec.update(json.loads(end))\n"
+          "    with open(sys.argv[2] + '.new', 'w') as f:\n        json.dump(rec, f)\n"
+          "    os.replace(sys.argv[2] + '.new', sys.argv[2])\n")
 
 
 @pytest.fixture
